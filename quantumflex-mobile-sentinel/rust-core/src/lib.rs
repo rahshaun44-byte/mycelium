@@ -172,6 +172,148 @@ pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyCommandA
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_computeAuditHash(
+    mut env: JNIEnv,
+    _class: JClass,
+    prev_hash: JString,
+    sequence: jlong,
+    timestamp: jlong,
+    event_type: JString,
+    decision_code: jint,
+) -> jstring {
+    let prev: String = match env.get_string(&prev_hash) {
+        Ok(s) => s.into(),
+        Err(_) => audit::GENESIS_HASH.to_string(),
+    };
+    let ev: String = match env.get_string(&event_type) {
+        Ok(s) => s.into(),
+        Err(_) => "UNKNOWN".to_string(),
+    };
+    let decision = InvariantDecision::from_code(decision_code);
+    let hash = audit::AuditEntry::compute_hash(
+        &prev,
+        sequence as u64,
+        timestamp as u64,
+        &ev,
+        decision,
+    );
+
+    match env.new_string(&hash) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyAuditEntry(
+    mut env: JNIEnv,
+    _class: JClass,
+    prev_hash: JString,
+    sequence: jlong,
+    timestamp: jlong,
+    event_type: JString,
+    decision_code: jint,
+    current_hash: JString,
+) -> jboolean {
+    let prev: String = match env.get_string(&prev_hash) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let ev: String = match env.get_string(&event_type) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let cur: String = match env.get_string(&current_hash) {
+        Ok(s) => s.into(),
+        Err(_) => return 0,
+    };
+    let decision = InvariantDecision::from_code(decision_code);
+    let computed = audit::AuditEntry::compute_hash(
+        &prev,
+        sequence as u64,
+        timestamp as u64,
+        &ev,
+        decision,
+    );
+
+    if computed == cur {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyBoundTicket(
+    mut env: JNIEnv,
+    _class: JClass,
+    expected_node_id: JString,
+    expected_session_id: JString,
+    expected_op: JString,
+    canonical_ticket: JString,
+    _issued_epoch: jlong,
+    expires_epoch: jlong,
+    current_epoch: jlong,
+    elapsed_ms: jlong,
+    max_duration_ms: jlong,
+    signature_hex: JString,
+    public_key_hex: JString,
+) -> jint {
+    let exp_node: String = match env.get_string(&expected_node_id) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let exp_sess: String = match env.get_string(&expected_session_id) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let exp_op: String = match env.get_string(&expected_op) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let ticket: String = match env.get_string(&canonical_ticket) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let sig: String = match env.get_string(&signature_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let pub_key: String = match env.get_string(&public_key_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+
+    if ticket.is_empty() || sig.is_empty() || pub_key.is_empty() {
+        return InvariantDecision::Unknown.to_code();
+    }
+
+    // Monotonic clock deadline check
+    if elapsed_ms > max_duration_ms {
+        return InvariantDecision::Deny.to_code();
+    }
+
+    // Wall-clock expiration check
+    if current_epoch > expires_epoch {
+        return InvariantDecision::Deny.to_code();
+    }
+
+    // Ticket semantic binding checks
+    if !ticket.contains(&format!("NODE_ID:{}", exp_node)) {
+        return InvariantDecision::Deny.to_code();
+    }
+    if !ticket.contains(&format!("SESSION:{}", exp_sess)) {
+        return InvariantDecision::Deny.to_code();
+    }
+    if !ticket.contains(&format!("OP:{}", exp_op)) {
+        return InvariantDecision::Deny.to_code();
+    }
+
+    // Cryptographic signature check
+    identity::verify_ed25519_signature(&pub_key, ticket.as_bytes(), &sig).to_code()
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_recordAuditEvent(
     mut env: JNIEnv,
     _class: JClass,

@@ -128,7 +128,6 @@ impl AuditChain {
 }
 
 static GLOBAL_AUDIT_CHAIN: Mutex<Option<AuditChain>> = Mutex::new(None);
-
 pub fn record_audit_event(
     timestamp: u64,
     event_type: &str,

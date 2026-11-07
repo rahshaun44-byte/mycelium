@@ -107,6 +107,66 @@ object NativeBridge {
         return InvariantDecision.fromCode(code)
     }
 
+    external fun verifyBoundTicket(
+        expectedNodeId: String,
+        expectedSessionId: String,
+        expectedOp: String,
+        canonicalTicket: String,
+        issuedEpoch: Long,
+        expiresEpoch: Long,
+        currentEpoch: Long,
+        elapsedMs: Long,
+        maxDurationMs: Long,
+        signatureHex: String,
+        publicKeyHex: String
+    ): Int
+
+    fun checkBoundTicket(
+        expectedNodeId: String,
+        expectedSessionId: String,
+        expectedOp: String,
+        canonicalTicket: String,
+        issuedEpoch: Long,
+        expiresEpoch: Long,
+        currentEpoch: Long,
+        elapsedMs: Long,
+        maxDurationMs: Long,
+        signatureHex: String,
+        publicKeyHex: String
+    ): InvariantDecision {
+        val code = verifyBoundTicket(
+            expectedNodeId,
+            expectedSessionId,
+            expectedOp,
+            canonicalTicket,
+            issuedEpoch,
+            expiresEpoch,
+            currentEpoch,
+            elapsedMs,
+            maxDurationMs,
+            signatureHex,
+            publicKeyHex
+        )
+        return InvariantDecision.fromCode(code)
+    }
+
+    external fun computeAuditHash(
+        prevHash: String,
+        sequence: Long,
+        timestamp: Long,
+        eventType: String,
+        decisionCode: Int
+    ): String
+
+    external fun verifyAuditEntry(
+        prevHash: String,
+        sequence: Long,
+        timestamp: Long,
+        eventType: String,
+        decisionCode: Int,
+        currentHash: String
+    ): Boolean
+
     external fun recordAuditEvent(
         timestamp: Long,
         eventType: String,

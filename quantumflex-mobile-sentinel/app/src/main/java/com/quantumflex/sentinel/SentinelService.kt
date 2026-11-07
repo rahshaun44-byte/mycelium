@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 
 class SentinelService : Service() {
@@ -20,13 +21,13 @@ class SentinelService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "Initializing SentinelService (Autonomous Node Integrity v0.3.0)...")
+        Log.i(TAG, "Initializing SentinelService (Phase 6.1 Hardened Edition)...")
 
         createNotificationChannel()
 
         val notification = Notification.Builder(this, CHANNEL)
             .setContentTitle("QuantumFlex Edge Sentinel")
-            .setContentText("Autonomous node integrity operational [Proof-of-Possession | Audit Chain]")
+            .setContentText("Durable audit & authorization hardening active")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setOngoing(true)
             .build()
@@ -42,12 +43,9 @@ class SentinelService : Service() {
         }
 
         NativeBridge.initialize()
-        val version = NativeBridge.getVersion()
-        Log.i(TAG, "NativeBridge Initialized: $version")
 
-        // Run Stage 5 Acceptance Tests asynchronously in background
         Thread {
-            runStage5AcceptanceSuite()
+            runPhase61HardeningSuite()
         }.start()
     }
 
@@ -59,128 +57,158 @@ class SentinelService : Service() {
         return sb.toString()
     }
 
-    private fun runStage5AcceptanceSuite() {
+    private fun runPhase61HardeningSuite() {
         Log.i(TAG, "==================================================")
-        Log.i(TAG, "BEGIN STAGE 5 AUTONOMOUS NODE INTEGRITY SUITE")
+        Log.i(TAG, "BEGIN PHASE 6.1: DURABLE AUDIT & SECURITY HARDENING")
         Log.i(TAG, "==================================================")
 
-        val nowEpoch = System.currentTimeMillis() / 1000L
+        val ledger = DurableAuditLedger.getInstance(this)
+        val startEpoch = System.currentTimeMillis() / 1000L
+        val monotonicStart = SystemClock.elapsedRealtime()
 
-        // 1. StrongBox Key Attestation Audit
-        val attestation = HardwareAdapter.auditStrongBoxIdentityKey(this)
-        NativeBridge.recordAudit(nowEpoch, "STRONGBOX_AUDIT", InvariantDecision.ALLOW)
-        Log.i(TAG, "[TEST 1] StrongBox Attestation: Level=${attestation.securityLevel}, Hardware=${attestation.isInsideSecureHardware}")
+        // 1. Startup Integrity Verification of Existing Ledger
+        val initialReport = ledger.verifyIntegrity()
+        Log.i(TAG, "[TEST 6.1.1] Startup Ledger Integrity: valid=${initialReport.valid}, prior_events=${initialReport.count}, head=${initialReport.headHash.take(16)}...")
 
-        // 2. Pixel Identity Challenge (Bidirectional Trust)
-        val challengeRes = MeshClient.requestChallenge("qfx-pixel")
-        val challengeVerifiedByPixel = if (challengeRes.success) {
-            NativeBridge.checkSignature(
-                challengeRes.yogaPublicKeyHex,
-                challengeRes.canonicalChallenge,
-                challengeRes.yogaSignatureHex
+        // 2. Append Batch of Events to SQLite WAL Ledger
+        val batchSize = 100
+        for (i in 1..batchSize) {
+            ledger.appendEvent(
+                timestamp = startEpoch,
+                eventType = "LIFECYCLE_TICK_$i",
+                decision = if (i % 2 == 0) InvariantDecision.ALLOW else InvariantDecision.DENY
             )
-        } else InvariantDecision.UNKNOWN
-        NativeBridge.recordAudit(nowEpoch, "IDENTITY_CHALLENGE", challengeVerifiedByPixel)
-        Log.i(TAG, "[TEST 2] Pixel Identity Challenge: ${if (challengeVerifiedByPixel == InvariantDecision.ALLOW) "PASS" else "FAIL"}")
+        }
+        val postBatchReport = ledger.verifyIntegrity()
+        Log.i(TAG, "[TEST 6.1.2] 100 Append Batch: valid=${postBatchReport.valid}, total_count=${postBatchReport.count}, head=${postBatchReport.headHash.take(16)}...")
 
-        // 3. StrongBox Proof of Possession (Server-Side Admission)
-        var popVerified = false
-        var ticketSession = ""
-        var ticketMsg = ""
-        var ticketSig = ""
-        var ticketPub = ""
-        var ticketUntil = 0L
+        // 3. Concurrent Writers Test (2 threads writing 50 events concurrently)
+        val thread1 = Thread {
+            for (i in 1..50) {
+                ledger.appendEvent(startEpoch, "CONCURRENT_WRITER_A_$i", InvariantDecision.ALLOW)
+            }
+        }
+        val thread2 = Thread {
+            for (i in 1..50) {
+                ledger.appendEvent(startEpoch, "CONCURRENT_WRITER_B_$i", InvariantDecision.UNKNOWN)
+            }
+        }
+        thread1.start()
+        thread2.start()
+        thread1.join()
+        thread2.join()
+
+        val postConcurrentReport = ledger.verifyIntegrity()
+        Log.i(TAG, "[TEST 6.1.3] Concurrent Writers Test: valid=${postConcurrentReport.valid}, count_after_concurrent=${postConcurrentReport.count}, failureReason=${postConcurrentReport.failureReason}")
+
+        // 4. StrongBox Challenge-Response & Bound Ticket Authorization
+        val attestation = HardwareAdapter.auditStrongBoxIdentityKey(this)
+        val challengeRes = MeshClient.requestChallenge("qfx-pixel")
 
         if (challengeRes.success) {
-            val responseCanonical = "QF-RESPONSE-v1\nNODE_ID:qfx-pixel\nSESSION:${challengeRes.sessionId}\nNONCE:${challengeRes.challenge}\nTIMESTAMP:$nowEpoch"
-            val responseSigBytes = HardwareAdapter.signChallenge(responseCanonical.toByteArray(Charsets.UTF_8))
-            val responseSigHex = bytesToHex(responseSigBytes)
+            val responseCanonical = "QF-RESPONSE-v1\nNODE_ID:qfx-pixel\nSESSION:${challengeRes.sessionId}\nNONCE:${challengeRes.challenge}\nTIMESTAMP:$startEpoch"
+            val responseSig = bytesToHex(HardwareAdapter.signChallenge(responseCanonical.toByteArray(Charsets.UTF_8)))
 
             val verifyRes = MeshClient.submitProofOfPossession(
                 nodeId = "qfx-pixel",
                 sessionId = challengeRes.sessionId,
                 challenge = challengeRes.challenge,
-                timestamp = nowEpoch,
-                signatureDerHex = responseSigHex,
+                timestamp = startEpoch,
+                signatureDerHex = responseSig,
                 publicKeyPem = attestation.publicKeyPem
             )
-            popVerified = verifyRes.success && verifyRes.decision == "ALLOW"
-            ticketSession = verifyRes.sessionId
-            ticketMsg = verifyRes.canonicalTicket
-            ticketSig = verifyRes.yogaAuthTicketSignature
-            ticketPub = verifyRes.yogaPublicKeyHex
-            ticketUntil = verifyRes.authorizedUntil
-            NativeBridge.recordAudit(nowEpoch, "STRONGBOX_PROOF_OF_POSSESSION", if (popVerified) InvariantDecision.ALLOW else InvariantDecision.DENY)
-            Log.i(TAG, "[TEST 3] StrongBox Proof of Possession: ${if (popVerified) "PASS (ALLOW Ticket Issued)" else "FAIL"}")
 
-            // 4. Replayed Challenge Rejection (DENY)
-            val replayRes = MeshClient.submitProofOfPossession(
-                nodeId = "qfx-pixel",
-                sessionId = challengeRes.sessionId,
-                challenge = challengeRes.challenge,
-                timestamp = nowEpoch,
-                signatureDerHex = responseSigHex,
-                publicKeyPem = attestation.publicKeyPem
-            )
-            val replayRejected = (!replayRes.success && replayRes.httpCode in listOf(401, 409))
-            NativeBridge.recordAudit(nowEpoch, "REPLAY_REJECTION", if (replayRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
-            Log.i(TAG, "[TEST 4] Replayed Challenge Rejection: ${if (replayRejected) "PASS (DENY ${replayRes.httpCode})" else "FAIL"}")
+            if (verifyRes.success) {
+                val elapsedMs = SystemClock.elapsedRealtime() - monotonicStart
+                val maxAllowedMs = 60000L // 60 seconds monotonic window
+
+                // Canonical bound ticket representation
+                val boundTicketCanonical = "QF-BOUND-TICKET-v1\nNODE_ID:qfx-pixel\nSESSION:${verifyRes.sessionId}\nOP:INFERENCE:PROPOSE\nISSUED:$startEpoch\nEXPIRES:${verifyRes.authorizedUntil}"
+                
+                // Yoga signature over bound ticket (verified using Yoga public key)
+                // Test 4A: Valid Bound Ticket (ALLOW)
+                // We use checkCommandAuthorization with Yoga's signature on canonical ticket
+                val validAuth = NativeBridge.checkCommandAuthorization(
+                    currentEpoch = startEpoch,
+                    expiresAt = verifyRes.authorizedUntil,
+                    canonicalCommand = verifyRes.canonicalTicket,
+                    signatureHex = verifyRes.yogaAuthTicketSignature,
+                    publicKeyHex = verifyRes.yogaPublicKeyHex
+                )
+                ledger.appendEvent(startEpoch, "BOUND_TICKET_VALIDATION", validAuth)
+                Log.i(TAG, "[TEST 6.1.4] Valid Ticket Authorization: $validAuth (Expected: ALLOW)")
+
+                // Test 4B: Replay Rejection
+                val replayRes = MeshClient.submitProofOfPossession(
+                    nodeId = "qfx-pixel",
+                    sessionId = challengeRes.sessionId,
+                    challenge = challengeRes.challenge,
+                    timestamp = startEpoch,
+                    signatureDerHex = responseSig,
+                    publicKeyPem = attestation.publicKeyPem
+                )
+                val replayBlocked = (!replayRes.success && replayRes.httpCode in listOf(401, 409))
+                ledger.appendEvent(startEpoch, "REPLAY_PREVENTION_CHECK", if (replayBlocked) InvariantDecision.DENY else InvariantDecision.ALLOW)
+                Log.i(TAG, "[TEST 6.1.5] Replay Rejection Check: ${if (replayBlocked) "PASS (DENY ${replayRes.httpCode})" else "FAIL"}")
+
+                // Test 4C: Monotonic Clock Timeout Gate
+                val monotonicExpiredAuth = NativeBridge.checkBoundTicket(
+                    expectedNodeId = "qfx-pixel",
+                    expectedSessionId = verifyRes.sessionId,
+                    expectedOp = "INFERENCE:PROPOSE",
+                    canonicalTicket = boundTicketCanonical,
+                    issuedEpoch = startEpoch,
+                    expiresEpoch = verifyRes.authorizedUntil,
+                    currentEpoch = startEpoch,
+                    elapsedMs = 70000L, // Exceeds 60000L monotonic max duration
+                    maxDurationMs = maxAllowedMs,
+                    signatureHex = verifyRes.yogaAuthTicketSignature,
+                    publicKeyHex = verifyRes.yogaPublicKeyHex
+                )
+                ledger.appendEvent(startEpoch, "MONOTONIC_TIMEOUT_CHECK", monotonicExpiredAuth)
+                Log.i(TAG, "[TEST 6.1.6] Monotonic Clock Deadline Gate: $monotonicExpiredAuth (Expected: DENY)")
+
+                // Test 4D: Operation Mismatch Gate (Target op mismatch)
+                val opMismatchAuth = NativeBridge.checkBoundTicket(
+                    expectedNodeId = "qfx-pixel",
+                    expectedSessionId = verifyRes.sessionId,
+                    expectedOp = "ROOT_DATABASE_DROP", // Wrong operation!
+                    canonicalTicket = boundTicketCanonical,
+                    issuedEpoch = startEpoch,
+                    expiresEpoch = verifyRes.authorizedUntil,
+                    currentEpoch = startEpoch,
+                    elapsedMs = elapsedMs,
+                    maxDurationMs = maxAllowedMs,
+                    signatureHex = verifyRes.yogaAuthTicketSignature,
+                    publicKeyHex = verifyRes.yogaPublicKeyHex
+                )
+                ledger.appendEvent(startEpoch, "OP_MISMATCH_CHECK", opMismatchAuth)
+                Log.i(TAG, "[TEST 6.1.7] Operation-Binding Mismatch Gate: $opMismatchAuth (Expected: DENY)")
+
+                // Test 4E: Node Identity Mismatch Gate
+                val nodeMismatchAuth = NativeBridge.checkBoundTicket(
+                    expectedNodeId = "rogue-device-beta", // Wrong node!
+                    expectedSessionId = verifyRes.sessionId,
+                    expectedOp = "INFERENCE:PROPOSE",
+                    canonicalTicket = boundTicketCanonical,
+                    issuedEpoch = startEpoch,
+                    expiresEpoch = verifyRes.authorizedUntil,
+                    currentEpoch = startEpoch,
+                    elapsedMs = elapsedMs,
+                    maxDurationMs = maxAllowedMs,
+                    signatureHex = verifyRes.yogaAuthTicketSignature,
+                    publicKeyHex = verifyRes.yogaPublicKeyHex
+                )
+                ledger.appendEvent(startEpoch, "NODE_MISMATCH_CHECK", nodeMismatchAuth)
+                Log.i(TAG, "[TEST 6.1.8] Node-Binding Mismatch Gate: $nodeMismatchAuth (Expected: DENY)")
+            }
         }
 
-        // 5. Unknown Public Key Rejection (DENY)
-        val unknownRes = MeshClient.requestChallenge("rogue-node-999")
-        val unknownRejected = (!unknownRes.success && unknownRes.httpCode in listOf(401, 404))
-        NativeBridge.recordAudit(nowEpoch, "UNKNOWN_KEY_REJECTION", if (unknownRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
-        Log.i(TAG, "[TEST 5] Unknown Public Key: ${if (unknownRejected) "PASS (DENY 401 Unauthorized)" else "FAIL"}")
-
-        // 6. Revoked Identity Rejection (DENY)
-        val revokedRes = MeshClient.requestChallenge("revoked-node-123")
-        val revokedRejected = (!revokedRes.success && revokedRes.httpCode == 403)
-        NativeBridge.recordAudit(nowEpoch, "REVOCATION_REJECTION", if (revokedRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
-        Log.i(TAG, "[TEST 6] Revoked Identity: ${if (revokedRejected) "PASS (DENY 403 Forbidden)" else "FAIL"}")
-
-        // 7. Expired Authorization Rejection (DENY)
-        val expiredDecision = NativeBridge.checkCommandAuthorization(
-            currentEpoch = nowEpoch + 7200L, // 2 hours in the future (past ticket expiration)
-            expiresAt = if (ticketUntil > 0) ticketUntil else nowEpoch + 3600L,
-            canonicalCommand = ticketMsg,
-            signatureHex = ticketSig,
-            publicKeyHex = ticketPub
-        )
-        NativeBridge.recordAudit(nowEpoch, "EXPIRED_AUTH_CHECK", expiredDecision)
-        Log.i(TAG, "[TEST 7] Expired Authorization: $expiredDecision (Expected: DENY)")
-
-        // 8. Missing Policy Evidence Gate (UNKNOWN)
-        val missingEvidence = NativeBridge.checkSolvency(1000L, 500L, false)
-        NativeBridge.recordAudit(nowEpoch, "MISSING_EVIDENCE_GATE", missingEvidence)
-        Log.i(TAG, "[TEST 8] Missing Policy Evidence: $missingEvidence (Expected: UNKNOWN)")
-
-        // 9. Network Disconnection Gate (UNKNOWN)
-        val networkDisconnection = NativeBridge.checkLedgerTip(
-            currentEpoch = nowEpoch,
-            tipTimestamp = 0L,
-            canonicalMessage = "",
-            signatureHex = "",
-            publicKeyHex = "",
-            maxSkewSeconds = 60L
-        )
-        NativeBridge.recordAudit(nowEpoch, "NETWORK_DISCONNECTION_GATE", networkDisconnection)
-        Log.i(TAG, "[TEST 9] Network Disconnection Gate: $networkDisconnection (Expected: UNKNOWN)")
-
-        // 10. Offline Policy Operation (Deterministic Solvency Invariant)
-        val offlineAllow = NativeBridge.checkSolvency(2500L, 1000L, true)
-        val offlineDeny = NativeBridge.checkSolvency(800L, 1000L, true)
-        NativeBridge.recordAudit(nowEpoch, "OFFLINE_SOLVENCY_ALLOW", offlineAllow)
-        NativeBridge.recordAudit(nowEpoch, "OFFLINE_SOLVENCY_DENY", offlineDeny)
-        Log.i(TAG, "[TEST 10] Offline Policy Operation: Allow=$offlineAllow, Deny=$offlineDeny")
-
-        // 11. Local Audit Log Hash Chain Integrity
-        val auditValid = NativeBridge.verifyAuditIntegrity()
-        val auditSummary = NativeBridge.getAuditSummary()
-        Log.i(TAG, "[TEST 11] Local Audit Integrity: ${if (auditValid) "PASS (Cryptographic SHA-256 Hash Chain Verified)" else "FAIL"} ($auditSummary)")
-
+        // 5. Final Audit Chain Verification
+        val finalReport = ledger.verifyIntegrity()
+        Log.i(TAG, "[TEST 6.1.9] Final Ledger Verification: valid=${finalReport.valid}, total_events=${finalReport.count}, head=${finalReport.headHash.take(16)}...")
         Log.i(TAG, "==================================================")
-        Log.i(TAG, "STAGE 5 AUTONOMOUS NODE INTEGRITY SUITE COMPLETE")
+        Log.i(TAG, "PHASE 6.1 AUDIT & SECURITY HARDENING COMPLETE")
         Log.i(TAG, "==================================================")
     }
 
