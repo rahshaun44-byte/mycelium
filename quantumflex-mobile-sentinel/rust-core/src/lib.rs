@@ -24,7 +24,7 @@ pub extern "C" fn qflex_evaluate_solvency(
 
 #[no_mangle]
 pub extern "C" fn qflex_version() -> *mut c_char {
-    CString::new("QuantumFlex Mobile Sentinel v0.2.0 (ARM64 Mesh Node)")
+    CString::new("QuantumFlex Mobile Sentinel v0.3.0 (Autonomous Node Integrity)")
         .unwrap()
         .into_raw()
 }
@@ -46,7 +46,7 @@ pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_getVersion(
     env: JNIEnv,
     _class: JClass,
 ) -> jstring {
-    let output = env.new_string("QuantumFlex Mobile Sentinel v0.2.0 [Mesh Engine]");
+    let output = env.new_string("QuantumFlex Mobile Sentinel v0.3.0 [Autonomous Node Integrity]");
     match output {
         Ok(s) => s.into_raw(),
         Err(_) => std::ptr::null_mut(),
@@ -65,7 +65,8 @@ pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_evaluateSolven
         return InvariantDecision::Unknown.to_code();
     }
 
-    policy::evaluate_solvency(resources as u64, obligations as u64, true).to_code()
+    let decision = policy::evaluate_solvency(resources as u64, obligations as u64, true);
+    decision.to_code()
 }
 
 #[no_mangle]
@@ -129,6 +130,91 @@ pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyLedgerTi
         max_skew_seconds as u64,
     )
     .to_code()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyCommandAuthorization(
+    mut env: JNIEnv,
+    _class: JClass,
+    current_epoch: jlong,
+    expires_at: jlong,
+    canonical_command: JString,
+    signature_hex: JString,
+    public_key_hex: JString,
+) -> jint {
+    if current_epoch < 0 || expires_at < 0 {
+        return InvariantDecision::Unknown.to_code();
+    }
+
+    let msg: String = match env.get_string(&canonical_command) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let sig: String = match env.get_string(&signature_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+    let pub_key: String = match env.get_string(&public_key_hex) {
+        Ok(s) => s.into(),
+        Err(_) => return InvariantDecision::Unknown.to_code(),
+    };
+
+    if msg.is_empty() || sig.is_empty() || pub_key.is_empty() {
+        return InvariantDecision::Unknown.to_code();
+    }
+
+    // Expiration check: if current time past expiration -> Deny
+    if current_epoch as u64 > expires_at as u64 {
+        return InvariantDecision::Deny.to_code();
+    }
+
+    identity::verify_ed25519_signature(&pub_key, msg.as_bytes(), &sig).to_code()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_recordAuditEvent(
+    mut env: JNIEnv,
+    _class: JClass,
+    timestamp: jlong,
+    event_type: JString,
+    decision_code: jint,
+) -> jstring {
+    let ev: String = match env.get_string(&event_type) {
+        Ok(s) => s.into(),
+        Err(_) => "UNKNOWN_EVENT".to_string(),
+    };
+    let decision = InvariantDecision::from_code(decision_code);
+    let entry = audit::record_audit_event(timestamp as u64, &ev, decision);
+
+    match env.new_string(&entry.current_hash) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_verifyAuditIntegrity(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jboolean {
+    if audit::verify_global_audit_integrity() {
+        1
+    } else {
+        0
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_quantumflex_sentinel_NativeBridge_getAuditSummary(
+    env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let (count, tip_hash) = audit::get_audit_summary();
+    let summary = format!("count={};tip_hash={}", count, tip_hash);
+    match env.new_string(&summary) {
+        Ok(s) => s.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
 }
 
 #[no_mangle]

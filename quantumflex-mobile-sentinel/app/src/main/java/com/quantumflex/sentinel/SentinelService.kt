@@ -20,13 +20,13 @@ class SentinelService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "Initializing SentinelService (Mesh Edition v0.2.0)...")
+        Log.i(TAG, "Initializing SentinelService (Autonomous Node Integrity v0.3.0)...")
 
         createNotificationChannel()
 
         val notification = Notification.Builder(this, CHANNEL)
             .setContentTitle("QuantumFlex Edge Sentinel")
-            .setContentText("Mesh engine operational [Subsystems: Policy, Identity, Mesh]")
+            .setContentText("Autonomous node integrity operational [Proof-of-Possession | Audit Chain]")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setOngoing(true)
             .build()
@@ -45,96 +45,142 @@ class SentinelService : Service() {
         val version = NativeBridge.getVersion()
         Log.i(TAG, "NativeBridge Initialized: $version")
 
-        // Run Stage 4 Acceptance Tests asynchronously in background
+        // Run Stage 5 Acceptance Tests asynchronously in background
         Thread {
-            runStage4MeshSuite()
+            runStage5AcceptanceSuite()
         }.start()
     }
 
-    private fun runStage4MeshSuite() {
+    private fun bytesToHex(bytes: ByteArray): String {
+        val sb = StringBuilder()
+        for (b in bytes) {
+            sb.append(String.format("%02x", b))
+        }
+        return sb.toString()
+    }
+
+    private fun runStage5AcceptanceSuite() {
         Log.i(TAG, "==================================================")
-        Log.i(TAG, "BEGIN STAGE 4 SECURE MESH ACCEPTANCE SUITE")
+        Log.i(TAG, "BEGIN STAGE 5 AUTONOMOUS NODE INTEGRITY SUITE")
         Log.i(TAG, "==================================================")
 
-        // 1. StrongBox Hardware Key Attestation
+        val nowEpoch = System.currentTimeMillis() / 1000L
+
+        // 1. StrongBox Key Attestation Audit
         val attestation = HardwareAdapter.auditStrongBoxIdentityKey(this)
-        Log.i(TAG, "[TEST 1] StrongBox Attestation: securityLevel=${attestation.securityLevel}, isInsideSecureHardware=${attestation.isInsideSecureHardware}, selfTest=${attestation.selfTestSignatureVerified}")
+        NativeBridge.recordAudit(nowEpoch, "STRONGBOX_AUDIT", InvariantDecision.ALLOW)
+        Log.i(TAG, "[TEST 1] StrongBox Attestation: Level=${attestation.securityLevel}, Hardware=${attestation.isInsideSecureHardware}")
 
-        // 2. Pixel-to-Yoga Connectivity & Workstation Health
-        val health = MeshClient.queryWorkstationHealth()
-        Log.i(TAG, "[TEST 2] Workstation Health Query: reachable=${health.online}, api_node=${health.apiNode}, athena=${health.athenaStatus}, invariant_gate=${health.invariantGateStatus}")
-
-        // 3. Ledger-Tip Synchronization
-        val tip = MeshClient.fetchLedgerTip()
-        Log.i(TAG, "[TEST 3] Ledger-Tip Sync: success=${tip.success}, tip_id=${tip.tipId}, current_hash=${tip.currentHash.take(16)}..., timestamp=${tip.timestamp}")
-
-        if (tip.success) {
-            val nowEpoch = System.currentTimeMillis() / 1000L
-
-            // 4. Cryptographic Signature Verification (Yoga Ed25519)
-            val sigDecision = NativeBridge.checkSignature(
-                tip.publicKeyHex,
-                tip.canonicalMessage,
-                tip.signatureHex
+        // 2. Pixel Identity Challenge (Bidirectional Trust)
+        val challengeRes = MeshClient.requestChallenge("qfx-pixel")
+        val challengeVerifiedByPixel = if (challengeRes.success) {
+            NativeBridge.checkSignature(
+                challengeRes.yogaPublicKeyHex,
+                challengeRes.canonicalChallenge,
+                challengeRes.yogaSignatureHex
             )
-            Log.i(TAG, "[TEST 4] Signature Verification: $sigDecision (Expected: ALLOW)")
+        } else InvariantDecision.UNKNOWN
+        NativeBridge.recordAudit(nowEpoch, "IDENTITY_CHALLENGE", challengeVerifiedByPixel)
+        Log.i(TAG, "[TEST 2] Pixel Identity Challenge: ${if (challengeVerifiedByPixel == InvariantDecision.ALLOW) "PASS" else "FAIL"}")
 
-            // 5. Full Freshness & Ledger Tip Verification Gate
-            val tipDecision = NativeBridge.checkLedgerTip(
-                currentEpoch = nowEpoch,
-                tipTimestamp = tip.timestamp,
-                canonicalMessage = tip.canonicalMessage,
-                signatureHex = tip.signatureHex,
-                publicKeyHex = tip.publicKeyHex,
-                maxSkewSeconds = 60L
-            )
-            Log.i(TAG, "[TEST 5] Ledger-Tip Freshness & Signature Gate: $tipDecision (Expected: ALLOW)")
+        // 3. StrongBox Proof of Possession (Server-Side Admission)
+        var popVerified = false
+        var ticketSession = ""
+        var ticketMsg = ""
+        var ticketSig = ""
+        var ticketPub = ""
+        var ticketUntil = 0L
 
-            // 6. Tampered Signature Injection (DENY)
-            val tamperedSig = if (tip.signatureHex.length >= 2) {
-                val firstByte = tip.signatureHex.take(2).toInt(16)
-                val flipped = (firstByte xor 0xFF).toString(16).padStart(2, '0')
-                flipped + tip.signatureHex.drop(2)
-            } else "00"
-            val tamperedDecision = NativeBridge.checkSignature(
-                tip.publicKeyHex,
-                tip.canonicalMessage,
-                tamperedSig
-            )
-            Log.i(TAG, "[TEST 6] Tampered Signature Injection: $tamperedDecision (Expected: DENY)")
+        if (challengeRes.success) {
+            val responseCanonical = "QF-RESPONSE-v1\nNODE_ID:qfx-pixel\nSESSION:${challengeRes.sessionId}\nNONCE:${challengeRes.challenge}\nTIMESTAMP:$nowEpoch"
+            val responseSigBytes = HardwareAdapter.signChallenge(responseCanonical.toByteArray(Charsets.UTF_8))
+            val responseSigHex = bytesToHex(responseSigBytes)
 
-            // 7. Stale Telemetry Injection (> 60s skew -> UNKNOWN)
-            val staleEpoch = nowEpoch + 120L // 120s in the future
-            val staleDecision = NativeBridge.checkLedgerTip(
-                currentEpoch = staleEpoch,
-                tipTimestamp = tip.timestamp,
-                canonicalMessage = tip.canonicalMessage,
-                signatureHex = tip.signatureHex,
-                publicKeyHex = tip.publicKeyHex,
-                maxSkewSeconds = 60L
+            val verifyRes = MeshClient.submitProofOfPossession(
+                nodeId = "qfx-pixel",
+                sessionId = challengeRes.sessionId,
+                challenge = challengeRes.challenge,
+                timestamp = nowEpoch,
+                signatureDerHex = responseSigHex,
+                publicKeyPem = attestation.publicKeyPem
             )
-            Log.i(TAG, "[TEST 7] Stale Telemetry Injection (> 60s skew): $staleDecision (Expected: UNKNOWN)")
+            popVerified = verifyRes.success && verifyRes.decision == "ALLOW"
+            ticketSession = verifyRes.sessionId
+            ticketMsg = verifyRes.canonicalTicket
+            ticketSig = verifyRes.yogaAuthTicketSignature
+            ticketPub = verifyRes.yogaPublicKeyHex
+            ticketUntil = verifyRes.authorizedUntil
+            NativeBridge.recordAudit(nowEpoch, "STRONGBOX_PROOF_OF_POSSESSION", if (popVerified) InvariantDecision.ALLOW else InvariantDecision.DENY)
+            Log.i(TAG, "[TEST 3] StrongBox Proof of Possession: ${if (popVerified) "PASS (ALLOW Ticket Issued)" else "FAIL"}")
+
+            // 4. Replayed Challenge Rejection (DENY)
+            val replayRes = MeshClient.submitProofOfPossession(
+                nodeId = "qfx-pixel",
+                sessionId = challengeRes.sessionId,
+                challenge = challengeRes.challenge,
+                timestamp = nowEpoch,
+                signatureDerHex = responseSigHex,
+                publicKeyPem = attestation.publicKeyPem
+            )
+            val replayRejected = (!replayRes.success && replayRes.httpCode in listOf(401, 409))
+            NativeBridge.recordAudit(nowEpoch, "REPLAY_REJECTION", if (replayRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
+            Log.i(TAG, "[TEST 4] Replayed Challenge Rejection: ${if (replayRejected) "PASS (DENY ${replayRes.httpCode})" else "FAIL"}")
         }
 
-        // 8. Missing / Unreachable Workstation Gate
-        val unreachableDecision = NativeBridge.checkLedgerTip(
-            currentEpoch = System.currentTimeMillis() / 1000L,
+        // 5. Unknown Public Key Rejection (DENY)
+        val unknownRes = MeshClient.requestChallenge("rogue-node-999")
+        val unknownRejected = (!unknownRes.success && unknownRes.httpCode in listOf(401, 404))
+        NativeBridge.recordAudit(nowEpoch, "UNKNOWN_KEY_REJECTION", if (unknownRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
+        Log.i(TAG, "[TEST 5] Unknown Public Key: ${if (unknownRejected) "PASS (DENY 401 Unauthorized)" else "FAIL"}")
+
+        // 6. Revoked Identity Rejection (DENY)
+        val revokedRes = MeshClient.requestChallenge("revoked-node-123")
+        val revokedRejected = (!revokedRes.success && revokedRes.httpCode == 403)
+        NativeBridge.recordAudit(nowEpoch, "REVOCATION_REJECTION", if (revokedRejected) InvariantDecision.DENY else InvariantDecision.ALLOW)
+        Log.i(TAG, "[TEST 6] Revoked Identity: ${if (revokedRejected) "PASS (DENY 403 Forbidden)" else "FAIL"}")
+
+        // 7. Expired Authorization Rejection (DENY)
+        val expiredDecision = NativeBridge.checkCommandAuthorization(
+            currentEpoch = nowEpoch + 7200L, // 2 hours in the future (past ticket expiration)
+            expiresAt = if (ticketUntil > 0) ticketUntil else nowEpoch + 3600L,
+            canonicalCommand = ticketMsg,
+            signatureHex = ticketSig,
+            publicKeyHex = ticketPub
+        )
+        NativeBridge.recordAudit(nowEpoch, "EXPIRED_AUTH_CHECK", expiredDecision)
+        Log.i(TAG, "[TEST 7] Expired Authorization: $expiredDecision (Expected: DENY)")
+
+        // 8. Missing Policy Evidence Gate (UNKNOWN)
+        val missingEvidence = NativeBridge.checkSolvency(1000L, 500L, false)
+        NativeBridge.recordAudit(nowEpoch, "MISSING_EVIDENCE_GATE", missingEvidence)
+        Log.i(TAG, "[TEST 8] Missing Policy Evidence: $missingEvidence (Expected: UNKNOWN)")
+
+        // 9. Network Disconnection Gate (UNKNOWN)
+        val networkDisconnection = NativeBridge.checkLedgerTip(
+            currentEpoch = nowEpoch,
             tipTimestamp = 0L,
             canonicalMessage = "",
             signatureHex = "",
             publicKeyHex = "",
             maxSkewSeconds = 60L
         )
-        Log.i(TAG, "[TEST 8] Missing Workstation Response: $unreachableDecision (Expected: UNKNOWN)")
+        NativeBridge.recordAudit(nowEpoch, "NETWORK_DISCONNECTION_GATE", networkDisconnection)
+        Log.i(TAG, "[TEST 9] Network Disconnection Gate: $networkDisconnection (Expected: UNKNOWN)")
 
-        // 9. Independent Solvency Policy Gate (R >= O)
-        val solvencyAllow = NativeBridge.checkSolvency(1000L, 500L, true)
-        val solvencyDeny = NativeBridge.checkSolvency(500L, 1000L, true)
-        val solvencyUnknown = NativeBridge.checkSolvency(1000L, 500L, false)
-        Log.i(TAG, "[TEST 9] Independent Solvency: allow=$solvencyAllow, deny=$solvencyDeny, invalid=$solvencyUnknown")
+        // 10. Offline Policy Operation (Deterministic Solvency Invariant)
+        val offlineAllow = NativeBridge.checkSolvency(2500L, 1000L, true)
+        val offlineDeny = NativeBridge.checkSolvency(800L, 1000L, true)
+        NativeBridge.recordAudit(nowEpoch, "OFFLINE_SOLVENCY_ALLOW", offlineAllow)
+        NativeBridge.recordAudit(nowEpoch, "OFFLINE_SOLVENCY_DENY", offlineDeny)
+        Log.i(TAG, "[TEST 10] Offline Policy Operation: Allow=$offlineAllow, Deny=$offlineDeny")
+
+        // 11. Local Audit Log Hash Chain Integrity
+        val auditValid = NativeBridge.verifyAuditIntegrity()
+        val auditSummary = NativeBridge.getAuditSummary()
+        Log.i(TAG, "[TEST 11] Local Audit Integrity: ${if (auditValid) "PASS (Cryptographic SHA-256 Hash Chain Verified)" else "FAIL"} ($auditSummary)")
 
         Log.i(TAG, "==================================================")
-        Log.i(TAG, "STAGE 4 SECURE MESH ACCEPTANCE SUITE FINISHED")
+        Log.i(TAG, "STAGE 5 AUTONOMOUS NODE INTEGRITY SUITE COMPLETE")
         Log.i(TAG, "==================================================")
     }
 

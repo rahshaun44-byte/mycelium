@@ -74,3 +74,4 @@ mod tests {
         assert_eq!(evaluate_solvency(0, 0, false), InvariantDecision::Unknown);
     }
 }
+

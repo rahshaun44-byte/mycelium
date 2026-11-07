@@ -82,5 +82,48 @@ object NativeBridge {
         return InvariantDecision.fromCode(code)
     }
 
+    external fun verifyCommandAuthorization(
+        currentEpoch: Long,
+        expiresAt: Long,
+        canonicalCommand: String,
+        signatureHex: String,
+        publicKeyHex: String
+    ): Int
+
+    fun checkCommandAuthorization(
+        currentEpoch: Long,
+        expiresAt: Long,
+        canonicalCommand: String,
+        signatureHex: String,
+        publicKeyHex: String
+    ): InvariantDecision {
+        val code = verifyCommandAuthorization(
+            currentEpoch,
+            expiresAt,
+            canonicalCommand,
+            signatureHex,
+            publicKeyHex
+        )
+        return InvariantDecision.fromCode(code)
+    }
+
+    external fun recordAuditEvent(
+        timestamp: Long,
+        eventType: String,
+        decisionCode: Int
+    ): String
+
+    fun recordAudit(
+        timestamp: Long,
+        eventType: String,
+        decision: InvariantDecision
+    ): String {
+        return recordAuditEvent(timestamp, eventType, decision.code)
+    }
+
+    external fun verifyAuditIntegrity(): Boolean
+
+    external fun getAuditSummary(): String
+
     external fun shutdown()
 }

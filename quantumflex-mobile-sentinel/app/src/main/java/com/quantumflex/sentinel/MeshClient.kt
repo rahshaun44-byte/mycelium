@@ -24,6 +24,32 @@ data class SignedLedgerTip(
     val rawJson: String
 )
 
+data class AuthChallengeResponse(
+    val success: Boolean,
+    val httpCode: Int,
+    val nodeId: String,
+    val sessionId: String,
+    val challenge: String,
+    val expiresAt: Long,
+    val canonicalChallenge: String,
+    val yogaSignatureHex: String,
+    val yogaPublicKeyHex: String,
+    val errorDetail: String
+)
+
+data class AuthVerifyResponse(
+    val success: Boolean,
+    val httpCode: Int,
+    val decision: String,
+    val sessionId: String,
+    val proofOfPossession: String,
+    val authorizedUntil: Long,
+    val canonicalTicket: String,
+    val yogaAuthTicketSignature: String,
+    val yogaPublicKeyHex: String,
+    val errorDetail: String
+)
+
 object MeshClient {
     private const val YOGA_HOST = "http://100.72.3.123:8080"
     private const val UNREACHABLE_HOST = "http://100.72.3.254:8080"
@@ -85,6 +111,103 @@ object MeshClient {
             }
         } catch (e: Exception) {
             SignedLedgerTip(false, 0, 0, "", "", "", "", "", "EXCEPTION: ${e.message}")
+        }
+    }
+
+    fun requestChallenge(nodeId: String, timeoutMs: Int = 3000): AuthChallengeResponse {
+        return try {
+            val url = URL("$YOGA_HOST/api/v1/auth/challenge")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val reqBody = JSONObject().put("node_id", nodeId).toString()
+            conn.outputStream.use { it.write(reqBody.toByteArray()) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+
+            if (code in 200..299) {
+                val json = JSONObject(text)
+                AuthChallengeResponse(
+                    success = true,
+                    httpCode = code,
+                    nodeId = json.optString("node_id"),
+                    sessionId = json.optString("session_id"),
+                    challenge = json.optString("challenge"),
+                    expiresAt = json.optLong("expires_at"),
+                    canonicalChallenge = json.optString("canonical_challenge"),
+                    yogaSignatureHex = json.optString("yoga_signature_hex"),
+                    yogaPublicKeyHex = json.optString("yoga_public_key_hex"),
+                    errorDetail = ""
+                )
+            } else {
+                val err = try { JSONObject(text).optString("detail", text) } catch (_: Exception) { text }
+                AuthChallengeResponse(false, code, nodeId, "", "", 0L, "", "", "", err)
+            }
+        } catch (e: Exception) {
+            AuthChallengeResponse(false, -1, nodeId, "", "", 0L, "", "", "", e.message ?: "Network error")
+        }
+    }
+
+    fun submitProofOfPossession(
+        nodeId: String,
+        sessionId: String,
+        challenge: String,
+        timestamp: Long,
+        signatureDerHex: String,
+        publicKeyPem: String,
+        timeoutMs: Int = 3000
+    ): AuthVerifyResponse {
+        return try {
+            val url = URL("$YOGA_HOST/api/v1/auth/verify")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val reqBody = JSONObject().apply {
+                put("node_id", nodeId)
+                put("session_id", sessionId)
+                put("challenge", challenge)
+                put("timestamp", timestamp)
+                put("signature_der_hex", signatureDerHex)
+                if (publicKeyPem.isNotEmpty()) {
+                    put("public_key_pem", publicKeyPem)
+                }
+            }.toString()
+            conn.outputStream.use { it.write(reqBody.toByteArray()) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+
+            if (code in 200..299) {
+                val json = JSONObject(text)
+                AuthVerifyResponse(
+                    success = true,
+                    httpCode = code,
+                    decision = json.optString("decision", "ALLOW"),
+                    sessionId = json.optString("session_id"),
+                    proofOfPossession = json.optString("proof_of_possession"),
+                    authorizedUntil = json.optLong("authorized_until"),
+                    canonicalTicket = json.optString("canonical_ticket"),
+                    yogaAuthTicketSignature = json.optString("yoga_auth_ticket_signature"),
+                    yogaPublicKeyHex = json.optString("yoga_public_key_hex"),
+                    errorDetail = ""
+                )
+            } else {
+                val err = try { JSONObject(text).optString("detail", text) } catch (_: Exception) { text }
+                AuthVerifyResponse(false, code, "DENY", sessionId, "", 0L, "", "", "", err)
+            }
+        } catch (e: Exception) {
+            AuthVerifyResponse(false, -1, "DENY", sessionId, "", 0L, "", "", "", e.message ?: "Network error")
         }
     }
 

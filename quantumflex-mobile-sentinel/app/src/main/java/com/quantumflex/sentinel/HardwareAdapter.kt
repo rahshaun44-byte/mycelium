@@ -38,6 +38,30 @@ object HardwareAdapter {
         return "Sensors detected: ${sensorList.size}"
     }
 
+    fun getPublicKeyPem(): String {
+        return try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry ?: return ""
+            val pubBytes = entry.certificate.publicKey.encoded
+            val base64Pub = Base64.encodeToString(pubBytes, Base64.NO_WRAP)
+            "-----BEGIN PUBLIC KEY-----\n$base64Pub\n-----END PUBLIC KEY-----"
+        } catch (e: Exception) {
+            Log.e(TAG, "Error getting public key PEM: ${e.message}")
+            ""
+        }
+    }
+
+    fun signChallenge(data: ByteArray): ByteArray {
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry
+            ?: throw IllegalStateException("Key alias $KEY_ALIAS not found in AndroidKeyStore")
+        val signer = Signature.getInstance("SHA256withECDSA").apply {
+            initSign(entry.privateKey)
+            update(data)
+        }
+        return signer.sign()
+    }
+
     fun auditStrongBoxIdentityKey(context: Context): StrongBoxAttestationResult {
         val hasFeature = hasStrongBox(context)
         try {
@@ -91,6 +115,7 @@ object HardwareAdapter {
             val pubBytes = pubKey.encoded
             val base64Pub = Base64.encodeToString(pubBytes, Base64.NO_WRAP)
             val pem = "-----BEGIN PUBLIC KEY-----\n$base64Pub\n-----END PUBLIC KEY-----"
+            Log.i(TAG, "PIXEL STRONGBOX PUBLIC KEY PEM:\n$pem")
 
             // Self-test sign and verify with hardware key
             val signData = "QF-NODE-HEARTBEAT-TEST".toByteArray(Charsets.UTF_8)
