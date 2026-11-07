@@ -1,0 +1,40 @@
+{
+  "manifest_version": "1.0.0",
+  "project": "QuantumFlex-Mobile-Sentinel",
+  "candidate_models": [
+    {
+      "model_id": "gemma-3-1b-it-litertlm",
+      "architecture": "Gemma-3-1B-IT",
+      "format": "litertlm",
+      "quantization": "int4-symmetric",
+      "context_window": 2048,
+      "recommended_backends": ["GOOGLE_TENSOR", "CPU"],
+      "license": "Gemma-Open-Model-License",
+      "intended_use": "Edge natural language command parsing and diagnostic proposal generation",
+      "status": "candidate_evaluation"
+    },
+    {
+      "model_id": "function-gemma-litertlm",
+      "architecture": "FunctionGemma-2B",
+      "format": "litertlm",
+      "quantization": "int4-symmetric",
+      "context_window": 2048,
+      "recommended_backends": ["GOOGLE_TENSOR", "CPU"],
+      "license": "Gemma-Open-Model-License",
+      "intended_use": "Strict JSON schema extraction and tool proposal generation",
+      "status": "candidate_evaluation"
+    },
+    {
+      "model_id": "synthetic-qial-verifier",
+      "architecture": "Deterministic-Test-Corpus-Generator",
+      "format": "in-memory",
+      "quantization": "none",
+      "context_window": 1024,
+      "recommended_backends": ["CPU"],
+      "license": "Apache-2.0 OR MIT",
+      "intended_use": "Offline invariant testing, OWASP injection benchmarks, and edge case fuzzing",
+      "status": "active_baseline"
+    }
+  ]
+}
+

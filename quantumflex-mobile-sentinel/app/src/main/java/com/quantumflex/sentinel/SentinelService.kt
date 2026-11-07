@@ -204,12 +204,15 @@ class SentinelService : Service() {
             }
         }
 
-        // 5. Final Audit Chain Verification
+        // 5. Final Audit Chain Verification for Phase 6.1
         val finalReport = ledger.verifyIntegrity()
         Log.i(TAG, "[TEST 6.1.9] Final Ledger Verification: valid=${finalReport.valid}, total_events=${finalReport.count}, head=${finalReport.headHash.take(16)}...")
         Log.i(TAG, "==================================================")
         Log.i(TAG, "PHASE 6.1 AUDIT & SECURITY HARDENING COMPLETE")
         Log.i(TAG, "==================================================")
+
+        // 6. Execute Phase 6.2 QuantumFlex Intelligence Assurance (QIAL) Suite
+        QuantumFlexIntelligenceAssurance.runAssuranceVerificationSuite(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

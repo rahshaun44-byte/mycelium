@@ -1,0 +1,29 @@
+{
+  "license_inventory_version": "1.0.0",
+  "licenses": [
+    {
+      "license_id": "Gemma-Open-Model-License",
+      "licensor": "Google LLC",
+      "redistribution_permitted": true,
+      "commercial_use_permitted": true,
+      "attribution_required": true,
+      "attribution_notice": "Gemma is provided by Google LLC under the Gemma Terms of Use.",
+      "prohibited_uses": [
+        "Military weapons or munitions development",
+        "Material promoting self-harm or violence",
+        "Automated cyberattacks or malware development",
+        "Unlawful surveillance or discriminatory biometric categorization"
+      ],
+      "compliance_status": "APPROVED_FOR_EDGE_DIAGNOSTICS"
+    },
+    {
+      "license_id": "Apache-2.0",
+      "licensor": "The Apache Software Foundation / Google LLC (LiteRT-LM)",
+      "redistribution_permitted": true,
+      "commercial_use_permitted": true,
+      "attribution_required": true,
+      "compliance_status": "APPROVED"
+    }
+  ]
+}
+

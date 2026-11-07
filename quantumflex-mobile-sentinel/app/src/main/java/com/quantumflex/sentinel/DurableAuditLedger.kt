@@ -211,3 +211,4 @@ class DurableAuditLedger private constructor(context: Context) {
         return "count=${report.count};valid=${report.valid};head=${report.headHash.take(16)}..."
     }
 }
+

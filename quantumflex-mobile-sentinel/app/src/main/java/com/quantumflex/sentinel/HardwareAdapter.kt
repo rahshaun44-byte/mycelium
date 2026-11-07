@@ -151,4 +151,46 @@ object HardwareAdapter {
             )
         }
     }
+
+    fun getBatteryLevel(context: Context): Int {
+        return try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+            bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        } catch (e: Exception) {
+            -1
+        }
+    }
+
+    fun getAvailableMemoryMb(context: Context): Long {
+        return try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return 0L
+            val memoryInfo = android.app.ActivityManager.MemoryInfo()
+            am.getMemoryInfo(memoryInfo)
+            memoryInfo.availMem / (1024 * 1024)
+        } catch (e: Exception) {
+            0L
+        }
+    }
+
+    fun getThermalStatus(context: Context): String {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                when (pm?.currentThermalStatus) {
+                    android.os.PowerManager.THERMAL_STATUS_NONE -> "NONE"
+                    android.os.PowerManager.THERMAL_STATUS_LIGHT -> "LIGHT"
+                    android.os.PowerManager.THERMAL_STATUS_MODERATE -> "MODERATE"
+                    android.os.PowerManager.THERMAL_STATUS_SEVERE -> "SEVERE"
+                    android.os.PowerManager.THERMAL_STATUS_CRITICAL -> "CRITICAL"
+                    android.os.PowerManager.THERMAL_STATUS_EMERGENCY -> "EMERGENCY"
+                    android.os.PowerManager.THERMAL_STATUS_SHUTDOWN -> "SHUTDOWN"
+                    else -> "NORMAL"
+                }
+            } else {
+                "NORMAL"
+            }
+        } catch (e: Exception) {
+            "NORMAL"
+        }
+    }
 }
