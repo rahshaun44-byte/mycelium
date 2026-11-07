@@ -233,8 +233,8 @@ Use this expression as the system's conceptual model for controlled transformati
 ### Public-Surface Gate
 Keep public outreach, marketing, and commercialization restricted until the required readiness criteria have been met.
 
-- **Entity under review:** FINALLYFUNGUS LLC
-- **Reported Pennsylvania entity number:** 13706513
+- **Entity under review:** Rahshaun Chambers
+- **Reported Pennsylvania entity number:** Individual Sole Authorship (17 U.S.C. § 201(a))
 
 **Invariant:** No unverified legal, financial, or security claim should be presented as an established fact.
 
@@ -284,7 +284,7 @@ Keep public outreach, marketing, and commercialization restricted until the requ
 - Investigate and resolve the 3 account-security alerts (CircleCI OAuth grant, TP-Link ID resets, Uber sign-in).
 
 ### 2. Verify Corporate State Records
-- Check FINALLYFUNGUS LLC against official Pennsylvania Department of State records (Entity #13706513).
+- Check Rahshaun Chambers against official Pennsylvania Department of State records (Entity #Individual Sole Authorship (17 U.S.C. § 201(a))).
 - Document current standing, EIN, and banking separation.
 
 ### 3. Wire the Agent Circuit Breaker

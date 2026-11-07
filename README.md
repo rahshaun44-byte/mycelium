@@ -120,3 +120,12 @@ Outputs CycloneDX v1.5/1.6 CBOM and OPA compliance verdict in `qf-audit-output/`
 - **Code of Conduct**: This project adheres to the Contributor Covenant v2.1. See [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 - **Security Policy**: Follow instructions in [`SECURITY.md`](SECURITY.md) to report vulnerabilities privately via [GitHub Security Advisories](https://github.com/rahshaun44-byte/mycelium/security/advisories/new).
 - **Dual Licensing**: Apache-2.0 and MIT. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+
+---
+
+## Cryptographic Architecture & Export Control Classification (Pending Technical Review)
+This repository contains cryptographic source code implementations and wrappers (including Ed25519, Android Keystore StrongBox NIST P-256 ECDSA, and SHA-256 hash chaining). 
+
+Formal export control classification (under EAR 15 CFR § 734.3(b)(3) and 15 CFR § 742.15) and determination of applicable notification requirements (including standard vs. non-standard cryptography classification) are currently under technical inventory review. **No government regulatory filings or unverified ECCN claims are active until this technical inventory is formally ratified.**
+
+

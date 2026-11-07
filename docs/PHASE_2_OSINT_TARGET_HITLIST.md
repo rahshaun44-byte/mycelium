@@ -2,7 +2,7 @@
 
 > **Target Domain:** Mid-Tier Defense Subcontractors & Federal IT Integrators ($50M–$1B Revenue)  
 > **Regulatory Trigger:** [OMB Memorandum M-26-15](https://postquantum.com/security-pqc/omb-m-26-15-pqc-migration/) (October 22, 2026 Deadline) & CMMC Level 2/3 CUI Infrastructure Mandates  
-> **Core Deliverable:** Architectural Advisory Retainers ($3.5k–$7.5k SOW) under FinallyFungus LLC
+> **Core Deliverable:** Architectural Advisory Retainers ($3.5k–$7.5k SOW) under Rahshaun Chambers
 
 ---
 
@@ -65,7 +65,7 @@ I drafted a 2-page technical whitepaper detailing the supervisor's kernel signal
 
 Best,
 Rahshaun "Rocky" Chambers
-FinallyFungus LLC | Quantum Flex Architecture
+Rahshaun Chambers | Quantum Flex Architecture
 ```
 
 ---
@@ -89,7 +89,7 @@ If you are architecting your CMMC Level 2/3 boundary for upcoming PQC requiremen
 
 Best,
 Rahshaun "Rocky" Chambers
-FinallyFungus LLC | Quantum Flex Architecture
+Rahshaun Chambers | Quantum Flex Architecture
 ```
 
 ---
@@ -114,5 +114,5 @@ Would you be open to a 10-minute technical brief this week?
 
 Best,
 Rahshaun "Rocky" Chambers
-FinallyFungus LLC | Quantum Flex Architecture
+Rahshaun Chambers | Quantum Flex Architecture
 ```

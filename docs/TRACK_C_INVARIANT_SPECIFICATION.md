@@ -30,7 +30,7 @@ If at any instant $R < O$, the system immediately defaults to **FAIL-CLOSED** (`
    - $O_{\text{LEDGER}}$: Root block hash from the tip of PostgreSQL `sentinel_ledger`.
    - Protects against Evil Maid physical attacks, cold-boot disk cloning, and offline ledger rollbacks.
 
-### B. Physical Operations (FinallyFungus LLC)
+### B. Physical Operations (Rahshaun Chambers)
 1. **Water Reservoir Solvency ($R_{\text{WATER}} \ge O_{\text{WATER}} + \Delta$)**:
    - $R_{\text{WATER}}$: Ultrasonic / hydrostatic sensor reading of actual gallons in the reservoir.
    - $O_{\text{WATER}}$: Outstanding irrigation, misting, and humidity schedule claims.

@@ -3,7 +3,7 @@
 ### Internal Technical Verification & FIPS 140-3 Alignment Analysis
 
 **Date:** September 9, 2026  
-**Auditor / Team:** Quantum Flex Cryptographic Engineering (`FinallyFungus LLC`)  
+**Auditor / Team:** Quantum Flex Cryptographic Engineering (`Rahshaun Chambers`)  
 **Target Scope:** `mycelium` / `pqc-immune-daemon`  
 **Standards Reference:** NIST FIPS 140-3 (Design Alignment) / FIPS 203 (ML-KEM) / RFC 7748 (X25519) / RFC 5869 (HKDF) / CFRG draft-irtf-cfrg-hybrid-kems / Project Wycheproof  
 > **Snapshot:** The 22/22 table and dudect `|t|=2.1606` apply to commit `08ee1159` on kernel `7.1.13` (audit 2026-09-09). HEAD and kernel have moved; do not cite 22/22 as a live re-score without re-running the binaries under `build/`.
@@ -250,7 +250,7 @@ To ensure complete technical precision, avoid misleading procurement statements,
 
 | Evaluation Dimension | Internal Engineering Assurance (This Dossier) | Formal NIST FIPS 140-3 Validation / Certification |
 | :--- | :--- | :--- |
-| **Evaluating Authority** | Internal Cryptographic Engineering Team (`FinallyFungus LLC`) | Independent Third-Party NVLAP-Accredited CST Laboratory + NIST/CCCS CMVP |
+| **Evaluating Authority** | Internal Cryptographic Engineering Team (`Rahshaun Chambers`) | Independent Third-Party NVLAP-Accredited CST Laboratory + NIST/CCCS CMVP |
 | **Testing Standard** | Internal test harness, `dudect` statistical analysis, and assembly inspection | Formal FIPS 140-3 Derived Test Requirements (DTR) & ACVP protocol |
 | **Legal / Federal Status** | Internal engineering due-diligence & quality assurance | Statutory Federal Standard Compliance (FIPS PUB 140-3) |
 | **CMVP Certificate** | **`NULL`** (None issued; none claimed) | Official Certificate Number published on the NIST CSRC CMVP database |

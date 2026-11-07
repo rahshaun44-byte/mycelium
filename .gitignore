@@ -159,5 +159,6 @@ sentinel/memory_public_ops.json
 !README.md
 !TRUTH_LOG.md
 !docs/*.md
+!docs/**/*.md
 run_*.sh
 run_*.py

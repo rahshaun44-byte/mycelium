@@ -3,7 +3,7 @@
 
 This Master Services Agreement ("Agreement") is entered into as of this _____ day of ____________, 2026 ("Effective Date"), by and between:
 
-**CONSULTANT:** FinallyFungus LLC [⚠ Entity registration must be verified with state before signing] ("Consultant"), a limited liability company, and  
+**CONSULTANT:** Rahshaun Chambers [⚠ Entity registration must be verified with state before signing] ("Consultant"), a limited liability company, and  
 **CLIENT:** ____________________________________________________ ("Client"), a corporation/entity.
 
 ---
@@ -71,7 +71,7 @@ This Agreement shall be governed by and construed in accordance with the laws of
 
 **IN WITNESS WHEREOF**, the parties have executed this Master Services Agreement as of the Effective Date.
 
-**FINALLYFUNGUS LLC (Consultant)**  
+**Rahshaun Chambers (Consultant)**  
 Signature: _________________________________________  
 Name: Rahshaun Chambers  
 Title: Principal Security Architect / Managing Member  

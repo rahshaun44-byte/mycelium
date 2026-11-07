@@ -1,0 +1,226 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "QuantumFlex-Mobile-Sentinel-v0.4.0-SBOM",
+  "documentNamespace": "https://github.com/rahshaun44-byte/mycelium/spdx/quantumflex-sentinel-v0.4.0",
+  "creationInfo": {
+    "creators": [
+      "Person: Rahshaun Chambers (rahshaun44-byte)",
+      "Tool: QuantumFlex Compliance Automation v0.4.0"
+    ],
+    "created": "2026-11-07T18:10:00Z",
+    "licenseListVersion": "3.23"
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-QuantumFlex-App",
+      "name": "quantumflex-mobile-sentinel",
+      "versionInfo": "0.4.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "Person: Rahshaun Chambers (rahshaun44-byte)",
+      "licenseConcluded": "Apache-2.0 OR MIT",
+      "licenseDeclared": "Apache-2.0 OR MIT",
+      "copyrightText": "Copyright (c) 2026 Rahshaun Chambers. All rights reserved.",
+      "description": "Native Android Edge Sentinel application for hardware-backed identity, invariant policy enforcement, and local AI proposals."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-qflex-edge",
+      "name": "qflex_edge",
+      "versionInfo": "0.2.0",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "supplier": "Person: Rahshaun Chambers (rahshaun44-byte)",
+      "licenseConcluded": "Apache-2.0 OR MIT",
+      "licenseDeclared": "Apache-2.0 OR MIT",
+      "copyrightText": "Copyright (c) 2026 Rahshaun Chambers. All rights reserved.",
+      "description": "Native ARM64 Rust security core enforcing deterministic solvency invariants and cryptographic ticket gates."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-kotlin-stdlib",
+      "name": "kotlin-stdlib",
+      "versionInfo": "2.4.0",
+      "downloadLocation": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.4.0/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: JetBrains s.r.o.",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "Copyright 2010-2026 JetBrains s.r.o. and Kotlin Programming Language contributors"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-litert",
+      "name": "litert",
+      "versionInfo": "2.3.2",
+      "downloadLocation": "https://maven.google.com/com/google/ai/edge/litert/litert/2.3.2/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Google LLC",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "Copyright 2026 The LiteRT Authors. All rights reserved."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-litert-gpu",
+      "name": "litert-gpu",
+      "versionInfo": "2.3.2",
+      "downloadLocation": "https://maven.google.com/com/google/ai/edge/litert/litert-gpu/2.3.2/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Google LLC",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "Copyright 2026 The LiteRT Authors. All rights reserved."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-litertlm-android",
+      "name": "litertlm-android",
+      "versionInfo": "0.19.1",
+      "downloadLocation": "https://maven.google.com/com/google/ai/edge/litertlm/litertlm-android/0.19.1/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Google LLC",
+      "licenseConcluded": "Apache-2.0",
+      "licenseDeclared": "Apache-2.0",
+      "copyrightText": "Copyright 2026 The LiteRT Authors. All rights reserved."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-jni",
+      "name": "jni",
+      "versionInfo": "0.21.0",
+      "downloadLocation": "https://crates.io/crates/jni/0.21.0",
+      "filesAnalyzed": false,
+      "supplier": "Person: Josh Stone",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "Copyright (c) 2016-2024 The Rust-JNI Project Developers"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-ed25519-dalek",
+      "name": "ed25519-dalek",
+      "versionInfo": "2.2.0",
+      "downloadLocation": "https://crates.io/crates/ed25519-dalek/2.2.0",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Dalek Cryptography",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "Copyright (c) 2016-2023 isis agora lovecruft, Henry de Valence"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-sha2",
+      "name": "sha2",
+      "versionInfo": "0.10.8",
+      "downloadLocation": "https://crates.io/crates/sha2/0.10.8",
+      "filesAnalyzed": false,
+      "supplier": "Organization: RustCrypto",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "Copyright (c) 2016-2023 RustCrypto Developers"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-hex",
+      "name": "hex",
+      "versionInfo": "0.4.3",
+      "downloadLocation": "https://crates.io/crates/hex/0.4.3",
+      "filesAnalyzed": false,
+      "supplier": "Person: KokaKiwi",
+      "licenseConcluded": "MIT OR Apache-2.0",
+      "licenseDeclared": "MIT OR Apache-2.0",
+      "copyrightText": "Copyright (c) 2013-2020 KokaKiwi"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-fastapi",
+      "name": "fastapi",
+      "versionInfo": "0.115.0",
+      "downloadLocation": "https://pypi.org/project/fastapi/0.115.0/",
+      "filesAnalyzed": false,
+      "supplier": "Person: Sebastian Ramirez",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
+      "copyrightText": "Copyright (c) 2018-2024 Sebastian Ramirez"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-uvicorn",
+      "name": "uvicorn",
+      "versionInfo": "0.32.0",
+      "downloadLocation": "https://pypi.org/project/uvicorn/0.32.0/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Encode OSS Ltd",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "Copyright (c) 2017-present, Encode OSS Ltd. All rights reserved."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-httpx",
+      "name": "httpx",
+      "versionInfo": "0.28.0",
+      "downloadLocation": "https://pypi.org/project/httpx/0.28.0/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: Encode OSS Ltd",
+      "licenseConcluded": "BSD-3-Clause",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "Copyright (c) 2019-present, Encode OSS Ltd. All rights reserved."
+    },
+    {
+      "SPDXID": "SPDXRef-Package-cryptography",
+      "name": "cryptography",
+      "versionInfo": "43.0.0",
+      "downloadLocation": "https://pypi.org/project/cryptography/43.0.0/",
+      "filesAnalyzed": false,
+      "supplier": "Organization: The Python Cryptographic Authority",
+      "licenseConcluded": "Apache-2.0 OR BSD-3-Clause",
+      "licenseDeclared": "Apache-2.0 OR BSD-3-Clause",
+      "copyrightText": "Copyright (c) Individual contributors. All rights reserved."
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relatedSpdxElement": "SPDXRef-Package-QuantumFlex-App",
+      "relationshipType": "DESCRIBES"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-QuantumFlex-App",
+      "relatedSpdxElement": "SPDXRef-Package-qflex-edge",
+      "relationshipType": "CONTAINS"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-QuantumFlex-App",
+      "relatedSpdxElement": "SPDXRef-Package-kotlin-stdlib",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-QuantumFlex-App",
+      "relatedSpdxElement": "SPDXRef-Package-litert",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-QuantumFlex-App",
+      "relatedSpdxElement": "SPDXRef-Package-litert-gpu",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-QuantumFlex-App",
+      "relatedSpdxElement": "SPDXRef-Package-litertlm-android",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-qflex-edge",
+      "relatedSpdxElement": "SPDXRef-Package-jni",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-qflex-edge",
+      "relatedSpdxElement": "SPDXRef-Package-ed25519-dalek",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-qflex-edge",
+      "relatedSpdxElement": "SPDXRef-Package-sha2",
+      "relationshipType": "DEPENDS_ON"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-qflex-edge",
+      "relatedSpdxElement": "SPDXRef-Package-hex",
+      "relationshipType": "DEPENDS_ON"
+    }
+  ]
+}
+

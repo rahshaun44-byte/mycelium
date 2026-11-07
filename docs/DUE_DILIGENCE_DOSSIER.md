@@ -2,7 +2,7 @@
 ## Empirical Verification of the eQUATION OF TRUTH Across Distributed Post-Quantum Mesh, Shock-Absorbing Telemetry, and Cognitive Storage
 
 **Document ID:** QF-DUE-DILIGENCE-2026-V1  
-**Entity:** FINALLYFUNGUS LLC (PA Entity ID: 13706513) DBA QuantumFlex  
+**Entity:** Rahshaun Chambers (Individual Open-Source Author) DBA QuantumFlex  
 **Principal Investigator:** Rahshaun Chambers (Founder & Systems Architect)  
 **Classification:** Distribution Statement A / Open Commercial & Defense Due-Diligence  
 **Date of Execution:** September 20, 2026  
@@ -432,5 +432,5 @@ tests/test_mobile_ota_routes.py::test_mobile_manifest_endpoint PASSED [100%]
 
 **Corporate Point of Contact:**  
 Rahshaun Chambers, Systems Architect  
-FINALLYFUNGUS LLC DBA QuantumFlex  
+Rahshaun Chambers DBA QuantumFlex  
 Email: quant@quantumflex.network | Philadelphia, PA

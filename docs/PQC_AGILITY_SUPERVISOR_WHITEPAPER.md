@@ -1,7 +1,7 @@
 # REFERENCE PATTERN: CRYPTO-AGILITY SUPERVISOR & CONTINUOUS POLICY ENFORCEMENT
 **Autonomous Algorithmic Fallback & Control-Plane Policy Verification**
 
-*Author:* Rahshaun Chambers (FinallyFungus LLC / QuantumFlex Systems)  
+*Author:* Rahshaun Chambers (Rahshaun Chambers / QuantumFlex Systems)  
 *Date:* August 2026  
 *Classification:* Technical Reference Pattern & Architectural Prototype
 
@@ -160,5 +160,5 @@ For engineering teams planning crypto-agility roadmaps:
 - **Phase 4: Technical Evidence Artifacts for Internal Governance**
 - **Phase 5: Self-Healing Quarantine & Circuit Breaker Integration** — deploying `recovery_map`-driven quarantine, sliding-window failure tracking, and AMARA telemetry bus integration for autonomous recovery in contested/degraded environments.
 
-*Contact:* advisory@finallyfungus.com | Enterprise Architectural Services
+*Contact:* advisory@github.com/rahshaun44-byte/mycelium | Enterprise Architectural Services
 

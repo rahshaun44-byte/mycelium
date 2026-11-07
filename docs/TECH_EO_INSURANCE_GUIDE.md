@@ -1,6 +1,6 @@
 # Technology Errors & Omissions ($1M Tech E&O) Procurement & Legal Shield Playbook
 
-> **Target:** FinallyFungus LLC (or QuantumFlex Security LLC)  
+> **Target:** Rahshaun Chambers (or QuantumFlex Security LLC)  
 > **Objective:** Secure a $1,000,000 Technology Errors & Omissions (Tech E&O) + Cyber Liability policy to satisfy enterprise vendor requirements and shield personal assets under Operation Kinetic Yield.  
 > **Timeline to Bind:** ~15–30 minutes online with instant Certificate of Insurance (COI) generation.
 
@@ -13,8 +13,8 @@
 | **Coverage Type** | Technology E&O + Cyber Liability | Protects against allegations of software architectural flaws, missed compliance advisory deliverables, or breach allegations. |
 | **Limit of Liability** | **$1,000,000 Each Claim / $1,000,000 Aggregate** | The universal minimum threshold required by federal defense subcontractors and enterprise software vendors. |
 | **Deductible / Retention**| **$1,000 – $2,500** | Keeps monthly premiums at the lowest possible tier while maintaining zero-friction onboarding. |
-| **Estimated Premium** | **$45 – $95 / month** ($500 – $1,100 / year) | Fully deductible business expense under FinallyFungus LLC. |
-| **Named Insured** | `FinallyFungus LLC` | All client invoices, statements of work, and MSAs must match this exact entity name. |
+| **Estimated Premium** | **$45 – $95 / month** ($500 – $1,100 / year) | Fully deductible business expense under Rahshaun Chambers. |
+| **Named Insured** | `Rahshaun Chambers` | All client invoices, statements of work, and MSAs must match this exact entity name. |
 
 ---
 

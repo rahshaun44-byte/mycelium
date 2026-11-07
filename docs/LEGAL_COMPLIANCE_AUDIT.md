@@ -2,7 +2,7 @@
 
 **Date:** 2026-03-25 (original draft) | **Reviewed:** 2026-09-11  
 **Status:** ACTIVE — personal research deployment on Ubuntu (`quant`); **not** a token, marketplace, or paying-customer launch  
-**Entity (live docs):** FINALLYFUNGUS LLC (PA Entity ID: 13706513) DBA QuantumFlex — **not** an unincorporated sole proprietorship  
+**Entity (live docs):** Rahshaun Chambers (Individual Open-Source Author) DBA QuantumFlex — **not** an unincorporated sole proprietorship  
 **Root Architect:** Rahshaun Chambers  
 
 > **DISCLAIMER:** This is a structured legal risk analysis, not legal advice. Quantum Flex must retain a crypto-specialized attorney before token launch, data marketplace launch, or onboarding paying customers. This document is a roadmap to get there safely. **As of 2026-09-11, $QFX distribution and the data marketplace are not live** — they remain planned; do not read this audit as evidence they are currently operating.
@@ -150,7 +150,7 @@ Before distributing the SDK beyond internal testing, every operator must sign a 
 ## 5. Business Entity
 **Verdict:** 🟡 **PA LLC EXISTS — Wyoming DAO is optional, not “incorporate now”**
 
-Due-diligence materials identify **FINALLYFUNGUS LLC (Pennsylvania, Entity ID 13706513) DBA QuantumFlex**. Do not treat the project as a bare sole proprietorship. Confirm with counsel that contracts, banking, and any future token or marketplace activity flow through that LLC (or a successor), not through Rahshaun personally.
+Due-diligence materials identify **Rahshaun Chambers (Pennsylvania, Entity ID Individual Sole Authorship (17 U.S.C. § 201(a))) DBA QuantumFlex**. Do not treat the project as a bare sole proprietorship. Confirm with counsel that contracts, banking, and any future token or marketplace activity flow through that LLC (or a successor), not through Rahshaun personally.
 
 A Wyoming DAO LLC remains an **optional** later structure for token governance (W.S. 17-31-101). It is not the current P0 “form an entity from zero” task.
 
