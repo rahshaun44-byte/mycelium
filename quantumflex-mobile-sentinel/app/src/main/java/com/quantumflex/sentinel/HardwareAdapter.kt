@@ -6,13 +6,27 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.util.Log
+import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.Signature
+
+data class StrongBoxAttestationResult(
+    val hasFeature: Boolean,
+    val keyCreated: Boolean,
+    val isInsideSecureHardware: Boolean,
+    val securityLevel: String,
+    val publicKeyPem: String,
+    val selfTestSignatureVerified: Boolean
+)
 
 object HardwareAdapter {
     private const val TAG = "QuantumFlexHW"
+    const val KEY_ALIAS = "qflex_edge_identity"
 
     fun hasStrongBox(context: Context): Boolean {
         return context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
@@ -24,35 +38,92 @@ object HardwareAdapter {
         return "Sensors detected: ${sensorList.size}"
     }
 
-    fun verifyStrongBoxIdentityKey(context: Context): Boolean {
-        if (!hasStrongBox(context)) {
-            Log.w(TAG, "StrongBox not reported by system features")
-            return false
-        }
-        return try {
+    fun auditStrongBoxIdentityKey(context: Context): StrongBoxAttestationResult {
+        val hasFeature = hasStrongBox(context)
+        try {
             val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            val alias = "qflex_edge_identity"
-            if (!keyStore.containsAlias(alias)) {
+            if (!keyStore.containsAlias(KEY_ALIAS)) {
                 val kpg = KeyPairGenerator.getInstance(
                     KeyProperties.KEY_ALGORITHM_EC,
                     "AndroidKeyStore"
                 )
-                val spec = KeyGenParameterSpec.Builder(
-                    alias,
+                val challenge = "QF-STRONGBOX-ATTESTATION-CHALLENGE".toByteArray(Charsets.UTF_8)
+                val builder = KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
                     KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
                 )
                     .setDigests(KeyProperties.DIGEST_SHA256)
-                    .setIsStrongBoxBacked(true)
-                    .build()
-                kpg.initialize(spec)
+                    .setAttestationChallenge(challenge)
+
+                if (hasFeature) {
+                    builder.setIsStrongBoxBacked(true)
+                }
+
+                kpg.initialize(builder.build())
                 kpg.generateKeyPair()
-                Log.i(TAG, "Generated StrongBox-backed EC identity key: $alias")
+                Log.i(TAG, "Generated hardware EC key: $KEY_ALIAS (StrongBox=$hasFeature)")
             }
-            true
+
+            val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry
+            if (entry == null) {
+                return StrongBoxAttestationResult(hasFeature, false, false, "MISSING_KEY", "", false)
+            }
+
+            val privKey = entry.privateKey
+            val pubKey = entry.certificate.publicKey
+
+            // Inspect KeyInfo metadata
+            val keyFactory = KeyFactory.getInstance(privKey.algorithm, "AndroidKeyStore")
+            val keyInfo = keyFactory.getKeySpec(privKey, KeyInfo::class.java)
+
+            val insideSecureHw = keyInfo.isInsideSecureHardware
+            val secLevel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                when (keyInfo.securityLevel) {
+                    KeyProperties.SECURITY_LEVEL_STRONGBOX -> "STRONGBOX"
+                    KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE"
+                    else -> "SOFTWARE"
+                }
+            } else {
+                if (insideSecureHw) "SECURE_HARDWARE" else "SOFTWARE"
+            }
+
+            // Export public key in standard PEM
+            val pubBytes = pubKey.encoded
+            val base64Pub = Base64.encodeToString(pubBytes, Base64.NO_WRAP)
+            val pem = "-----BEGIN PUBLIC KEY-----\n$base64Pub\n-----END PUBLIC KEY-----"
+
+            // Self-test sign and verify with hardware key
+            val signData = "QF-NODE-HEARTBEAT-TEST".toByteArray(Charsets.UTF_8)
+            val signer = Signature.getInstance("SHA256withECDSA").apply {
+                initSign(privKey)
+                update(signData)
+            }
+            val sig = signer.sign()
+
+            val verifier = Signature.getInstance("SHA256withECDSA").apply {
+                initVerify(pubKey)
+                update(signData)
+            }
+            val verified = verifier.verify(sig)
+
+            return StrongBoxAttestationResult(
+                hasFeature = hasFeature,
+                keyCreated = true,
+                isInsideSecureHardware = insideSecureHw,
+                securityLevel = secLevel,
+                publicKeyPem = pem,
+                selfTestSignatureVerified = verified
+            )
         } catch (e: Exception) {
-            Log.w(TAG, "StrongBox key initialization note: ${e.message}")
-            false
+            Log.e(TAG, "StrongBox key audit failure: ${e.message}", e)
+            return StrongBoxAttestationResult(
+                hasFeature = hasFeature,
+                keyCreated = false,
+                isInsideSecureHardware = false,
+                securityLevel = "ERROR: ${e.message}",
+                publicKeyPem = "",
+                selfTestSignatureVerified = false
+            )
         }
     }
 }
-

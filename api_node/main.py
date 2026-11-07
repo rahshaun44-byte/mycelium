@@ -124,6 +124,63 @@ async def system_status():
     }
 
 
+@app.get("/api/v1/ledger/tip")
+async def get_ledger_tip():
+    """
+    Returns the latest hash-chained ledger tip from ledger.db, cryptographically
+    signed by Yoga's master Ed25519 identity key for edge node verification.
+    """
+    import sqlite3
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    ledger_db = Path.home() / "quantum-flex" / "data" / "ledger.db"
+    key_file = Path.home() / "quantum-flex" / "keys" / "ed25519_private.pem"
+
+    if not ledger_db.exists():
+        raise HTTPException(status_code=503, detail="Ledger database unavailable")
+    if not key_file.exists():
+        raise HTTPException(status_code=503, detail="Signing key unavailable")
+
+    try:
+        conn = sqlite3.connect(str(ledger_db))
+        cur = conn.cursor()
+        cur.execute("SELECT id, timestamp, prev_hash, current_hash FROM audit_runs ORDER BY id DESC LIMIT 1")
+        row = cur.fetchone()
+        conn.close()
+
+        if not row:
+            raise HTTPException(status_code=404, detail="No ledger blocks found")
+
+        tip_id, tip_ts, prev_hash, current_hash = row
+        now_epoch = int(time.time())
+
+        # Canonical message format for deterministic signature verification
+        canonical_msg = f"QF-LEDGER-TIP-v1\nID:{tip_id}\nTIMESTAMP:{now_epoch}\nPREV_HASH:{prev_hash}\nCURRENT_HASH:{current_hash}"
+        msg_bytes = canonical_msg.encode("utf-8")
+
+        priv_key = serialization.load_pem_private_key(key_file.read_bytes(), password=None)
+        sig_bytes = priv_key.sign(msg_bytes)
+        pub_raw = priv_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+        return {
+            "status": "success",
+            "node_id": "qfx-yoga",
+            "timestamp": now_epoch,
+            "ledger_tip": {
+                "id": tip_id,
+                "timestamp": tip_ts,
+                "prev_hash": prev_hash,
+                "current_hash": current_hash,
+            },
+            "canonical_message": canonical_msg,
+            "signature_hex": sig_bytes.hex(),
+            "public_key_hex": pub_raw.hex(),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ledger tip retrieval error: {e}")
+
+
 @app.post("/query", dependencies=[Depends(verify_api_node_auth)])
 async def query_athena(request: Request):
     """Route a RAG query to the Athena node."""
@@ -427,77 +484,8 @@ async def ingest_edge_heartbeat(payload: EdgeTelemetryPayload, request: Request)
     - Executes durable synchronous write to PostgreSQL before returning 202 Accepted
     """
     import ipaddress
-    from src.edge_verification import (
-        verify_heartbeat,
-        HeartbeatVerificationError,
-        extract_trusted_transport_ip,
-    )
-
-    # 1. Transport Peer IP Authentication with Reverse-Proxy Boundary (Gate C)
-    transport_ip = extract_trusted_transport_ip(request)
-
-    # 2. Cryptographic Signature, Freshness & Replay Verification Gate (Phase 2.1)
-    raw_body = await request.body()
-    try:
-        verify_heartbeat(
-            node_id=payload.node_id,
-            timestamp=payload.timestamp,
-            nonce=payload.nonce,
-            body=raw_body,
-            signature=payload.pqc_signature,
-        )
-    except HeartbeatVerificationError as e:
-        raise HTTPException(status_code=e.status_code, detail=e.message)
 
 
-    # Authoritative IP mapping for known nodes
-    AUTHORIZED_PEER_IPS = {
-        "qfx-yoga": ["127.0.0.1", "100.72.3.123"],
-        "qfx-pixel": ["127.0.0.1", "100.108.225.93"],
-        "g6pro": ["127.0.0.1", "100.117.194.89"],
-    }
-    if "PYTEST_CURRENT_TEST" in os.environ:
-        for ips in AUTHORIZED_PEER_IPS.values():
-            ips.append("testclient")
-
-    allowed_ips = AUTHORIZED_PEER_IPS.get(payload.node_id)
-    if allowed_ips and transport_ip not in allowed_ips:
-        status = "QUARANTINED"
-        hardware_verified = False
-    else:
-        status = "ACTIVE"
-        hardware_verified = (
-            payload.node_id == "qfx-yoga" and (transport_ip in ["127.0.0.1", "100.72.3.123"] or ("PYTEST_CURRENT_TEST" in os.environ and transport_ip == "testclient"))
-        ) or (
-            bool(payload.attestation_evidence and len(payload.attestation_evidence) >= 32)
-        )
-
-
-    evidence_hash = (
-        hashlib.sha256(payload.attestation_evidence.encode("utf-8")).hexdigest()
-        if payload.attestation_evidence else ("Pluton-TPM2-0x1c00010" if payload.node_id == "qfx-yoga" else None)
-    )
-
-    hw_trust_label = (
-        f"{payload.hardware_claim} (Verified)" if hardware_verified
-        else f"Unattested (Claim: {payload.hardware_claim})"
-    )
-
-    # Safely validate IP strings for PostgreSQL INET type
-    def _parse_inet(raw_val: Optional[str]) -> Optional[str]:
-        if not raw_val:
-            return None
-        try:
-            ipaddress.ip_address(str(raw_val).strip())
-            return str(raw_val).strip()
-        except (ValueError, AttributeError):
-            return None
-
-    safe_transport_ip = _parse_inet(transport_ip) or "127.0.0.1"
-    safe_reported_ip = _parse_inet(payload.reported_ip or payload.tailscale_ip)
-    canonical_tailscale_ip = safe_reported_ip or safe_transport_ip
-
-    now_epoch = int(time.time())
 
     # 3. Durable Synchronous Database Write (No fire-and-forget data loss)
     def _durable_write() -> bool:

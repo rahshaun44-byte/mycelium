@@ -39,5 +39,48 @@ object NativeBridge {
         return InvariantDecision.fromCode(code)
     }
 
+    external fun verifySignature(
+        publicKeyHex: String,
+        message: String,
+        signatureHex: String
+    ): Int
+
+    fun checkSignature(
+        publicKeyHex: String,
+        message: String,
+        signatureHex: String
+    ): InvariantDecision {
+        val code = verifySignature(publicKeyHex, message, signatureHex)
+        return InvariantDecision.fromCode(code)
+    }
+
+    external fun verifyLedgerTip(
+        currentEpoch: Long,
+        tipTimestamp: Long,
+        canonicalMessage: String,
+        signatureHex: String,
+        publicKeyHex: String,
+        maxSkewSeconds: Long
+    ): Int
+
+    fun checkLedgerTip(
+        currentEpoch: Long,
+        tipTimestamp: Long,
+        canonicalMessage: String,
+        signatureHex: String,
+        publicKeyHex: String,
+        maxSkewSeconds: Long = 60L
+    ): InvariantDecision {
+        val code = verifyLedgerTip(
+            currentEpoch,
+            tipTimestamp,
+            canonicalMessage,
+            signatureHex,
+            publicKeyHex,
+            maxSkewSeconds
+        )
+        return InvariantDecision.fromCode(code)
+    }
+
     external fun shutdown()
 }
