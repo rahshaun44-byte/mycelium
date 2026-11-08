@@ -1,0 +1,79 @@
+{
+  "$schema": "https://quantumflex.org/schemas/pqc-admission-v1.json",
+  "certificate_id": "PQC-ADM-2026-NIST-FIPS203-204-001",
+  "timestamp": "2026-11-07T21:20:00Z",
+  "author": "Rahshaun Chambers",
+  "admission_status": "APPROVED",
+  "standards_evaluated": [
+    "NIST FIPS 203 (ML-KEM-768/1024)",
+    "NIST FIPS 204 (ML-DSA-65/87)"
+  ],
+  "targets": [
+    {
+      "target": "RustCrypto",
+      "algorithms": [
+        "ML-KEM-768",
+        "ML-DSA-65"
+      ],
+      "evaluation": {
+        "implementation": "rustcrypto-ml-kem-0.3.3+ml-dsa-0.1.1",
+        "reference": "openssl-3.5.5",
+        "total_tests": 138,
+        "total_passed": 138,
+        "admitted": true,
+        "admission_decision": "ADMITTED",
+        "gates": {
+          "kat_acvp_gate": "PASS",
+          "negative_fault_gate": "PASS",
+          "differential_reference_gate": "PASS",
+          "dudect_timing_gate": "PASS",
+          "max_t_statistic": 0.2856848616769223
+        }
+      }
+    },
+    {
+      "target": "Noble Post-Quantum",
+      "algorithms": [
+        "ML-KEM-768",
+        "ML-DSA-65"
+      ],
+      "evaluation": {
+        "implementation": "noble-post-quantum-0.7.1",
+        "reference": "openssl-3.5.5",
+        "total_tests": 138,
+        "total_passed": 138,
+        "admitted": true,
+        "admission_decision": "ADMITTED",
+        "gates": {
+          "kat_acvp_gate": "PASS",
+          "negative_fault_gate": "PASS",
+          "differential_reference_gate": "PASS",
+          "dudect_timing_gate": "PASS",
+          "max_t_statistic": 0.5561866364284159
+        }
+      }
+    },
+    {
+      "target": "Libcrux",
+      "algorithms": [
+        "ML-KEM-768",
+        "ML-DSA-65"
+      ],
+      "evaluation": {
+        "implementation": "libcrux-0.0.11",
+        "reference": "openssl-3.5.5",
+        "total_tests": 138,
+        "total_passed": 138,
+        "admitted": true,
+        "admission_decision": "ADMITTED",
+        "gates": {
+          "kat_acvp_gate": "PASS",
+          "negative_fault_gate": "PASS",
+          "differential_reference_gate": "PASS",
+          "dudect_timing_gate": "PASS",
+          "max_t_statistic": 0.5998464662845778
+        }
+      }
+    }
+  ]
+}

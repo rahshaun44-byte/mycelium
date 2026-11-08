@@ -595,6 +595,73 @@ async def verify_external_checkpoint(request: Request):
     }
 
 
+# ==============================================================================
+# QuantumFlex Stage 6.5: PQC Differential Cryptographic Admission Registry
+# ==============================================================================
+
+PQC_ADMISSION_CERT = Path(__file__).resolve().parent.parent / "docs" / "assurance" / "PQC-Admission-Summary.json"
+
+@app.get("/api/v1/pqc/registry")
+async def get_pqc_registry():
+    """Returns the machine-readable PQC differential admission certificate and algorithm registry."""
+    import json
+    if not PQC_ADMISSION_CERT.exists():
+        raise HTTPException(status_code=503, detail="PQC Admission Certificate not generated yet")
+    try:
+        with open(PQC_ADMISSION_CERT, "r") as f:
+            data = json.load(f)
+        return data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read PQC registry: {str(e)}")
+
+@app.post("/api/v1/pqc/verify_admission")
+async def verify_pqc_algorithm_admission(request: Request):
+    """
+    Checks if a requested algorithm and implementation are admitted into the sovereign registry.
+    Fail-closed default: if algorithm/implementation is missing or rejected, returns 403.
+    """
+    import json
+    body = await request.json()
+    algorithm = body.get("algorithm", "")
+    implementation = body.get("implementation", "")
+
+    if not algorithm or not implementation:
+        raise HTTPException(status_code=400, detail="Missing required 'algorithm' or 'implementation'")
+
+    if not PQC_ADMISSION_CERT.exists():
+        raise HTTPException(status_code=503, detail="PQC Admission Certificate not found")
+
+    try:
+        with open(PQC_ADMISSION_CERT, "r") as f:
+            data = json.load(f)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load PQC certificate: {e}")
+
+    for target in data.get("targets", []):
+        eval_data = target.get("evaluation", {})
+        target_impl = eval_data.get("implementation", "")
+        if implementation.lower() in target_impl.lower() and algorithm in target.get("algorithms", []):
+            if eval_data.get("admitted", False):
+                return {
+                    "status": "ADMITTED",
+                    "decision": "ALLOW",
+                    "algorithm": algorithm,
+                    "implementation": target_impl,
+                    "reference": eval_data.get("reference"),
+                    "gates": eval_data.get("gates")
+                }
+            else:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Cryptographic Admission Rejected: {algorithm} on {implementation} failed differential gates"
+                )
+
+    raise HTTPException(
+        status_code=404,
+        detail=f"Unknown or unadmitted algorithm implementation: {algorithm} on {implementation}"
+    )
+
+
 
 @app.post("/query", dependencies=[Depends(verify_api_node_auth)])
 async def query_athena(request: Request):
