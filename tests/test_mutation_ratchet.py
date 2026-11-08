@@ -74,8 +74,70 @@ def test_baseline_covers_every_production_policy():
     assert policies <= set(baseline), f"policies with tests but no baseline: {sorted(policies - set(baseline))}"
 
 
+def _create_signed_attestation(payload: dict, priv_key=None):
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    from cryptography.hazmat.primitives import serialization
+    if priv_key is None:
+        priv_key = ed25519.Ed25519PrivateKey.generate()
+    pub_hex = priv_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    canonical = ratchet.get_canonical_attestation_bytes(payload)
+    sig_hex = priv_key.sign(canonical).hex()
+    payload["signature"] = {
+        "algorithm": "Ed25519",
+        "public_key_hex": pub_hex,
+        "signature_hex": sig_hex
+    }
+    return payload, pub_hex
+
+
+def test_missing_signature_fails_closed():
+    """Attestation lacking cryptographic signature fails closed."""
+    with tempfile.TemporaryDirectory() as td:
+        fake_baseline = os.path.join(td, "mutation_baseline.json")
+        fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
+        fake_engine = os.path.join(td, "ast_mutation_engine.py")
+
+        with open(fake_baseline, "w") as f:
+            f.write('{"bootgate.rego": {"max_survived": 0}}')
+        with open(fake_engine, "w") as f:
+            f.write("# dummy")
+        with open(fake_attestation, "w") as f:
+            f.write('{"baseline_sha256": "0000", "engine_sha256": "1111"}')
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        assert ok is False
+        assert "SIGNATURE_MISSING" in err
+
+
+def test_untrusted_signer_key_fails_closed():
+    """Attestation signed by untrusted key fails closed."""
+    with tempfile.TemporaryDirectory() as td:
+        fake_baseline = os.path.join(td, "mutation_baseline.json")
+        fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
+        fake_engine = os.path.join(td, "ast_mutation_engine.py")
+
+        with open(fake_baseline, "w") as f:
+            f.write('{"bootgate.rego": {"max_survived": 0}}')
+        with open(fake_engine, "w") as f:
+            f.write("# dummy")
+
+        att_data, untrusted_pub = _create_signed_attestation({
+            "baseline_sha256": "0000",
+            "engine_sha256": "1111",
+            "policies": {"bootgate.rego": 0}
+        })
+        with open(fake_attestation, "w") as f:
+            json.dump(att_data, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine, trusted_pubkey_hex="0"*64)
+        assert ok is False
+        assert "UNAUTHORIZED_SIGNER" in err
+
+
 def test_tampered_baseline_hash_fails_closed():
-    """Modifying mutation_baseline.json without updating attestation fails integrity verification."""
+    """Modifying mutation_baseline.json with valid signature on old hash fails integrity verification."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    key = ed25519.Ed25519PrivateKey.generate()
     with tempfile.TemporaryDirectory() as td:
         fake_baseline = os.path.join(td, "mutation_baseline.json")
         fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
@@ -83,18 +145,28 @@ def test_tampered_baseline_hash_fails_closed():
 
         with open(fake_baseline, "w") as f:
             f.write('{"bootgate.rego": {"max_survived": 10}}')
-        with open(fake_attestation, "w") as f:
-            f.write('{"baseline_sha256": "0000000000000000000000000000000000000000000000000000000000000000", "engine_sha256": "1111", "policies": {"bootgate.rego": 0}}')
         with open(fake_engine, "w") as f:
             f.write("# dummy")
+        e_hash = ratchet.compute_file_sha256(fake_engine)
 
-        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        att_data, pub_hex = _create_signed_attestation({
+            "baseline_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "engine_sha256": e_hash,
+            "policies": {"bootgate.rego": 10}
+        }, priv_key=key)
+
+        with open(fake_attestation, "w") as f:
+            json.dump(att_data, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine, trusted_pubkey_hex=pub_hex)
         assert ok is False
         assert "BASELINE_INTEGRITY_VIOLATION" in err
 
 
 def test_tampered_engine_hash_fails_closed():
     """Modifying the AST mutation engine binary/script causes the ratchet to fail closed."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    key = ed25519.Ed25519PrivateKey.generate()
     with tempfile.TemporaryDirectory() as td:
         fake_baseline = os.path.join(td, "mutation_baseline.json")
         fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
@@ -107,20 +179,24 @@ def test_tampered_engine_hash_fails_closed():
         with open(fake_engine, "w") as f:
             f.write("# tampered engine")
 
-        with open(fake_attestation, "w") as f:
-            json.dump({
-                "baseline_sha256": b_hash,
-                "engine_sha256": "expected_engine_hash_that_differs",
-                "policies": {"bootgate.rego": 0}
-            }, f)
+        att_data, pub_hex = _create_signed_attestation({
+            "baseline_sha256": b_hash,
+            "engine_sha256": "expected_engine_hash_that_differs",
+            "policies": {"bootgate.rego": 0}
+        }, priv_key=key)
 
-        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        with open(fake_attestation, "w") as f:
+            json.dump(att_data, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine, trusted_pubkey_hex=pub_hex)
         assert ok is False
         assert "ENGINE_INTEGRITY_VIOLATION" in err
 
 
 def test_policy_tamper_count_fails_closed():
     """Relaxing baseline max_survived inside baseline fails closed against attestation."""
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    key = ed25519.Ed25519PrivateKey.generate()
     with tempfile.TemporaryDirectory() as td:
         fake_baseline = os.path.join(td, "mutation_baseline.json")
         fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
@@ -133,13 +209,15 @@ def test_policy_tamper_count_fails_closed():
             f.write("# engine")
         e_hash = ratchet.compute_file_sha256(fake_engine)
 
-        with open(fake_attestation, "w") as f:
-            json.dump({
-                "baseline_sha256": b_hash,
-                "engine_sha256": e_hash,
-                "policies": {"bootgate.rego": 0}  # Attestation says 0, file has 5!
-            }, f)
+        att_data, pub_hex = _create_signed_attestation({
+            "baseline_sha256": b_hash,
+            "engine_sha256": e_hash,
+            "policies": {"bootgate.rego": 0}  # Attestation says 0, file has 5!
+        }, priv_key=key)
 
-        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        with open(fake_attestation, "w") as f:
+            json.dump(att_data, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine, trusted_pubkey_hex=pub_hex)
         assert ok is False
         assert "BASELINE_TAMPER_VIOLATION" in err

@@ -66,3 +66,4 @@
 2. **No Upstream Trust:** The policy engine does not trust the OPA compiler on the system PATH; it asserts the compiler's SHA-256 binary hash before execution.
 3. **No Downstream Trust:** The independent witness does not accept local database assertions of integrity; it verifies the raw signature against the sequence counter.
 4. **No Commercial Contamination:** The public commons repository contains no commercial blockchain private keys, gas funds, or un-gated settlement loops.
+

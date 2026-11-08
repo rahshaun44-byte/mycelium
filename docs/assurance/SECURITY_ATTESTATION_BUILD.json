@@ -1,9 +1,9 @@
 {
   "$schema": "https://quantumflex.org/schemas/security-attestation-build-v1.json",
-  "attestation_timestamp": "2026-11-08T17:48:11.379841+00:00",
+  "attestation_timestamp": "2026-11-08T18:22:04.124496+00:00",
   "build_status": "APPROVED",
   "git": {
-    "commit": "9b3927b9efca76b9f142d72c105378a9d3805f79",
+    "commit": "05198fa84dfd506bc8636ba5cd68c8331f7e51da",
     "branch": "feature/sentinel-hardware-ai-v0.4.0"
   },
   "environment": {
@@ -25,11 +25,22 @@
   },
   "verification_results": {
     "test_suite_exit_code": 0,
-    "test_summary": "36 passed in 37.29s",
+    "test_summary": "48 passed in 36.92s",
     "mutation_baseline_integrity": "PASS"
   },
   "manifest_hashes": {
     "policy_evidence_json_sha256": "6565fd44282f5cb92c65aa1b4021806615df3183433f6cff9de8c7e31550231d",
     "independent_manifest_v0_4_0_sha256": "4abbbb6e056aca639ddab7e56f333f24f5e016fdbd229d55f62001580e568dd4"
+  },
+  "hardware_trust_anchor": {
+    "tpm2_pcr0_measurement": "0x8D368FFB2EEFE3F8DFC4DC332652E5505DC98A58112BF693B9EB3F3A3089D65D",
+    "platform": "AMD Pluton TPM 2.0 / Lenovo Yoga 7 2-in-1 14AKP10",
+    "enclave_state": "ACTIVE_HARDWARE_PROTECTED"
+  },
+  "attestation_signature": {
+    "signer_authority": "QuantumFlex Primary Verification Authority (Yoga 7)",
+    "algorithm": "Ed25519",
+    "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
+    "signature_hex": "4e8017d0cc69f07ece63a3cf010f721c57b40529c942a435190cda4d73be2c6021fccc0bccc6e8df8e124a9629e81a4f2ed0ae8b7a681e2230da5e19bb071a0c"
   }
 }

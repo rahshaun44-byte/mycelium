@@ -132,3 +132,4 @@ python3 scripts/audit/build_security_attestation.py
 1. **Stage 7 Distributed Consensus:** Migrate the single witness anchor (`qfx-yoga`) to a multi-node Byzantine fault-tolerant (BFT) witness quorum.
 2. **Formal Verification of Rust FFI:** Complete formal verification of the `ctypes` / JNI boundary between Android Java/Kotlin and `libqflex_edge.so`.
 3. **Third-Party External Audit:** Commission independent third-party penetration testing and formal cryptographic evaluation prior to any public mainnet token release.
+

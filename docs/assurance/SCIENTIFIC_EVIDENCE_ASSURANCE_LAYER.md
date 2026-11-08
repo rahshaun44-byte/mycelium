@@ -70,3 +70,4 @@ To prevent scientific inflation, conflation of correlation with security, or pre
 1. **Uncalibrated Run Integrity:** We preserve the complete byte-level raw telemetry of Job `db8nsvob3g5c73egl760` (`/home/quant/qf-research/ibm-qaoa-ghz-kingston-20261016T013409Z/`). Its failure to beat the classical threshold proves that our hardware gate works: it rejected the noise and refused to issue unearned entropy credits.
 2. **Certified Run Integrity:** Job `dbl33e56p51s73cnltvg` demonstrates what happens when topology calibration is respected: genuine tripartite non-locality is measured, certified with $p < 0.001$, and locked in the audit ledger.
 3. **Independent Reproducibility:** Anyone with access to the raw JSON payloads can rerun `tools/verify_hardware_run_db8nsvob.py` and reproduce identical parity measurements to four decimal places.
+

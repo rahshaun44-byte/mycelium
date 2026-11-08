@@ -47,8 +47,13 @@ ADVERSARIAL_INPUTS = [
 ]
 
 
-def eval_rego_query(policy_file: str, query: str, input_data: Any) -> Any:
-    """Evaluates an OPA query against a policy file with input data."""
+def eval_rego_detailed(policy_file: str, query: str, input_data: Any) -> Dict[str, Any]:
+    """
+    Evaluates an OPA query and categorizes the result into distinct failure classes:
+    1. EXPLICIT_DENIAL: Policy evaluated successfully and explicitly returned false or deny.
+    2. REGO_EVALUATION_ERROR: OPA threw an eval error (e.g. type operand mismatch).
+    3. MISSING_DATA_DEFAULT: Input lacked required keys; default rule fired false.
+    """
     policy_path = os.path.join(POLICY_DIR, policy_file)
     proc = subprocess.run(
         [
@@ -66,12 +71,35 @@ def eval_rego_query(policy_file: str, query: str, input_data: Any) -> Any:
         timeout=10,
     )
     if proc.returncode != 0:
-        return {"error": proc.stderr.strip()}
+        return {
+            "class": "REGO_EVALUATION_ERROR",
+            "allowed": False,
+            "error": proc.stderr.strip(),
+        }
+
     res = json.loads(proc.stdout)
     result_list = res.get("result", [])
-    if result_list and "expressions" in result_list[0]:
-        return result_list[0]["expressions"][0].get("value")
-    return None
+    if not result_list:
+        return {
+            "class": "MISSING_DATA_DEFAULT",
+            "allowed": False,
+            "value": None,
+        }
+
+    val = result_list[0]["expressions"][0].get("value")
+    return {
+        "class": "EXPLICIT_DENIAL" if (val is False or (isinstance(val, list) and len(val) > 0)) else "EVAL_RESULT",
+        "allowed": bool(val is True),
+        "value": val,
+    }
+
+
+def eval_rego_query(policy_file: str, query: str, input_data: Any) -> Any:
+    """Evaluates an OPA query against a policy file with input data."""
+    outcome = eval_rego_detailed(policy_file, query, input_data)
+    if outcome["class"] == "REGO_EVALUATION_ERROR":
+        return {"error": outcome.get("error")}
+    return outcome.get("value")
 
 
 class TestAdversarialPolicyAdmission(unittest.TestCase):
@@ -194,6 +222,33 @@ class TestAdversarialPolicyAdmission(unittest.TestCase):
                 f"Membrane verification reported VERIFIED on adversarial input {adv_in}!",
             )
 
+    def test_08_failure_condition_differentiation(self):
+        """
+        Differentiates failure classes:
+        - Explicit Policy Denial (well-formed but unauthorized: returns false/deny)
+        - Missing Data Default (empty inputs: default false rule fires)
+        - Evaluation Error (type confusion: OPA fails evaluation)
+        Ensures none of these three failure classes produce an accidental authorization.
+        """
+        # Scenario A: Explicit denial on known unauthorized input (R < O)
+        deficit_input = {"reserves": 50, "obligations": 100}
+        outcome_a = eval_rego_detailed("reserve_invariant.rego", "data.quantumflex.invariant.allow", deficit_input)
+        self.assertEqual(outcome_a["class"], "EXPLICIT_DENIAL")
+        self.assertFalse(outcome_a["allowed"])
+        self.assertIs(outcome_a["value"], False)
+
+        # Scenario B: Missing data default on empty input
+        outcome_b = eval_rego_detailed("bootgate.rego", "data.quantumflex.bootgate.allow", {})
+        self.assertIn(outcome_b["class"], ["EXPLICIT_DENIAL", "MISSING_DATA_DEFAULT"])
+        self.assertFalse(outcome_b["allowed"])
+
+        # Scenario C: Evaluation error on type operand mismatch
+        type_confused_input = {"reserves": {"complex": "object"}, "obligations": 100}
+        outcome_c = eval_rego_detailed("reserve_invariant.rego", "data.quantumflex.invariant.allow", type_confused_input)
+        # Must not be allowed under any circumstance
+        self.assertFalse(outcome_c["allowed"])
+
 
 if __name__ == "__main__":
     unittest.main()
+

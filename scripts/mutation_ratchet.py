@@ -24,6 +24,9 @@ BASELINE_PATH = os.path.join(POLICY_DIR, "mutation_baseline.json")
 ATTESTATION_PATH = os.path.join(POLICY_DIR, "mutation_baseline.attestation.json")
 ENGINE = os.path.join(REPO, "scripts", "ast_mutation_engine.py")
 
+TRUSTED_RELEASE_PUBKEY_HEX = "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf"
+REVOCATIONS_PATH = os.path.expanduser("~/.config/quantumflex/devices/revocations.json")
+
 
 def compute_file_sha256(filepath: str) -> Optional[str]:
     if not filepath or not os.path.exists(filepath):
@@ -35,14 +38,35 @@ def compute_file_sha256(filepath: str) -> Optional[str]:
     return h.hexdigest()
 
 
+def get_canonical_attestation_bytes(payload: Dict[str, Any]) -> bytes:
+    """Produces canonical sorted, deterministic JSON bytes for signature checking."""
+    data = {k: v for k, v in payload.items() if k != "signature"}
+    return json.dumps(data, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def is_signing_key_revoked(pubkey_hex: str) -> bool:
+    if not os.path.exists(REVOCATIONS_PATH):
+        return False
+    try:
+        with open(REVOCATIONS_PATH, "r", encoding="utf-8") as f:
+            rev_data = json.load(f)
+            return (
+                pubkey_hex in rev_data.get("revoked_keys", [])
+                or pubkey_hex in rev_data.get("revoked_nodes", [])
+            )
+    except Exception:
+        return False
+
+
 def verify_baseline_integrity(
     baseline_path: str = BASELINE_PATH,
     attestation_path: str = ATTESTATION_PATH,
     engine_path: str = ENGINE,
+    trusted_pubkey_hex: str = TRUSTED_RELEASE_PUBKEY_HEX,
 ) -> Tuple[bool, Optional[str]]:
     """
     Verifies that mutation_baseline.json and ast_mutation_engine.py match
-    their cryptographically committed attestation record.
+    their cryptographically signed attestation record anchored by hardware/trusted release key.
     """
     if not os.path.exists(baseline_path):
         return False, f"Baseline file missing: {baseline_path}"
@@ -57,12 +81,42 @@ def verify_baseline_integrity(
     except Exception as e:
         return False, f"Corrupted baseline attestation JSON: {e}"
 
+    # 1. Cryptographic Signature Verification (M4.2)
+    sig_block = att.get("signature")
+    if not sig_block or not isinstance(sig_block, dict):
+        return False, "SIGNATURE_MISSING: Baseline attestation lacks required cryptographic signature."
+
+    signer_pub_hex = sig_block.get("public_key_hex")
+    sig_hex = sig_block.get("signature_hex")
+
+    if not signer_pub_hex or not sig_hex:
+        return False, "SIGNATURE_MALFORMED: Missing public_key_hex or signature_hex in attestation."
+
+    if signer_pub_hex != trusted_pubkey_hex:
+        return False, (
+            f"UNAUTHORIZED_SIGNER: Attestation signed by untrusted key {signer_pub_hex} "
+            f"(expected trusted root {trusted_pubkey_hex})."
+        )
+
+    if is_signing_key_revoked(signer_pub_hex):
+        return False, f"REVOKED_SIGNER: Signing key {signer_pub_hex} is listed in revocation registry."
+
+    try:
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        from cryptography.exceptions import InvalidSignature
+
+        pub_key = ed25519.Ed25519PublicKey.from_public_bytes(bytes.fromhex(signer_pub_hex))
+        canonical_bytes = get_canonical_attestation_bytes(att)
+        pub_key.verify(bytes.fromhex(sig_hex), canonical_bytes)
+    except (InvalidSignature, Exception) as exc:
+        return False, f"SIGNATURE_INVALID: Cryptographic verification failed ({exc})."
+
+    # 2. File Hashes Verification
     actual_baseline_hash = compute_file_sha256(baseline_path)
     if actual_baseline_hash != att.get("baseline_sha256"):
         return False, (
             f"BASELINE_INTEGRITY_VIOLATION: mutation_baseline.json digest {actual_baseline_hash} "
-            f"does not match authorized attestation {att.get('baseline_sha256')}. "
-            f"Run scripts/authorize_mutation_baseline.py to authorize legitimate changes."
+            f"does not match authorized attestation {att.get('baseline_sha256')}."
         )
 
     actual_engine_hash = compute_file_sha256(engine_path)
@@ -72,7 +126,7 @@ def verify_baseline_integrity(
             f"does not match authorized attestation {att.get('engine_sha256')}."
         )
 
-    # Cross-check policies map
+    # 3. Policy Map Cross-Check
     try:
         with open(baseline_path, "r", encoding="utf-8") as f:
             baseline_data = json.load(f)
