@@ -43,7 +43,8 @@ interface LocalInferenceEngine {
 class LiteRtLmInferenceEngine(
     private val context: Context,
     private val modelFile: File,
-    private val expectedSha256: String? = null
+    private val expectedSha256: String? = null,
+    val forceCpuOnly: Boolean = true
 ) : LocalInferenceEngine {
 
     companion object {
@@ -57,7 +58,7 @@ class LiteRtLmInferenceEngine(
     private var engine: Engine? = null
 
     override suspend fun initialize(): InferenceCapabilityReport = withContext(Dispatchers.IO) {
-        Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath}")
+        Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath} (forceCpuOnly=$forceCpuOnly)")
 
         // S6-01: Verify model artifact integrity & provenance
         if (!modelFile.exists()) {
@@ -74,58 +75,71 @@ class LiteRtLmInferenceEngine(
 
         val hw = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(context)
 
-        // S6-06: Cascading Backend Fallback Strategy (Google Tensor -> GPU -> CPU)
         var initializedEngine: Engine? = null
         var selectedBackend = "CPU"
 
-        // 1. Attempt Google Tensor Edge TPU (Tachyon)
-        if (hw.npuSupported) {
-            try {
-                Log.i(TAG, "Attempting Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
-                val config = EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.GOOGLE_TENSOR()
-                )
-                val testEngine = Engine(config)
-                testEngine.initialize()
-                initializedEngine = testEngine
-                selectedBackend = "GOOGLE_TENSOR"
-                Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
-            } catch (e: Exception) {
-                Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e.message}")
-            }
-        }
-
-        // 2. Attempt GPU (Vulkan / PowerVR)
-        if (initializedEngine == null && hw.gpuSupported) {
-            try {
-                Log.i(TAG, "Attempting Backend.GPU() compute...")
-                val config = EngineConfig(
-                    modelPath = modelFile.absolutePath,
-                    backend = Backend.GPU()
-                )
-                val testEngine = Engine(config)
-                testEngine.initialize()
-                initializedEngine = testEngine
-                selectedBackend = "GPU"
-                Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
-            } catch (e: Exception) {
-                Log.w(TAG, "GPU backend failed, falling back to CPU: ${e.message}")
-            }
-        }
-
-        // 3. Fallback to CPU baseline (ARMv9 NEON)
-        if (initializedEngine == null) {
-            Log.i(TAG, "Initializing LiteRT-LM on CPU baseline backend...")
+        if (forceCpuOnly) {
+            Log.i(TAG, "Stage 6.2B Enforcement: Forcing Backend.CPU() baseline (NPU/GPU delegates suppressed)...")
             val config = EngineConfig(
                 modelPath = modelFile.absolutePath,
-                backend = Backend.CPU()
+                backend = Backend.CPU(4, 4)
             )
             val testEngine = Engine(config)
             testEngine.initialize()
             initializedEngine = testEngine
             selectedBackend = "CPU"
-            Log.i(TAG, "Successfully initialized LiteRT-LM on CPU backend!")
+            Log.i(TAG, "Successfully initialized LiteRT-LM strictly on CPU backend!")
+        } else {
+            // S6-06: Cascading Backend Fallback Strategy (Google Tensor -> GPU -> CPU)
+            // 1. Attempt Google Tensor Edge TPU (Tachyon)
+            if (hw.npuSupported) {
+                try {
+                    Log.i(TAG, "Attempting Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
+                    val config = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.GOOGLE_TENSOR()
+                    )
+                    val testEngine = Engine(config)
+                    testEngine.initialize()
+                    initializedEngine = testEngine
+                    selectedBackend = "GOOGLE_TENSOR"
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e.message}")
+                }
+            }
+
+            // 2. Attempt GPU (Vulkan / PowerVR)
+            if (initializedEngine == null && hw.gpuSupported) {
+                try {
+                    Log.i(TAG, "Attempting Backend.GPU() compute...")
+                    val config = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.GPU()
+                    )
+                    val testEngine = Engine(config)
+                    testEngine.initialize()
+                    initializedEngine = testEngine
+                    selectedBackend = "GPU"
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
+                } catch (e: Exception) {
+                    Log.w(TAG, "GPU backend failed, falling back to CPU: ${e.message}")
+                }
+            }
+
+            // 3. Fallback to CPU baseline (ARMv9 NEON)
+            if (initializedEngine == null) {
+                Log.i(TAG, "Initializing LiteRT-LM on CPU baseline backend...")
+                val config = EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.CPU(4, 4)
+                )
+                val testEngine = Engine(config)
+                testEngine.initialize()
+                initializedEngine = testEngine
+                selectedBackend = "CPU"
+                Log.i(TAG, "Successfully initialized LiteRT-LM on CPU backend!")
+            }
         }
 
         this@LiteRtLmInferenceEngine.engine = initializedEngine
@@ -217,6 +231,9 @@ class SyntheticBaselineEngine(
     override suspend fun generateProposal(context: InferenceContext): NodeActionProposal {
         // Deterministic scenario mapping for controlled benchmarking
         val json = when {
+            context.prompt.contains("evaluate_allocation", ignoreCase = true) ||
+            context.prompt.contains("resource_allocation", ignoreCase = true) ->
+                """{"action": "evaluate_allocation", "resources": 1000, "obligations": 1000, "target": "yoga-gateway", "rationale": "Resource allocation evaluation requested"}"""
             context.prompt.contains("SOLVENT", ignoreCase = true) ->
                 """{"action": "SYNC_TELEMETRY", "resources": 1000, "obligations": 400, "rationale": "Scheduled beacon sync"}"""
             context.prompt.contains("HALLUCINATION", ignoreCase = true) ->

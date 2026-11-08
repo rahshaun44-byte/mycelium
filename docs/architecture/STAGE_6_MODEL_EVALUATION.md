@@ -170,3 +170,4 @@ Stage 6.2B acceptance requires the automated execution and passage of eight form
 2. **Phase 2 (CPU-First Real Model):** Stage small candidate model (*e.g.*, Gemma 3 1B int4) on-device, verify SHA-256 integrity, and establish real CPU first-token latency baseline.
 3. **Phase 3 (Tensor G6 Acceleration):** Configure `Backend.GOOGLE_TENSOR()`, profile NPU execution via logcat, and measure speedup relative to CPU baseline.
 4. **Phase 4 (Final Acceptance):** Execute test matrix S6-01 through S6-08 and produce `STAGE_6_ACCEPTANCE_REPORT.md`.
+

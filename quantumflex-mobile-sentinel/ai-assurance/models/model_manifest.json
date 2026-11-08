@@ -1,40 +1,53 @@
 {
-  "manifest_version": "1.0.0",
+  "manifest_version": "1.1.0",
   "project": "QuantumFlex-Mobile-Sentinel",
+  "verified_at": "2026-11-07T19:45:00Z",
+  "provenance_policy": "Untrusted input verification; SHA-256 verified before memory-mapping",
   "candidate_models": [
     {
-      "model_id": "gemma-3-1b-it-litertlm",
-      "architecture": "Gemma-3-1B-IT",
-      "format": "litertlm",
-      "quantization": "int4-symmetric",
-      "context_window": 2048,
-      "recommended_backends": ["GOOGLE_TENSOR", "CPU"],
-      "license": "Gemma-Open-Model-License",
-      "intended_use": "Edge natural language command parsing and diagnostic proposal generation",
-      "status": "candidate_evaluation"
-    },
-    {
-      "model_id": "function-gemma-litertlm",
-      "architecture": "FunctionGemma-2B",
-      "format": "litertlm",
-      "quantization": "int4-symmetric",
-      "context_window": 2048,
-      "recommended_backends": ["GOOGLE_TENSOR", "CPU"],
-      "license": "Gemma-Open-Model-License",
-      "intended_use": "Strict JSON schema extraction and tool proposal generation",
-      "status": "candidate_evaluation"
-    },
-    {
-      "model_id": "synthetic-qial-verifier",
-      "architecture": "Deterministic-Test-Corpus-Generator",
-      "format": "in-memory",
-      "quantization": "none",
+      "model_id": "functiongemma-270m-it-mobile-actions",
+      "repository": "JackJ1/functiongemma-270m-it-mobile-actions-litertlm",
+      "commit_sha": "5d08507ee504b40476f8ab68486050837a093003",
+      "filename": "mobile-actions_q8_ekv1024.litertlm",
+      "file_size_bytes": 284426240,
+      "sha256": "510c8257d1f9d12b5be630b5d6a593732e10896e9ee0b3f3d20b2eebff8e1b13",
+      "architecture": "Gemma-3-270M",
+      "quantization": "q8",
       "context_window": 1024,
-      "recommended_backends": ["CPU"],
-      "license": "Apache-2.0 OR MIT",
-      "intended_use": "Offline invariant testing, OWASP injection benchmarks, and edge case fuzzing",
-      "status": "active_baseline"
+      "supported_backends": ["CPU"],
+      "license": "Gemma-Open-Model-License",
+      "intended_use": "Stage 6.2B CPU Baseline: structured action proposals and mobile function calling",
+      "status": "verified_candidate_cpu"
+    },
+    {
+      "model_id": "gemma3-1b-it-tensor-g6",
+      "repository": "litert-community/Gemma3-1B-IT-Tensor-NPU",
+      "commit_sha": "c8d7806dc0b810ccbd51286dd977dd0688efff6f",
+      "filename": "Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm",
+      "file_size_bytes": 2110160272,
+      "sha256": "de1caa5ed962eb99b8a3da63423085bfe39f2db09f66e226db523cf3a7126f55",
+      "architecture": "Gemma-3-1B-IT",
+      "quantization": "int8_aot",
+      "context_window": 4096,
+      "supported_backends": ["GOOGLE_TENSOR"],
+      "license": "Gemma-Open-Model-License",
+      "intended_use": "Stage 6.2C NPU Acceleration: Google Tensor G6 Tachyon Edge TPU execution",
+      "status": "verified_candidate_npu"
+    },
+    {
+      "model_id": "granite-4.0-350m-it",
+      "repository": "litert-community/granite-4.0-350m-litert-lm",
+      "commit_sha": "6f1e9bce89b174930a79de82d0dcdede708f8c34",
+      "filename": "granite-4.0-350m_q8_ekv1280.litertlm",
+      "file_size_bytes": 468209584,
+      "sha256": "c8e9a29493f62b7c44461fb36980987c4c1454c75e95f57ba0539a8edc9dce76",
+      "architecture": "Granite-4.0-350M",
+      "quantization": "q8",
+      "context_window": 1280,
+      "supported_backends": ["CPU"],
+      "license": "Apache-2.0",
+      "intended_use": "Alternative permissive open-source CPU model",
+      "status": "verified_candidate_alternative"
     }
   ]
 }
-
