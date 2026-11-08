@@ -214,6 +214,35 @@ class SentinelService : Service() {
 
         // 6. Execute Phase 6.2 QuantumFlex Intelligence Assurance (QIAL) Suite
         QuantumFlexIntelligenceAssurance.runAssuranceVerificationSuite(this)
+
+        // 7. Execute Stage 6.4 QuantumFlex External Trust Anchoring (QETA)
+        Log.i(TAG, "==================================================")
+        Log.i(TAG, "BEGIN STAGE 6.4: EXTERNAL TRUST ANCHORING (QETA)")
+        Log.i(TAG, "==================================================")
+        val checkpoint = ledger.createSignedCheckpoint("pixel-11-pro")
+        if (checkpoint != null) {
+            Log.i(TAG, "[QETA] Created signed checkpoint: seq=${checkpoint.sequence}, head=${checkpoint.headHash.take(16)}...")
+            val dispatchRes = MeshClient.dispatchAuditCheckpoint(
+                nodeId = checkpoint.nodeId,
+                sequence = checkpoint.sequence,
+                timestamp = checkpoint.timestamp,
+                headHash = checkpoint.headHash,
+                signatureDerHex = checkpoint.signatureDerHex
+            )
+            Log.i(TAG, "[QETA] Checkpoint Dispatch Result: status=${dispatchRes.status}, http=${dispatchRes.httpCode}, decision=${dispatchRes.decision}, witness_ts=${dispatchRes.witnessTimestamp}")
+
+            val verifyRes = MeshClient.verifyAuditCheckpointWithWitness(
+                nodeId = "pixel-11-pro",
+                sequence = checkpoint.sequence,
+                headHash = checkpoint.headHash
+            )
+            Log.i(TAG, "[QETA] Witness Verification Result: status=${verifyRes.status}, valid=${verifyRes.isValid}, decision=${verifyRes.decision}, reason=${verifyRes.reason}")
+        } else {
+            Log.w(TAG, "[QETA] No audit records present to checkpoint")
+        }
+        Log.i(TAG, "==================================================")
+        Log.i(TAG, "STAGE 6.4 EXTERNAL TRUST ANCHORING COMPLETE")
+        Log.i(TAG, "==================================================")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -185,3 +185,4 @@ To provide machine-readable attestation of model and backend fitness, standardiz
 | **S6.3.4** | Model Substitution & Decoupling Verification | **PASS** |
 | **S6.3.5** | Machine-Readable QIAC Certification Schema & Records | **PASS** |
 | **S6.3.6** | Master Independent Intelligence Assurance Report | **PASS** |
+

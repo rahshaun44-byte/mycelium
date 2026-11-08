@@ -50,6 +50,27 @@ data class AuthVerifyResponse(
     val errorDetail: String
 )
 
+data class CheckpointDispatchResult(
+    val success: Boolean,
+    val httpCode: Int,
+    val status: String,
+    val decision: String,
+    val sequence: Long,
+    val headHash: String,
+    val witnessTimestamp: Long,
+    val witnessSignatureHex: String,
+    val errorDetail: String
+)
+
+data class CheckpointVerifyResult(
+    val status: String,
+    val isValid: Boolean,
+    val decision: String,
+    val reason: String,
+    val witnessSequence: Long,
+    val witnessHeadHash: String
+)
+
 object MeshClient {
     private const val YOGA_HOST = "http://100.72.3.123:8080"
     private const val UNREACHABLE_HOST = "http://100.72.3.254:8080"
@@ -221,6 +242,130 @@ object MeshClient {
             conn.responseCode == 200
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * QETA: Dispatches a StrongBox-signed checkpoint to Yoga 7 witness.
+     */
+    fun dispatchAuditCheckpoint(
+        nodeId: String,
+        sequence: Long,
+        timestamp: Long,
+        headHash: String,
+        signatureDerHex: String,
+        timeoutMs: Int = 3000
+    ): CheckpointDispatchResult {
+        return try {
+            val url = URL("$YOGA_HOST/api/v1/audit/checkpoint")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val body = JSONObject().apply {
+                put("node_id", nodeId)
+                put("sequence", sequence)
+                put("timestamp", timestamp)
+                put("head_hash", headHash)
+                put("signature_der_hex", signatureDerHex)
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+
+            if (code in 200..299) {
+                val json = JSONObject(text)
+                CheckpointDispatchResult(
+                    success = true,
+                    httpCode = code,
+                    status = json.optString("status", "ACCEPTED"),
+                    decision = json.optString("decision", "ALLOW"),
+                    sequence = json.optLong("sequence", sequence),
+                    headHash = json.optString("head_hash", headHash),
+                    witnessTimestamp = json.optLong("witness_timestamp", 0L),
+                    witnessSignatureHex = json.optString("witness_signature_hex", ""),
+                    errorDetail = ""
+                )
+            } else {
+                val err = try { JSONObject(text).optString("detail", text) } catch (_: Exception) { text }
+                CheckpointDispatchResult(
+                    success = false,
+                    httpCode = code,
+                    status = if (code == 409) "CONFLICT" else "ERROR",
+                    decision = "DENY",
+                    sequence = sequence,
+                    headHash = headHash,
+                    witnessTimestamp = 0L,
+                    witnessSignatureHex = "",
+                    errorDetail = err
+                )
+            }
+        } catch (e: Exception) {
+            CheckpointDispatchResult(
+                success = false,
+                httpCode = -1,
+                status = "NETWORK_ERROR",
+                decision = "DENY",
+                sequence = sequence,
+                headHash = headHash,
+                witnessTimestamp = 0L,
+                witnessSignatureHex = "",
+                errorDetail = e.message ?: "Network error"
+            )
+        }
+    }
+
+    /**
+     * QETA: Queries Yoga 7 witness to verify local sequence and head hash against witnessed state.
+     * Enforces rollback and fork detection.
+     */
+    fun verifyAuditCheckpointWithWitness(
+        nodeId: String,
+        sequence: Long,
+        headHash: String,
+        timeoutMs: Int = 3000
+    ): CheckpointVerifyResult {
+        return try {
+            val url = URL("$YOGA_HOST/api/v1/audit/checkpoint/verify")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            val body = JSONObject().apply {
+                put("node_id", nodeId)
+                put("sequence", sequence)
+                put("head_hash", headHash)
+            }
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+
+            val json = JSONObject(text)
+            CheckpointVerifyResult(
+                status = json.optString("status", "ERROR"),
+                isValid = json.optBoolean("is_valid", false),
+                decision = json.optString("decision", "UNKNOWN"),
+                reason = json.optString("reason", ""),
+                witnessSequence = json.optLong("witness_sequence", 0L),
+                witnessHeadHash = json.optString("witness_head_hash", "")
+            )
+        } catch (e: Exception) {
+            CheckpointVerifyResult(
+                status = "OFFLINE",
+                isValid = false,
+                decision = "UNKNOWN",
+                reason = "Witness unreachable: ${e.message}",
+                witnessSequence = 0L,
+                witnessHeadHash = ""
+            )
         }
     }
 }

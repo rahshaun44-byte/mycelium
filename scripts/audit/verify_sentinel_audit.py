@@ -49,6 +49,25 @@ class VerificationResult:
     mismatches: List[str]
     detected_tamper: bool
     external_head_matched: Optional[bool] = None
+    witness_status: Optional[str] = None
+    witness_sequence: Optional[int] = None
+    witness_head_hash: Optional[str] = None
+    rollback_detected: bool = False
+    fork_detected: bool = False
+
+def query_witness_checkpoint(witness_url: str, node_id: str) -> Optional[dict]:
+    import urllib.request
+    url = f"{witness_url.rstrip('/')}/api/v1/audit/checkpoint/latest?node_id={node_id}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "QuantumFlex-Verifier/1.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            if resp.status == 200:
+                data = json.loads(resp.read().decode("utf-8"))
+                if data.get("status") == "OK":
+                    return data
+    except Exception as e:
+        print(f"[!] Warning: Witness query failed at {url}: {e}", file=sys.stderr)
+    return None
 
 def compute_record_hash(prev_hash: str, sequence: int, timestamp: int, event_type: str, decision: int) -> str:
     """
@@ -63,7 +82,12 @@ def compute_record_hash(prev_hash: str, sequence: int, timestamp: int, event_typ
     hasher.update(struct.pack(">i", decision))
     return hasher.hexdigest()
 
-def verify_audit_database(db_path: str, expected_head: Optional[str] = None) -> VerificationResult:
+def verify_audit_database(
+    db_path: str,
+    expected_head: Optional[str] = None,
+    witness_url: Optional[str] = None,
+    node_id: str = "pixel-11-pro"
+) -> VerificationResult:
     if not os.path.exists(db_path):
         return VerificationResult(
             is_valid=False,
@@ -146,6 +170,41 @@ def verify_audit_database(db_path: str, expected_head: Optional[str] = None) -> 
             mismatches.append(f"External Head Mismatch: Ledger head {final_head} does not match out-of-band anchor {expected_head}. Possible whole-chain rewrite attack.")
             detected_tamper = True
 
+    witness_status = None
+    witness_seq = None
+    witness_head = None
+    rollback_detected = False
+    fork_detected = False
+
+    if witness_url:
+        witness_data = query_witness_checkpoint(witness_url, node_id)
+        if not witness_data:
+            witness_status = "UNAVAILABLE"
+            mismatches.append(f"Witness Check Warning: Witness at {witness_url} returned no record for node '{node_id}'")
+        else:
+            witness_status = witness_data.get("status", "OK")
+            witness_seq = witness_data.get("latest_sequence", 0)
+            witness_head = witness_data.get("latest_head_hash", "")
+
+            # 1. Rollback Detection: local ledger cannot have fewer events than witness recorded
+            if len(rows) < witness_seq:
+                rollback_detected = True
+                detected_tamper = True
+                mismatches.append(
+                    f"UNKNOWN — EXTERNAL CHECKPOINT ROLLBACK DETECTED: Local ledger length ({len(rows)}) < Witness recorded sequence ({witness_seq})"
+                )
+
+            # 2. Fork Detection: at the witnessed sequence, the hash MUST match the witness head hash
+            if len(rows) >= witness_seq and witness_seq > 0:
+                rec_at_witness = rows[witness_seq - 1]
+                hash_at_witness = rec_at_witness[5]
+                if hash_at_witness.lower() != witness_head.lower():
+                    fork_detected = True
+                    detected_tamper = True
+                    mismatches.append(
+                        f"UNKNOWN — EXTERNAL CHECKPOINT FORK DETECTED: Local hash at seq {witness_seq} ({hash_at_witness}) != Witness head ({witness_head})"
+                    )
+
     is_valid = (len(mismatches) == 0)
     return VerificationResult(
         is_valid=is_valid,
@@ -154,17 +213,24 @@ def verify_audit_database(db_path: str, expected_head: Optional[str] = None) -> 
         head_hash=final_head,
         mismatches=mismatches,
         detected_tamper=detected_tamper,
-        external_head_matched=external_matched
+        external_head_matched=external_matched,
+        witness_status=witness_status,
+        witness_sequence=witness_seq,
+        witness_head_hash=witness_head,
+        rollback_detected=rollback_detected,
+        fork_detected=fork_detected
     )
 
 def main():
     parser = argparse.ArgumentParser(description="QuantumFlex Independent Audit Ledger Verifier")
     parser.add_argument("db_path", help="Path to SQLite audit ledger database")
     parser.add_argument("--expected-head", help="Optional out-of-band expected head hash (e.g. from signed checkpoint)")
+    parser.add_argument("--witness-url", help="Optional Yoga 7 witness server URL (e.g. http://100.72.3.123:8080)")
+    parser.add_argument("--node-id", default="pixel-11-pro", help="Node identity for witness query (default: pixel-11-pro)")
     parser.add_argument("--json", action="store_true", help="Output machine-readable JSON")
     args = parser.parse_args()
 
-    res = verify_audit_database(args.db_path, args.expected_head)
+    res = verify_audit_database(args.db_path, args.expected_head, args.witness_url, args.node_id)
 
     if args.json:
         print(json.dumps({
@@ -174,6 +240,11 @@ def main():
             "head_hash": res.head_hash,
             "detected_tamper": res.detected_tamper,
             "external_head_matched": res.external_head_matched,
+            "witness_status": res.witness_status,
+            "witness_sequence": res.witness_sequence,
+            "witness_head_hash": res.witness_head_hash,
+            "rollback_detected": res.rollback_detected,
+            "fork_detected": res.fork_detected,
             "mismatches": res.mismatches
         }, indent=2))
     else:
@@ -186,6 +257,16 @@ def main():
         print(f"Head Hash:          {res.head_hash}")
         if res.external_head_matched is not None:
             print(f"External Anchor:    {'MATCHED' if res.external_head_matched else 'FAILED / MISMATCH'}")
+        if res.witness_status is not None:
+            print(f"Witness Service:    {args.witness_url} ({res.witness_status})")
+            print(f"Witness Sequence:   {res.witness_sequence}")
+            print(f"Witness Head Hash:  {res.witness_head_hash}")
+            if res.rollback_detected:
+                print(f"Rollback Gate:      [!] FAILED (ROLLBACK DETECTED)")
+            elif res.fork_detected:
+                print(f"Fork Gate:          [!] FAILED (FORK DETECTED)")
+            else:
+                print(f"Witness Checkpoint: SYNCHRONIZED & VALID")
         print(f"Cryptographic Chain: {'VALID' if res.is_valid else 'TAMPERED / CORRUPTED'}")
         if not res.is_valid:
             print("\nMismatches / Tamper Evidence:")

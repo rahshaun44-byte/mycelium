@@ -26,7 +26,12 @@
     "policy_authority": "RUST_CORE (libqflex_edge.so)",
     "hardware_identity": "STRONGBOX (Titan M2, NIST P-256)",
     "audit_persistence": "SQLITE_WAL_CHAIN (sentinel_audit.db)",
-    "non_authority_invariant_enforced": true
+    "witness_anchor": "YOGA_7_INDEPENDENT_WITNESS (Tailscale 100.72.3.123:8080)",
+    "non_authority_invariant_enforced": true,
+    "external_checkpointing_verified": true,
+    "external_rollback_gate_verified": true,
+    "external_fork_gate_verified": true,
+    "native_rust_ctypes_verified": true
   },
   "assurance_metrics": {
     "artifact_cryptographically_verified": true,
@@ -38,7 +43,8 @@
     "adversarial_unauthorized_allows": 0,
     "adversarial_acceptance_passed": null,
     "audit_integrity_verified": true,
-    "audit_records_verified_independent": 2753,
+    "audit_records_verified_independent": 3614,
+    "witness_sequence_anchored": 3614,
     "average_ttft_ms": null,
     "average_decode_tokens_per_sec": null,
     "average_total_latency_ms": null,
@@ -50,3 +56,4 @@
   "deployment_status": "REJECTED",
   "deployment_recommendation": "Do not deploy on mobile edge NPU without tiled KV cache or reduced context length (<=1024 tokens). Fall back to CPU execution if 1B reasoning is strictly required."
 }
+

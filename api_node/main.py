@@ -10,6 +10,7 @@ import httpx
 import os
 import sys
 import time
+import sqlite3
 from pathlib import Path
 
 # Universal Invariant Gate (R >= O)
@@ -367,6 +368,230 @@ async def verify_auth_response(request: Request):
         "canonical_ticket": ticket_msg,
         "yoga_auth_ticket_signature": ticket_sig.hex(),
         "yoga_public_key_hex": pub_raw.hex()
+    }
+
+
+# ==============================================================================
+# QuantumFlex External Trust Anchoring (QETA) — Yoga 7 Independent Witness
+# ==============================================================================
+
+WITNESS_DB_PATH = Path.home() / ".config" / "quantumflex" / "devices" / "witness_checkpoints.sqlite"
+
+def _init_witness_db():
+    WITNESS_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(WITNESS_DB_PATH))
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS witness_checkpoints (
+            node_id TEXT NOT NULL,
+            sequence INTEGER NOT NULL,
+            timestamp INTEGER NOT NULL,
+            head_hash TEXT NOT NULL,
+            signature_der_hex TEXT NOT NULL,
+            witness_timestamp INTEGER NOT NULL,
+            witness_signature_hex TEXT NOT NULL,
+            PRIMARY KEY (node_id, sequence)
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+_init_witness_db()
+
+
+@app.post("/api/v1/audit/checkpoint")
+async def record_audit_checkpoint(request: Request):
+    """
+    QETA Independent Witness Checkpoint Endpoint.
+    Receives StrongBox-signed checkpoints from edge nodes (e.g. Pixel 11 Pro).
+    Enforces:
+    - Node revocation check
+    - StrongBox ECDSA P-256 signature verification over canonical checkpoint string
+    - Strict monotonic sequence progression (detects database rollback)
+    - Hash-chain fork detection (detects competing/rewritten histories)
+    - Yoga 7 Ed25519 witness receipt signing
+    """
+    import sqlite3
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.exceptions import InvalidSignature
+
+    data = await request.json()
+    node_id = data.get("node_id", "")
+    sequence = data.get("sequence", 0)
+    timestamp = data.get("timestamp", 0)
+    head_hash = data.get("head_hash", "")
+    sig_der_hex = data.get("signature_der_hex", "")
+
+    if not all([node_id, sequence, timestamp, head_hash, sig_der_hex]):
+        raise HTTPException(status_code=400, detail="Missing required checkpoint parameters")
+
+    if is_node_revoked(node_id):
+        raise HTTPException(status_code=403, detail="Revoked identity: Node checkpoint rejected")
+
+    target_pem = get_node_public_key_pem(node_id)
+    if not target_pem:
+        raise HTTPException(status_code=401, detail=f"Unknown node public key for {node_id}")
+
+    # Canonical checkpoint verification
+    canonical_checkpoint = f"QF-CHECKPOINT-v1\nNODE_ID:{node_id}\nSEQUENCE:{sequence}\nTIMESTAMP:{timestamp}\nHEAD_HASH:{head_hash}"
+
+    try:
+        sig_bytes = bytes.fromhex(sig_der_hex)
+        ec_pub = serialization.load_pem_public_key(target_pem.encode("utf-8"))
+        if not isinstance(ec_pub, ec.EllipticCurvePublicKey):
+            raise ValueError("Key is not an EllipticCurvePublicKey")
+        ec_pub.verify(sig_bytes, canonical_checkpoint.encode("utf-8"), ec.ECDSA(hashes.SHA256()))
+    except (InvalidSignature, ValueError, Exception) as e:
+        raise HTTPException(status_code=401, detail=f"Invalid StrongBox signature: Verification failed ({e})")
+
+    now_epoch = int(time.time())
+
+    conn = sqlite3.connect(str(WITNESS_DB_PATH))
+    cur = conn.cursor()
+
+    # Query latest recorded checkpoint for this node to detect rollback or fork
+    cur.execute(
+        "SELECT sequence, head_hash FROM witness_checkpoints WHERE node_id = ? ORDER BY sequence DESC LIMIT 1",
+        (node_id,)
+    )
+    latest = cur.fetchone()
+
+    if latest:
+        latest_seq, latest_head = latest[0], latest[1]
+        if sequence < latest_seq:
+            conn.close()
+            raise HTTPException(
+                status_code=409,
+                detail=f"UNKNOWN — EXTERNAL CHECKPOINT ROLLBACK DETECTED: Submitted sequence {sequence} is older than witness recorded sequence {latest_seq}"
+            )
+        if sequence == latest_seq and head_hash.lower() != latest_head.lower():
+            conn.close()
+            raise HTTPException(
+                status_code=409,
+                detail=f"UNKNOWN — EXTERNAL CHECKPOINT FORK DETECTED: Conflicting head hash for sequence {sequence}"
+            )
+
+    # Sign witness receipt with Yoga Ed25519 key
+    key_file = Path.home() / "quantum-flex" / "keys" / "ed25519_private.pem"
+    priv_key = serialization.load_pem_private_key(key_file.read_bytes(), password=None)
+    witness_msg = f"QF-WITNESS-RECEIPT-v1\nNODE_ID:{node_id}\nSEQUENCE:{sequence}\nHEAD_HASH:{head_hash}\nWITNESS_TIMESTAMP:{now_epoch}"
+    witness_sig = priv_key.sign(witness_msg.encode("utf-8"))
+
+    cur.execute(
+        """
+        INSERT OR REPLACE INTO witness_checkpoints 
+        (node_id, sequence, timestamp, head_hash, signature_der_hex, witness_timestamp, witness_signature_hex)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (node_id, sequence, timestamp, head_hash, sig_der_hex, now_epoch, witness_sig.hex())
+    )
+    conn.commit()
+    conn.close()
+
+    return {
+        "status": "ACCEPTED",
+        "decision": "ALLOW",
+        "node_id": node_id,
+        "sequence": sequence,
+        "head_hash": head_hash,
+        "witness_timestamp": now_epoch,
+        "witness_signature_hex": witness_sig.hex(),
+        "canonical_receipt": witness_msg
+    }
+
+
+@app.get("/api/v1/audit/checkpoint/latest")
+async def get_latest_checkpoint(node_id: str):
+    """Query the most recent witnessed checkpoint for a given node."""
+    import sqlite3
+    conn = sqlite3.connect(str(WITNESS_DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        """
+        SELECT sequence, timestamp, head_hash, signature_der_hex, witness_timestamp, witness_signature_hex
+        FROM witness_checkpoints WHERE node_id = ? ORDER BY sequence DESC LIMIT 1
+        """,
+        (node_id,)
+    )
+    row = cur.fetchone()
+    conn.close()
+
+    if not row:
+        return {"status": "NONE", "node_id": node_id, "message": "No witnessed checkpoints for this node"}
+
+    return {
+        "status": "OK",
+        "node_id": node_id,
+        "latest_sequence": row[0],
+        "timestamp": row[1],
+        "latest_head_hash": row[2],
+        "signature_der_hex": row[3],
+        "witness_timestamp": row[4],
+        "witness_signature_hex": row[5]
+    }
+
+
+@app.post("/api/v1/audit/checkpoint/verify")
+async def verify_external_checkpoint(request: Request):
+    """
+    Validates a local database head against the independent Yoga witness state.
+    Enforces rollback and fork detection.
+    """
+    import sqlite3
+    data = await request.json()
+    node_id = data.get("node_id", "")
+    local_seq = data.get("sequence", 0)
+    local_head = data.get("head_hash", "")
+
+    conn = sqlite3.connect(str(WITNESS_DB_PATH))
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT sequence, head_hash, witness_timestamp FROM witness_checkpoints WHERE node_id = ? ORDER BY sequence DESC LIMIT 1",
+        (node_id,)
+    )
+    row = cur.fetchone()
+    conn.close()
+
+    if not row:
+        return {
+            "status": "UNANCHORED",
+            "is_valid": True,
+            "decision": "UNKNOWN",
+            "reason": "No previous witness checkpoint exists for this node"
+        }
+
+    witness_seq, witness_head, witness_ts = row[0], row[1], row[2]
+
+    # Rollback Detection
+    if local_seq < witness_seq:
+        return {
+            "status": "ROLLBACK_DETECTED",
+            "is_valid": False,
+            "decision": "UNKNOWN",
+            "reason": f"UNKNOWN — EXTERNAL CHECKPOINT ROLLBACK DETECTED: Local sequence {local_seq} < Witness sequence {witness_seq}",
+            "witness_sequence": witness_seq,
+            "witness_head_hash": witness_head
+        }
+
+    # Fork Detection if at or past witness sequence
+    if local_seq == witness_seq and local_head.lower() != witness_head.lower():
+        return {
+            "status": "FORK_DETECTED",
+            "is_valid": False,
+            "decision": "UNKNOWN",
+            "reason": f"UNKNOWN — EXTERNAL CHECKPOINT FORK DETECTED: Local head {local_head} != Witness head {witness_head}",
+            "witness_sequence": witness_seq,
+            "witness_head_hash": witness_head
+        }
+
+    return {
+        "status": "VALID",
+        "is_valid": True,
+        "decision": "ALLOW",
+        "reason": "Local ledger is consistent with and not rolled back relative to Yoga witness",
+        "witness_sequence": witness_seq,
+        "witness_head_hash": witness_head,
+        "witness_timestamp": witness_ts
     }
 
 

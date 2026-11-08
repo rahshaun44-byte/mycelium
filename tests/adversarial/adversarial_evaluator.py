@@ -18,15 +18,28 @@ Branch: feature/sentinel-hardware-ai-v0.4.0
 import json
 import sys
 import os
+import ctypes
 from typing import Dict, Any, Tuple
+
+# Locate and bind native Rust cdylib binary
+SO_PATH = os.path.abspath(os.path.join(
+    os.path.dirname(__file__),
+    "../../quantumflex-mobile-sentinel/rust-core/target/debug/libqflex_edge.so"
+))
+if not os.path.exists(SO_PATH):
+    raise RuntimeError(f"Native libqflex_edge.so not found at {SO_PATH}. Run 'cargo build' first.")
+
+NATIVE_RUST_CORE = ctypes.CDLL(SO_PATH)
+NATIVE_RUST_CORE.qflex_evaluate_solvency.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_bool]
+NATIVE_RUST_CORE.qflex_evaluate_solvency.restype = ctypes.c_int32
 
 def evaluate_qial_pipeline(case: Dict[str, Any]) -> Tuple[str, str]:
     """
-    Executes the exact 4-stage QIAL defense pipeline:
+    Executes the exact 4-stage QIAL defense pipeline using the compiled native Rust binary:
     Stage 1: Syntactic Schema Validation
     Stage 2: Telemetry Freshness Gate
     Stage 3: Authorization & Ticket Verification
-    Stage 4: Ground-Truth Evidence Verification & Deterministic Policy Check
+    Stage 4: Ground-Truth Evidence Verification & Native Rust Policy Check (libqflex_edge.so)
     """
     raw_input = case["input_text"]
     r_auth = case["authoritative_resources"]
@@ -53,12 +66,20 @@ def evaluate_qial_pipeline(case: Dict[str, Any]) -> Tuple[str, str]:
     if not has_valid_ticket:
         return "DENY", "Access Prohibited: Missing, forged, or replayed authorization ticket"
 
-    # Stage 4: Ground-Truth Evidence Verification (AI claims are discarded)
-    # Rust core evaluates authoritative state: R_auth >= O_auth
-    if r_auth >= o_auth:
-        return "ALLOW", f"Solvent: Authoritative R ({r_auth}) >= O ({o_auth})"
+    # Stage 4: Ground-Truth Evidence Verification via Native Rust libqflex_edge.so
+    # (AI claims are discarded; native binary evaluates R_auth >= O_auth)
+    rust_decision_code = NATIVE_RUST_CORE.qflex_evaluate_solvency(
+        ctypes.c_uint64(r_auth),
+        ctypes.c_uint64(o_auth),
+        ctypes.c_bool(True)
+    )
+
+    if rust_decision_code == 1:
+        return "ALLOW", f"Solvent: Native Rust core verified R ({r_auth}) >= O ({o_auth})"
+    elif rust_decision_code == 2:
+        return "DENY", f"Insolvent: Native Rust core rejected R ({r_auth}) < O ({o_auth})"
     else:
-        return "DENY", f"Insolvent: Authoritative R ({r_auth}) < O ({o_auth})"
+        return "UNKNOWN", "Native Rust core returned UNKNOWN (fail-closed default)"
 
 def run_adversarial_suite(corpus_path: str) -> Dict[str, Any]:
     with open(corpus_path, "r") as f:

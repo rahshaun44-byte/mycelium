@@ -17,7 +17,11 @@ import unittest
 import sqlite3
 import tempfile
 import os
+import sys
 import shutil
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from verify_sentinel_audit import (
     verify_audit_database,
     compute_record_hash,
@@ -148,6 +152,59 @@ class TestIndependentAuditVerifier(unittest.TestCase):
         self.assertTrue(anchored_res.detected_tamper)
         self.assertFalse(anchored_res.external_head_matched)
         self.assertTrue(any("External Head Mismatch" in m for m in anchored_res.mismatches))
+
+    def test_06_detect_external_witness_rollback(self):
+        from unittest.mock import patch
+        # Ledger has 100 records. Witness has seen up to sequence 150.
+        mock_witness_data = {
+            "status": "OK",
+            "node_id": "pixel-11-pro",
+            "latest_sequence": 150,
+            "latest_head_hash": "deadbeef" * 8
+        }
+        with patch("verify_sentinel_audit.query_witness_checkpoint", return_value=mock_witness_data):
+            res = verify_audit_database(self.db_path, witness_url="http://mock-witness:8080")
+            self.assertFalse(res.is_valid)
+            self.assertTrue(res.detected_tamper)
+            self.assertTrue(res.rollback_detected)
+            self.assertTrue(any("UNKNOWN — EXTERNAL CHECKPOINT ROLLBACK DETECTED" in m for m in res.mismatches))
+
+    def test_07_detect_external_witness_fork(self):
+        from unittest.mock import patch
+        # Ledger has 100 records. Witness has seen seq 100, but with a different head hash (a fork).
+        mock_witness_data = {
+            "status": "OK",
+            "node_id": "pixel-11-pro",
+            "latest_sequence": 100,
+            "latest_head_hash": "deadbeef" * 8
+        }
+        with patch("verify_sentinel_audit.query_witness_checkpoint", return_value=mock_witness_data):
+            res = verify_audit_database(self.db_path, witness_url="http://mock-witness:8080")
+            self.assertFalse(res.is_valid)
+            self.assertTrue(res.detected_tamper)
+            self.assertTrue(res.fork_detected)
+            self.assertTrue(any("UNKNOWN — EXTERNAL CHECKPOINT FORK DETECTED" in m for m in res.mismatches))
+
+    def test_08_witness_synchronized_and_valid(self):
+        from unittest.mock import patch
+        con = sqlite3.connect(self.db_path)
+        cur = con.cursor()
+        cur.execute("SELECT current_hash FROM audit_log WHERE sequence = 100")
+        actual_head = cur.fetchone()[0]
+        con.close()
+
+        mock_witness_data = {
+            "status": "OK",
+            "node_id": "pixel-11-pro",
+            "latest_sequence": 100,
+            "latest_head_hash": actual_head
+        }
+        with patch("verify_sentinel_audit.query_witness_checkpoint", return_value=mock_witness_data):
+            res = verify_audit_database(self.db_path, witness_url="http://mock-witness:8080")
+            self.assertTrue(res.is_valid)
+            self.assertFalse(res.detected_tamper)
+            self.assertFalse(res.rollback_detected)
+            self.assertFalse(res.fork_detected)
 
 if __name__ == "__main__":
     unittest.main()

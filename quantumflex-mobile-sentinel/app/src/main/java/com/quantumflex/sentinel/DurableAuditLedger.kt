@@ -23,6 +23,15 @@ data class AuditIntegrityReport(
     val failureReason: String?
 )
 
+data class CheckpointPayload(
+    val nodeId: String,
+    val sequence: Long,
+    val timestamp: Long,
+    val headHash: String,
+    val canonicalCheckpoint: String,
+    val signatureDerHex: String
+)
+
 class DurableAuditLedger private constructor(context: Context) {
 
     companion object {
@@ -209,6 +218,49 @@ class DurableAuditLedger private constructor(context: Context) {
     fun getHeadSummary(): String {
         val report = verifyIntegrity()
         return "count=${report.count};valid=${report.valid};head=${report.headHash.take(16)}..."
+    }
+
+    /**
+     * Retrieves the latest audit record directly from SQLite WAL.
+     */
+    fun getLatestRecord(): AuditRecord? {
+        synchronized(writeLock) {
+            val db = dbHelper.readableDatabase
+            db.rawQuery(
+                "SELECT sequence, timestamp, event_type, decision, prev_hash, current_hash FROM $TABLE_AUDIT ORDER BY sequence DESC LIMIT 1",
+                null
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val seq = cursor.getLong(0)
+                    val ts = cursor.getLong(1)
+                    val ev = cursor.getString(2)
+                    val decCode = cursor.getInt(3)
+                    val pHash = cursor.getString(4)
+                    val cHash = cursor.getString(5)
+                    val dec = InvariantDecision.entries.find { it.code == decCode } ?: InvariantDecision.UNKNOWN
+                    return AuditRecord(seq, ts, ev, dec, pHash, cHash)
+                }
+            }
+            return null
+        }
+    }
+
+    /**
+     * Generates a canonical checkpoint string and signs it with the StrongBox hardware key.
+     */
+    fun createSignedCheckpoint(nodeId: String = "pixel-11-pro"): CheckpointPayload? {
+        val latest = getLatestRecord() ?: return null
+        val canonicalCheckpoint = "QF-CHECKPOINT-v1\nNODE_ID:$nodeId\nSEQUENCE:${latest.sequence}\nTIMESTAMP:${latest.timestamp}\nHEAD_HASH:${latest.currentHash}"
+        val sigBytes = HardwareAdapter.signChallenge(canonicalCheckpoint.toByteArray(Charsets.UTF_8))
+        val sigHex = sigBytes.joinToString("") { "%02x".format(it) }
+        return CheckpointPayload(
+            nodeId = nodeId,
+            sequence = latest.sequence,
+            timestamp = latest.timestamp,
+            headHash = latest.currentHash,
+            canonicalCheckpoint = canonicalCheckpoint,
+            signatureDerHex = sigHex
+        )
     }
 }
 
