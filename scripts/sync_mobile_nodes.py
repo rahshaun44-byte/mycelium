@@ -279,26 +279,47 @@ def optimize_device_os(serial: str, dev_info: Dict[str, Any]):
     if dev_info.get("qf_node") == "pixel-11-pro":
         print(_c(CLR_YELLOW, "  -> Role: CHIEF_ARCHITECT (Pixel 11 Pro) detected. Applying Maximum Performance Profile."))
         cmds = [
-            # Disable all animations for absolute UI snap
+            # 1. Disable all animations for absolute UI snap & zero compositing delay
             ["shell", "settings", "put", "global", "window_animation_scale", "0"],
             ["shell", "settings", "put", "global", "transition_animation_scale", "0"],
             ["shell", "settings", "put", "global", "animator_duration_scale", "0"],
             
-            # The operator's StrongBox key only signs while the device is unlocked, so the
-            # screen must be allowed to sleep and lock. Never keep it awake indefinitely.
+            # 2. Unlock 120Hz Smooth Display peak refresh rate
+            ["shell", "settings", "put", "system", "peak_refresh_rate", "120.0"],
+            ["shell", "settings", "put", "system", "min_refresh_rate", "60.0"],
+
+            # 3. Security screen lock & StrongBox authorization timeout
             ["shell", "settings", "put", "global", "stay_on_while_plugged_in", "0"],
             ["shell", "settings", "put", "system", "screen_off_timeout", "60000"],
             
-            # Battery Saver off, but keep Doze on system-wide; only the cockpit is exempted below.
+            # 4. Battery Saver off, keep Doze on system-wide with explicit QuantumFlex whitelisting
             ["shell", "cmd", "power", "set-mode", "0"],
             ["shell", "dumpsys", "deviceidle", "enable"],
-            
-            # Whitelist QuantumFlex App from background restrictions
+            ["shell", "dumpsys", "deviceidle", "whitelist", "+com.quantumflex.sentinel"],
             ["shell", "dumpsys", "deviceidle", "whitelist", "+com.quantumflex.cockpit"],
+            ["shell", "dumpsys", "deviceidle", "whitelist", "+com.tailscale.ipn"],
             
-            # Force high-performance background networking for Tailscale/Cockpit
+            # 5. AppOps background execution & foreground service grants
+            ["shell", "cmd", "appops", "set", "com.quantumflex.sentinel", "RUN_IN_BACKGROUND", "allow"],
+            ["shell", "cmd", "appops", "set", "com.quantumflex.sentinel", "RUN_ANY_IN_BACKGROUND", "allow"],
+            ["shell", "cmd", "appops", "set", "com.quantumflex.sentinel", "START_FOREGROUND", "allow"],
             ["shell", "cmd", "appops", "set", "com.quantumflex.cockpit", "RUN_IN_BACKGROUND", "allow"],
-            ["shell", "cmd", "appops", "set", "com.quantumflex.cockpit", "RUN_ANY_IN_BACKGROUND", "allow"]
+            ["shell", "cmd", "appops", "set", "com.quantumflex.cockpit", "RUN_ANY_IN_BACKGROUND", "allow"],
+            ["shell", "cmd", "appops", "set", "com.tailscale.ipn", "RUN_IN_BACKGROUND", "allow"],
+            ["shell", "cmd", "appops", "set", "com.tailscale.ipn", "RUN_ANY_IN_BACKGROUND", "allow"],
+
+            # 6. Disable Phantom Process Killer for long-running daemon execution
+            ["shell", "device_config", "set_sync_disabled_for_tests", "persistent"],
+            ["shell", "device_config", "put", "activity_manager", "max_phantom_processes", "2147483647"],
+            ["shell", "settings", "put", "global", "settings_enable_monitor_phantom_procs", "false"],
+
+            # 7. Low-latency mesh networking & cellular failover
+            ["shell", "settings", "put", "global", "wifi_scan_throttle_enabled", "0"],
+            ["shell", "settings", "put", "global", "mobile_data_always_on", "1"],
+            ["shell", "settings", "put", "global", "data_stall_recovery_on_bad_network", "1"],
+
+            # 8. Expand audit logcat buffer to 16MB
+            ["shell", "logcat", "-G", "16M"]
         ]
         for cmd in cmds:
             rc, out, err = run_adb(cmd, serial=serial)
