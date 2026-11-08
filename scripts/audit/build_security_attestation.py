@@ -131,6 +131,11 @@ def main():
         "tests/test_ast_mutation_engine.py",
         "tests/test_mutation_ratchet.py",
         "tests/test_milestone4_trust_roots.py",
+        "tests/test_truth_engine_learning.py",
+        "tests/test_persistent_learning_memory.py",
+        "tests/benchmark_qfcle_learning.py",
+        "tests/test_verified_learning_loop.py",
+        "tests/test_quantum_research_adapter.py",
     ]
     
     print(f"Running verification test suites...")
@@ -139,7 +144,7 @@ def main():
         cwd=REPO,
         capture_output=True,
         text=True,
-        timeout=120
+        timeout=300
     )
     test_exit_code = res.returncode
     test_summary = res.stdout.strip().split("\n")[-1] if res.stdout else res.stderr.strip()

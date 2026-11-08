@@ -18,11 +18,15 @@ import hashlib
 import json
 import os
 import pathlib
+import sys
 import uuid
 from typing import Any
 
 USER_HOME = pathlib.Path.home()
 MYCELIUM_DIR = USER_HOME / "mycelium"
+if str(MYCELIUM_DIR) not in sys.path:
+    sys.path.insert(0, str(MYCELIUM_DIR))
+
 SENTINEL_DIR = MYCELIUM_DIR / "sentinel"
 PUBLIC_OPS_PATH = SENTINEL_DIR / "memory_public_ops.json"
 PRIVATE_MEMORY_PATH = SENTINEL_DIR / "memory_architect_private.json"
@@ -176,8 +180,15 @@ class AmaraMemoryVault:
         os.chmod(PRIVATE_MEMORY_PATH, 0o600)
         return True
 
-    def compile_memory_context(self, mode: str = "private") -> str:
-        """Compiles ground-truth topology, Rego policies, and private directives into a prompt block."""
+    def get_learning_memory(self) -> Any:
+        try:
+            from sentinel.learning.persistent_memory import PersistentLearningMemory
+            return PersistentLearningMemory()
+        except Exception:
+            return None
+
+    def compile_memory_context(self, mode: str = "private", include_learning: bool = True) -> str:
+        """Compiles ground-truth topology, Rego policies, private directives, and M5.1 learning memory."""
         pub = self.get_public_ops()
         nodes = pub.get("nodes", {})
         rego = pub.get("governing_rego_policies", {})
@@ -207,6 +218,16 @@ class AmaraMemoryVault:
                 for m in priv[-8:]:  # Include last 8 memories
                     priv_lines.append(f"[{m.get('id')}] {m.get('text')}")
                 lines.append("\n".join(priv_lines))
+
+        if include_learning:
+            lm = self.get_learning_memory()
+            if lm:
+                try:
+                    ctx = lm.compile_learning_context_for_prompt()
+                    if ctx:
+                        lines.append(ctx)
+                except Exception:
+                    pass
 
         return "\n\n".join(lines)
 
