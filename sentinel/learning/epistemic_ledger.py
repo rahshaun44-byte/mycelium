@@ -159,6 +159,31 @@ class EpistemicLedger:
             conn.commit()
         return threshold.threshold_id
 
+    def get_threshold(self, threshold_id: str) -> Optional[NoiseCalibrationThreshold]:
+        """
+        Retrieves pre-registered noise threshold h by ID.
+        """
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            SELECT threshold_id, domain, thresholds_json, noise_floor_json,
+                   falsification_floor_json, registered_timestamp, preregistration_hash
+            FROM preregistered_thresholds WHERE threshold_id = ?;
+            """, (threshold_id,))
+            row = cur.fetchone()
+            if not row:
+                return None
+            return NoiseCalibrationThreshold(
+                threshold_id=row[0],
+                domain=row[1],
+                thresholds=json.loads(row[2]),
+                noise_floor=json.loads(row[3]),
+                falsification_floor=json.loads(row[4]),
+                registered_timestamp=row[5],
+                preregistration_hash=row[6]
+            )
+
+
     def record_observation(self, observation: ObservationVector) -> str:
         """
         Records raw observation vector x.

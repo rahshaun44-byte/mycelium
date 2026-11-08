@@ -136,7 +136,9 @@ def main():
         "tests/benchmark_qfcle_learning.py",
         "tests/test_verified_learning_loop.py",
         "tests/test_quantum_research_adapter.py",
+        "tests/test_scientific_discovery_engine.py",
     ]
+
     
     print(f"Running verification test suites...")
     res = subprocess.run(

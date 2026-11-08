@@ -429,31 +429,42 @@ def run_option4(
     dry_run: bool = True,
     retrieve_job_id: str | None = None,
     epochs: int = 1,
+    nodes: int = 4
 ) -> bool:
     """
     Option 4: M5.1 — QuantumFlex Adaptive Learning Experiment
     Objective: Determine whether QuantumFlex can learn to improve its own problem-solving
                strategy through repeated classical and quantum experiments.
-    Problem: Graph Partitioning / MaxCut on 4-Node Ring+Cross Graph.
+    Problem: Graph Partitioning / MaxCut on N-Node Graph.
     Stages:
       Stage 1: Classical Solver (Establish Baseline)
       Stage 2: IBM Quantum QAOA (Obtain Physical or Simulated Quantum Results)
       Stage 3: Adaptive Learning (Analyze Results, Evaluate Truth Equation, Adapt Parameters)
     """
     print("=" * 70)
-    print(" M5.1: QUANTUMFLEX ADAPTIVE LEARNING EXPERIMENT (QAOA MAXCUT)")
+    print(f" M5.1: QUANTUMFLEX ADAPTIVE LEARNING EXPERIMENT (QAOA MAXCUT N={nodes})")
     print("=" * 70)
     print(f"[*] Target Architecture: {backend_name} (IBM Quantum Heron r2, 156 Qubits)")
     print(f"[*] Execution Mode:       {'DRY-RUN (Local Exact Simulation & Formulation Check)' if dry_run else 'PHYSICAL QPU SUBMISSION'}")
     print(f"[*] Shot Configuration:   {shots} shots")
+    print(f"[*] Problem Graph:        {nodes}-Node Graph Partitioning")
     print(f"[*] Learning Epochs:      {epochs}")
     print("=" * 70)
 
     # -------------------------------------------------------------------------
-    # Problem Formulation: 4-Node Ring + Cross Graph
+    # Problem Formulation: N-Node Graph
     # -------------------------------------------------------------------------
-    num_nodes = 4
-    edges = [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]
+    num_nodes = nodes
+    if num_nodes == 4:
+        edges = [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)]
+    elif num_nodes == 8:
+        # 8-node Moebius Ladder (3-regular cubic graph)
+        edges = [(i, (i + 1) % 8) for i in range(8)] + [(0, 4), (1, 5), (2, 6), (3, 7)]
+    elif num_nodes == 16:
+        # 16-node 3-regular ladder
+        edges = [(i, (i + 1) % 16) for i in range(16)] + [(i, (i + 8) % 16) for i in range(8)]
+    else:
+        raise ValueError(f"Unsupported node count {num_nodes}. Supported: 4, 8, 16")
 
     def compute_cut(bitstring: str) -> int:
         x = [int(bitstring[num_nodes - 1 - i]) for i in range(num_nodes)]
@@ -464,18 +475,29 @@ def run_option4(
     # -------------------------------------------------------------------------
     print("\n[STAGE 1: CLASSICAL BASELINE SOLVER]")
     t_start_classical = time.perf_counter()
-    all_states = [f"{i:04b}" for i in range(16)]
-    cut_values = {s: compute_cut(s) for s in all_states}
-    max_cut = max(cut_values.values())
-    optimal_states = [s for s, c in cut_values.items() if c == max_cut]
-    classical_mean_cut = sum(cut_values.values()) / len(cut_values)  # 2.5
+    total_states = 1 << num_nodes
+    max_cut = 0
+    cut_sum = 0
+    optimal_states = []
+
+    for i in range(total_states):
+        c = sum(((i >> u) & 1) ^ ((i >> v) & 1) for u, v in edges)
+        cut_sum += c
+        if c > max_cut:
+            max_cut = c
+            optimal_states = [f"{i:0{num_nodes}b}"]
+        elif c == max_cut and len(optimal_states) < 8:
+            optimal_states.append(f"{i:0{num_nodes}b}")
+
+    classical_mean_cut = cut_sum / total_states
     classical_time_ms = (time.perf_counter() - t_start_classical) * 1000.0
 
     print(f"[+] Classical Enumeration Complete in {classical_time_ms:.4f} ms")
-    print(f"    Total Problem States:       {len(all_states)}")
+    print(f"    Total Problem States:       {total_states} (2^{num_nodes})")
     print(f"    Theoretical Maximum Cut:    {max_cut} / {len(edges)} edges")
-    print(f"    Optimal Ground States:      {optimal_states}")
+    print(f"    Optimal Ground States:      {optimal_states[:4]}{'...' if len(optimal_states) > 4 else ''}")
     print(f"    Random Baseline Cut (k):    {classical_mean_cut:.2f} (Approximation Ratio: {classical_mean_cut / max_cut:.4f})")
+
 
     # -------------------------------------------------------------------------
     # Stage 2 & 3: Multi-Epoch QAOA Formulation & Adaptive Learning Loop
@@ -503,7 +525,7 @@ def run_option4(
         print("-" * 80)
 
     for epoch in range(1, epochs + 1):
-        qc = QuantumCircuit(num_nodes, num_nodes, name=f"QAOA_4N_ep{epoch}")
+        qc = QuantumCircuit(num_nodes, num_nodes, name=f"QAOA_{num_nodes}N_ep{epoch}")
         qc.h(range(num_nodes))
         for u, v in edges:
             qc.rzz(2 * current_gamma, u, v)
@@ -560,11 +582,11 @@ def run_option4(
             reg_name, counts, _ = extract_counts_from_pub(pub_result)
 
         total_shots = sum(counts.values())
-        state_probs = {s: counts.get(s, 0) / total_shots for s in all_states}
-        expected_cut = sum(prob * cut_values[s] for s, prob in state_probs.items())
+        expected_cut = sum((count / total_shots) * compute_cut(s) for s, count in counts.items())
         approx_ratio = expected_cut / max_cut
-        prob_optimal = sum(state_probs.get(s, 0) for s in optimal_states)
-        prob_random = len(optimal_states) / len(all_states)
+        prob_optimal = sum(counts.get(s, 0) / total_shots for s in optimal_states)
+        prob_random = len(optimal_states) / total_states
+
 
         x = approx_ratio
         excess_signal = max(0.0, x - h)
@@ -599,7 +621,7 @@ def run_option4(
             sim = AerSimulator()
             c_g = sim.run(qc_g, shots=shots).result().get_counts()
             tot_g = sum(c_g.values())
-            exp_g = sum((cnt / tot_g) * cut_values[s] for s, cnt in c_g.items())
+            exp_g = sum((cnt / tot_g) * compute_cut(s) for s, cnt in c_g.items())
             grad_g = (exp_g - expected_cut) / (eps * max_cut)
 
             qc_b = QuantumCircuit(num_nodes, num_nodes)
@@ -611,8 +633,9 @@ def run_option4(
             qc_b.measure(range(num_nodes), range(num_nodes))
             c_b = sim.run(qc_b, shots=shots).result().get_counts()
             tot_b = sum(c_b.values())
-            exp_b = sum((cnt / tot_b) * cut_values[s] for s, cnt in c_b.items())
+            exp_b = sum((cnt / tot_b) * compute_cut(s) for s, cnt in c_b.items())
             grad_b = (exp_b - expected_cut) / (eps * max_cut)
+
 
             lr = 0.20 if excess_signal > 0 else 0.12
             current_gamma = max(0.1, min(math.pi, current_gamma + lr * grad_g))
@@ -656,11 +679,11 @@ def run_option4(
     print(f"    Classical Runtime:          {classical_time_ms:.4f} ms (Exact)")
     print(f"    Quantum Runtime:            {quantum_time_ms:.1f} ms")
     print(f"    Quantum Advantage Ratio:    {chi_qa:.6f}")
-    print(f"    Advantage Demonstrated:     {'YES' if qa_demonstrated else 'NO (Classical baseline dominates for N=4)'}")
+    print(f"    Advantage Demonstrated:     {'YES' if qa_demonstrated else f'NO (Classical baseline dominates for N={num_nodes})'}")
 
     # Evidence Archival
     metrics_payload = {
-        "problem": "Graph_Partitioning_MaxCut_4N",
+        "problem": f"Graph_Partitioning_MaxCut_{num_nodes}N",
         "num_nodes": num_nodes,
         "edges": edges,
         "epochs": epochs,
@@ -764,13 +787,14 @@ def main():
     parser.add_argument("--backend", default="ibm_fez", help="Target QPU backend name (default: ibm_fez)")
     parser.add_argument("--shots", type=int, default=1024, help="Shots per circuit (default: 1024)")
     parser.add_argument("--epochs", type=int, default=1, help="Adaptive learning epochs (default: 1)")
+    parser.add_argument("--nodes", type=int, choices=[4, 8, 16], default=4, help="Number of graph nodes for QAOA MaxCut (default: 4)")
     parser.add_argument("--submit", action="store_true", help="Actually dispatch to QPU hardware (default: dry-run)")
     parser.add_argument("--retrieve", type=str, default=None, help="Retrieve and independently analyze completed IBM job ID")
     args = parser.parse_args()
 
     if not args.submit and args.retrieve is None:
         if args.option == "4":
-            ok4 = run_option4(backend_name=args.backend, shots=args.shots, dry_run=True, epochs=args.epochs)
+            ok4 = run_option4(backend_name=args.backend, shots=args.shots, dry_run=True, epochs=args.epochs, nodes=args.nodes)
             if not ok4:
                 sys.exit(1)
             return
@@ -800,7 +824,7 @@ def main():
             sys.exit(1)
 
     if args.option == "4":
-        ok4 = run_option4(backend_name=args.backend, shots=args.shots, dry_run=False, retrieve_job_id=args.retrieve, epochs=args.epochs)
+        ok4 = run_option4(backend_name=args.backend, shots=args.shots, dry_run=False, retrieve_job_id=args.retrieve, epochs=args.epochs, nodes=args.nodes)
         if not ok4:
             sys.exit(1)
 
