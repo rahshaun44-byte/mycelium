@@ -10,17 +10,86 @@ baseline passes and asks for the baseline to be lowered, so gains can be locked 
 Exit codes: 0 = no policy regressed, 1 = regression or engine fault.
 """
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLICY_DIR = os.path.join(REPO, "sentinel", "policies")
 BASELINE_PATH = os.path.join(POLICY_DIR, "mutation_baseline.json")
+ATTESTATION_PATH = os.path.join(POLICY_DIR, "mutation_baseline.attestation.json")
 ENGINE = os.path.join(REPO, "scripts", "ast_mutation_engine.py")
+
+
+def compute_file_sha256(filepath: str) -> Optional[str]:
+    if not filepath or not os.path.exists(filepath):
+        return None
+    h = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_baseline_integrity(
+    baseline_path: str = BASELINE_PATH,
+    attestation_path: str = ATTESTATION_PATH,
+    engine_path: str = ENGINE,
+) -> Tuple[bool, Optional[str]]:
+    """
+    Verifies that mutation_baseline.json and ast_mutation_engine.py match
+    their cryptographically committed attestation record.
+    """
+    if not os.path.exists(baseline_path):
+        return False, f"Baseline file missing: {baseline_path}"
+    if not os.path.exists(attestation_path):
+        return False, f"Baseline attestation missing: {attestation_path}"
+    if not os.path.exists(engine_path):
+        return False, f"AST mutation engine missing: {engine_path}"
+
+    try:
+        with open(attestation_path, "r", encoding="utf-8") as f:
+            att = json.load(f)
+    except Exception as e:
+        return False, f"Corrupted baseline attestation JSON: {e}"
+
+    actual_baseline_hash = compute_file_sha256(baseline_path)
+    if actual_baseline_hash != att.get("baseline_sha256"):
+        return False, (
+            f"BASELINE_INTEGRITY_VIOLATION: mutation_baseline.json digest {actual_baseline_hash} "
+            f"does not match authorized attestation {att.get('baseline_sha256')}. "
+            f"Run scripts/authorize_mutation_baseline.py to authorize legitimate changes."
+        )
+
+    actual_engine_hash = compute_file_sha256(engine_path)
+    if actual_engine_hash != att.get("engine_sha256"):
+        return False, (
+            f"ENGINE_INTEGRITY_VIOLATION: ast_mutation_engine.py digest {actual_engine_hash} "
+            f"does not match authorized attestation {att.get('engine_sha256')}."
+        )
+
+    # Cross-check policies map
+    try:
+        with open(baseline_path, "r", encoding="utf-8") as f:
+            baseline_data = json.load(f)
+    except Exception as e:
+        return False, f"Corrupted mutation_baseline.json: {e}"
+
+    att_policies = att.get("policies", {})
+    for policy, entry in baseline_data.items():
+        if policy not in att_policies:
+            return False, f"POLICY_INJECTION_VIOLATION: {policy} in baseline is not in attestation"
+        if entry.get("max_survived") != att_policies[policy]:
+            return False, (
+                f"BASELINE_TAMPER_VIOLATION: {policy} max_survived={entry.get('max_survived')} "
+                f"does not match authorized attestation {att_policies[policy]}"
+            )
+
+    return True, None
 
 
 def evaluate(policy: str, max_survived: int, report: Dict[str, Any]) -> Tuple[bool, str]:
@@ -54,6 +123,12 @@ def run_engine(policy: str) -> Dict[str, Any]:
 
 
 def main() -> int:
+    if os.environ.get("ALLOW_UNATTESTED_BASELINE") != "1":
+        ok, err = verify_baseline_integrity()
+        if not ok:
+            print(f"CRITICAL_INTEGRITY_FAULT: {err}", file=sys.stderr)
+            return 2
+
     with open(BASELINE_PATH, encoding="utf-8") as f:
         baseline = json.load(f)
     all_ok = True

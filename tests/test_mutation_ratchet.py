@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -71,3 +72,74 @@ def test_baseline_covers_every_production_policy():
         and os.path.exists(os.path.join(REPO, "sentinel", "policies", name[:-5] + "_test.rego"))
     }
     assert policies <= set(baseline), f"policies with tests but no baseline: {sorted(policies - set(baseline))}"
+
+
+def test_tampered_baseline_hash_fails_closed():
+    """Modifying mutation_baseline.json without updating attestation fails integrity verification."""
+    with tempfile.TemporaryDirectory() as td:
+        fake_baseline = os.path.join(td, "mutation_baseline.json")
+        fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
+        fake_engine = os.path.join(td, "ast_mutation_engine.py")
+
+        with open(fake_baseline, "w") as f:
+            f.write('{"bootgate.rego": {"max_survived": 10}}')
+        with open(fake_attestation, "w") as f:
+            f.write('{"baseline_sha256": "0000000000000000000000000000000000000000000000000000000000000000", "engine_sha256": "1111", "policies": {"bootgate.rego": 0}}')
+        with open(fake_engine, "w") as f:
+            f.write("# dummy")
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        assert ok is False
+        assert "BASELINE_INTEGRITY_VIOLATION" in err
+
+
+def test_tampered_engine_hash_fails_closed():
+    """Modifying the AST mutation engine binary/script causes the ratchet to fail closed."""
+    with tempfile.TemporaryDirectory() as td:
+        fake_baseline = os.path.join(td, "mutation_baseline.json")
+        fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
+        fake_engine = os.path.join(td, "ast_mutation_engine.py")
+
+        with open(fake_baseline, "w") as f:
+            f.write('{"bootgate.rego": {"max_survived": 0}}')
+        b_hash = ratchet.compute_file_sha256(fake_baseline)
+
+        with open(fake_engine, "w") as f:
+            f.write("# tampered engine")
+
+        with open(fake_attestation, "w") as f:
+            json.dump({
+                "baseline_sha256": b_hash,
+                "engine_sha256": "expected_engine_hash_that_differs",
+                "policies": {"bootgate.rego": 0}
+            }, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        assert ok is False
+        assert "ENGINE_INTEGRITY_VIOLATION" in err
+
+
+def test_policy_tamper_count_fails_closed():
+    """Relaxing baseline max_survived inside baseline fails closed against attestation."""
+    with tempfile.TemporaryDirectory() as td:
+        fake_baseline = os.path.join(td, "mutation_baseline.json")
+        fake_attestation = os.path.join(td, "mutation_baseline.attestation.json")
+        fake_engine = os.path.join(td, "ast_mutation_engine.py")
+
+        with open(fake_baseline, "w") as f:
+            f.write('{"bootgate.rego": {"max_survived": 5}}')
+        b_hash = ratchet.compute_file_sha256(fake_baseline)
+        with open(fake_engine, "w") as f:
+            f.write("# engine")
+        e_hash = ratchet.compute_file_sha256(fake_engine)
+
+        with open(fake_attestation, "w") as f:
+            json.dump({
+                "baseline_sha256": b_hash,
+                "engine_sha256": e_hash,
+                "policies": {"bootgate.rego": 0}  # Attestation says 0, file has 5!
+            }, f)
+
+        ok, err = ratchet.verify_baseline_integrity(fake_baseline, fake_attestation, fake_engine)
+        assert ok is False
+        assert "BASELINE_TAMPER_VIOLATION" in err

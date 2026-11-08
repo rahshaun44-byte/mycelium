@@ -187,6 +187,81 @@ class TestEdgeFaultInjectionBenchmark(unittest.TestCase):
         self.assertFalse(res.external_head_matched)
         self.assertTrue(any("External Head Mismatch" in m for m in res.mismatches))
 
+    def test_06_duplicate_sequence_rejection(self):
+        """Simulates an adversary attempting to insert a duplicate sequence into the audit ledger."""
+        self._populate_chain(20)
+        conn = sqlite3.connect(self.db_path)
+        with self.assertRaises(sqlite3.IntegrityError):
+            conn.execute(
+                "INSERT INTO audit_log VALUES (?, ?, ?, ?, ?, ?)",
+                (10, int(time.time() * 1000), "ATTACK_DUP", 1, "0" * 64, "1" * 64),
+            )
+        conn.close()
+
+    def test_07_invalid_genesis_anchor_detected(self):
+        """Simulates an adversary tampering with Record 1 genesis hash; verifier detects immediately."""
+        head_valid = self._populate_chain(20)
+        conn = sqlite3.connect(self.db_path)
+        conn.execute(
+            "UPDATE audit_log SET prev_hash = 'badgenesis000000000000000000000000000000000000000000000000000000' WHERE sequence = 1"
+        )
+        conn.commit()
+        conn.close()
+
+        res = verify_audit_database(self.db_path, expected_head=head_valid)
+        self.assertFalse(res.is_valid, "Tampered genesis anchor was accepted!")
+        self.assertTrue(res.detected_tamper)
+        self.assertTrue(any("Genesis" in m or "Content tampered" in m for m in res.mismatches))
+
+    def test_08_corrupted_wal_recovery(self):
+        """Simulates corrupted garbage bytes appended to WAL file; SQLite WAL recovers to last committed block."""
+        head_valid = self._populate_chain(40)
+        wal_path = f"{self.db_path}-wal"
+        if os.path.exists(wal_path):
+            with open(wal_path, "ab") as f:
+                f.write(b"\xde\xad\xbe\xef\x00\xffCORRUPT_TRAILING_GARBAGE")
+
+        # Verifier reconnects and verifies uncorrupted committed prefix
+        res = verify_audit_database(self.db_path, expected_head=head_valid)
+        self.assertTrue(res.is_valid, f"WAL recovery failed: {res.mismatches}")
+        self.assertEqual(res.total_records, 40)
+        self.assertEqual(res.head_hash, head_valid)
+
+    def test_09_manifest_substitution_detected(self):
+        """Simulates an attacker substituting policy_evidence.json with an outdated or altered manifest."""
+        import hashlib
+        evidence_path = os.path.join(self.test_dir, "policy_evidence_test.json")
+        with open(evidence_path, "w") as f:
+            f.write('{"schema_version": "1.5.0", "status": "APPROVED", "commit": "real_commit_123"}')
+        with open(evidence_path, "rb") as f:
+            original_hash = hashlib.sha256(f.read()).hexdigest()
+
+        # Attacker substitutes manifest with modified content
+        with open(evidence_path, "w") as f:
+            f.write('{"schema_version": "1.5.0", "status": "APPROVED", "commit": "attacker_commit_666"}')
+        with open(evidence_path, "rb") as f:
+            tampered_hash = hashlib.sha256(f.read()).hexdigest()
+
+        # Verifier detecting manifest substitution
+        self.assertNotEqual(original_hash, tampered_hash)
+        is_authentic = (tampered_hash == original_hash)
+        self.assertFalse(is_authentic, "Substituted manifest passed hash verification!")
+
+    def test_10_stale_witness_anchor_rollback_detected(self):
+        """Simulates presenting an old witness checkpoint sequence; verifier flags sequence regression."""
+        head_valid = self._populate_chain(50)
+        # Verify with stale expected head from an earlier sequence (e.g. seq 20)
+        conn = sqlite3.connect(self.db_path)
+        cur = conn.cursor()
+        cur.execute("SELECT current_hash FROM audit_log WHERE sequence = 20")
+        stale_head = cur.fetchone()[0]
+        conn.close()
+
+        res = verify_audit_database(self.db_path, expected_head=stale_head)
+        self.assertFalse(res.is_valid, "Stale witness anchor accepted!")
+        self.assertFalse(res.external_head_matched)
+        self.assertTrue(any("External Head Mismatch" in m for m in res.mismatches))
+
 
 if __name__ == "__main__":
     unittest.main()

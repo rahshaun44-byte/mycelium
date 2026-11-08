@@ -1,0 +1,35 @@
+{
+  "$schema": "https://quantumflex.org/schemas/security-attestation-build-v1.json",
+  "attestation_timestamp": "2026-11-08T17:48:11.379841+00:00",
+  "build_status": "APPROVED",
+  "git": {
+    "commit": "9b3927b9efca76b9f142d72c105378a9d3805f79",
+    "branch": "feature/sentinel-hardware-ai-v0.4.0"
+  },
+  "environment": {
+    "os": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
+    "uname": "Linux quant-Yoga-7-2-in-1-14AKP10 7.0.0-42-generic #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Oct 15 08:06:44 UTC 2026 x86_64 ",
+    "python_version": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+    "python_executable": "/usr/bin/python3"
+  },
+  "compiler_provenance": {
+    "path": "/home/quant/.local/bin/opa",
+    "sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
+    "version_banner": "Version: 0.68.0",
+    "pinned_expected_sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
+    "integrity_match": true
+  },
+  "dependency_fingerprints": {
+    "requirements_txt_sha256": "d85e15f5e2ba88e764ff6dea5acfc97d068995cc169ce398c35db98e5644619e",
+    "telemetry_cargo_lock_sha256": "01388aac25d565663a95689de4023119bb126545a93d521c542a3b6b36314be0"
+  },
+  "verification_results": {
+    "test_suite_exit_code": 0,
+    "test_summary": "36 passed in 37.29s",
+    "mutation_baseline_integrity": "PASS"
+  },
+  "manifest_hashes": {
+    "policy_evidence_json_sha256": "6565fd44282f5cb92c65aa1b4021806615df3183433f6cff9de8c7e31550231d",
+    "independent_manifest_v0_4_0_sha256": "4abbbb6e056aca639ddab7e56f333f24f5e016fdbd229d55f62001580e568dd4"
+  }
+}

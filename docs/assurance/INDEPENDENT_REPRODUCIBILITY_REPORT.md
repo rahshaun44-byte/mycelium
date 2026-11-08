@@ -202,3 +202,4 @@ QuantumFlex Milestone 2 establishes that all claims made regarding the system:
 3. Distinguish execution faults from test assertion kills.
 4. Enforce fail-closed cryptographic gates under active hardware and data corruption.
 5. Maintain a machine-readable verification manifest ([`docs/assurance/INDEPENDENT_VERIFICATION_MANIFEST_v0.4.0.json`](file:///home/quant/mycelium/docs/assurance/INDEPENDENT_VERIFICATION_MANIFEST_v0.4.0.json)) for continuous auditability.
+
