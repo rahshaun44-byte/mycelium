@@ -219,21 +219,18 @@ active_fallback_map := fips_fallback_map if {
     input.requested_profile == "agility"
 } else := {}
 
-recommended_fallback := active_fallback_map[kem] if {
-    input.requested_profile in {"iso_strict", "agility"}
-    count(deny) == 0
-    some kem in active_kems
-    kem in compromised_algorithms
-    not frodokem_compromised
-    active_fallback_map[kem]
-}
-
 recommended_fallback := "X25519" if {
     input.requested_profile in {"iso_strict", "agility"}
     count(deny) == 0
     some kem in active_kems
     kem in compromised_algorithms
     frodokem_compromised
+} else := active_fallback_map[kem] if {
+    input.requested_profile in {"iso_strict", "agility"}
+    count(deny) == 0
+    some kem in active_kems
+    kem in compromised_algorithms
+    active_fallback_map[kem]
 }
 
 default recommended_fallback := "NONE"

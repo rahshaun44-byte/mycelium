@@ -27,6 +27,8 @@ def get_git_commit():
     except subprocess.CalledProcessError:
         return "UNKNOWN_COMMIT"
 
+PINNED_OPA_SHA256 = "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa"
+
 def get_opa_binary_path():
     try:
         # For Windows, use where, for Linux use which. Let's try both depending on OS.
@@ -46,6 +48,8 @@ def main():
     workflow_file = os.path.join(workspace, ".github", "workflows", "quantumflex-release.yml")
     
     opa_path = get_opa_binary_path()
+    actual_opa_hash = sha256_file(opa_path) if opa_path else None
+    opa_pinned_match = (actual_opa_hash == PINNED_OPA_SHA256)
     
     evidence = {
         "schema_version": "1.5.0",
@@ -60,14 +64,15 @@ def main():
             },
             "verification_identity": {
                 "membrane_health_test.rego": sha256_file(test_file),
-                "opa_binary_sha256": sha256_file(opa_path) if opa_path else None
+                "opa_binary_sha256": actual_opa_hash,
+                "pinned_opa_binary_sha256": PINNED_OPA_SHA256
             },
             "infrastructure_identity": {
                 "quantumflex-release.yml": sha256_file(workflow_file)
             }
         },
-        "status": "APPROVED",
-        "deployment_authorized": True
+        "status": "APPROVED" if opa_pinned_match else "REJECTED_UNPINNED_OPA_BINARY",
+        "deployment_authorized": bool(opa_pinned_match)
     }
     
     # Deterministic serialization for hashing later
@@ -79,6 +84,8 @@ def main():
         
     print(f"Policy evidence successfully generated at {evidence_path}")
     print(f"Source Commit Bound: {evidence['release_identity']['source_identity']['commit']}")
+    if not opa_pinned_match:
+        print(f"WARNING: OPA binary hash mismatch! Actual: {actual_opa_hash}, Pinned: {PINNED_OPA_SHA256}")
 
 if __name__ == "__main__":
     main()

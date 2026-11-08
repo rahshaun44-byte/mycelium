@@ -558,7 +558,7 @@ G7/CISA PQC guidance (3 Sep 2026) · EO 14412 · NIST IR 8610 HAWK withdrawal ·
 #### 19.6.2 Running reality vs docs (from the `~/mycelium` audit)
 - **Running:** amara-dashboard :8000, api-node :8080, athena-node :8001, qf-monitor, qf-bot **0.0.0.0:9001**, engine 127.0.0.1:9444 (LOCKED, Postgres off), opa-immune, amara-matrix (podman Postgres on 5432), qf-lid-guard, and the root `gatekeeper-daemon` (`/opt/quantumflex/gatekeeper_daemon.py`, outside the repo, unreadable as quant).
 - **Disabled despite the docs:** immune-daemon, swarm-worker, sentinel-drive / neurogenesis / amara-predict timers, active-defense, qflex-mcp. CLAUDE.md is corrected.
-- `api_node/circle_usdc_settlement.py` is not imported by `main.py`. Settlement is a test-only path.
+- `api_node/circle_usdc_settlement.py` is isolated behind `ENABLE_COMMERCIAL_SETTLEMENT=1`. In public-commons mode, commercial modules are not loaded and `/api/v1/settlement/arc` returns HTTP 503. Settlement is an isolated commercial path.
 - The IBM hardware jobs `db8nsvob…` (§16B) and `db8r00tc…` (§16A) are **not** in `~/Documents/qf/evidence_ledger.jsonl` (38 entries: 29 simulator, 9 hardware). The engine `ledger.dat` state root is still empty.
 - `pytest`: 427 collected. Before this session: 7 failed / 410 passed. After: **417 passed / 10 skipped / 0 failed**.
 

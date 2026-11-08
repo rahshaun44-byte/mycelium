@@ -9,6 +9,7 @@ and classifies results (KILLED, SURVIVED, INVALID, EXECUTION_ERROR).
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import shutil
@@ -16,6 +17,19 @@ import subprocess
 import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
+
+PINNED_OPA_SHA256 = "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa"
+
+
+def compute_file_sha256(filepath: str) -> Optional[str]:
+    """Computes SHA-256 digest of a file."""
+    if not filepath or not os.path.isfile(filepath):
+        return None
+    h = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def find_opa_binary() -> Optional[str]:
@@ -102,6 +116,23 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
             write_json_report(json_out, report)
             return 2
 
+        # Verify pinned OPA binary hash
+        actual_opa_hash = compute_file_sha256(opa_bin)
+        report["opa_binary_sha256"] = actual_opa_hash
+        report["pinned_opa_sha256"] = PINNED_OPA_SHA256
+        if actual_opa_hash != PINNED_OPA_SHA256:
+            if os.environ.get("OPA_ALLOW_UNPINNED") != "1":
+                report["fault_reason"] = (
+                    f"OPA binary integrity violation: actual hash {actual_opa_hash} "
+                    f"does not match pinned {PINNED_OPA_SHA256}."
+                )
+                print(
+                    f"EXECUTION_FAULT: OPA binary hash mismatch. Expected {PINNED_OPA_SHA256}, got {actual_opa_hash}.",
+                    file=sys.stderr,
+                )
+                write_json_report(json_out, report)
+                return 2
+
         if not os.path.isfile(policy_path):
             report["fault_reason"] = f"Policy file not found: {policy_path}"
             print(f"EXECUTION_FAULT: Policy file not found: {policy_path}", file=sys.stderr)
@@ -113,11 +144,19 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
         policy_name = os.path.basename(abs_policy)
 
         # 1. Parse AST with locations
-        parse_proc = subprocess.run(
-            [opa_bin, "parse", "--format=json", "--json-include", "locations", abs_policy],
-            capture_output=True,
-            text=True,
-        )
+        try:
+            parse_proc = subprocess.run(
+                [opa_bin, "parse", "--format=json", "--json-include", "locations", abs_policy],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except subprocess.TimeoutExpired:
+            report["fault_reason"] = f"OPA parse timed out after 15s on {policy_path}"
+            print(f"EXECUTION_FAULT: OPA parse timed out for {policy_path}.", file=sys.stderr)
+            write_json_report(json_out, report)
+            return 2
+
         if parse_proc.returncode != 0:
             report["fault_reason"] = f"OPA parse failed: {parse_proc.stderr.strip()}"
             print(f"EXECUTION_FAULT: OPA parse failed for {policy_path}: {parse_proc.stderr.strip()}", file=sys.stderr)
@@ -161,11 +200,19 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
             if os.path.commonpath([abs_target, policy_dir]) != policy_dir:
                 extra_test_paths.append(abs_target)
 
-        baseline_proc = subprocess.run(
-            [opa_bin, "test", "--format=json", policy_dir, *extra_test_paths],
-            capture_output=True,
-            text=True,
-        )
+        try:
+            baseline_proc = subprocess.run(
+                [opa_bin, "test", "--format=json", policy_dir, *extra_test_paths],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except subprocess.TimeoutExpired:
+            report["fault_reason"] = f"Baseline tests timed out after 15s on {policy_dir}"
+            print(f"EXECUTION_FAULT: Baseline tests timed out on {policy_dir}.", file=sys.stderr)
+            write_json_report(json_out, report)
+            return 2
+
         try:
             baseline_results = json.loads(baseline_proc.stdout) if baseline_proc.stdout.strip() else []
         except Exception:
@@ -210,7 +257,31 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
                 return 2
 
             line_start_offset = sum(len(lines[i]) for i in range(row - 1))
-            offset = line_start_offset + (col - 1)
+            target_line_bytes = lines[row - 1]
+            byte_col_offset = col - 1
+
+            if (
+                byte_col_offset >= 0
+                and byte_col_offset + len(expected_bytes) <= len(target_line_bytes)
+                and target_line_bytes[byte_col_offset : byte_col_offset + len(expected_bytes)] == expected_bytes
+            ):
+                offset = line_start_offset + byte_col_offset
+            else:
+                # Handle rune/character-based column offset for non-ASCII characters
+                try:
+                    line_str = target_line_bytes.decode("utf-8")
+                    char_col_offset = len(line_str[: col - 1].encode("utf-8"))
+                    if (
+                        char_col_offset >= 0
+                        and char_col_offset + len(expected_bytes) <= len(target_line_bytes)
+                        and target_line_bytes[char_col_offset : char_col_offset + len(expected_bytes)] == expected_bytes
+                    ):
+                        offset = line_start_offset + char_col_offset
+                    else:
+                        offset = line_start_offset + byte_col_offset
+                except Exception:
+                    offset = line_start_offset + byte_col_offset
+
             got_bytes = source_bytes[offset : offset + len(expected_bytes)]
 
             if got_bytes != expected_bytes:
@@ -263,11 +334,20 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
                     f_mut.write(mutated_bytes)
 
                 # Step A: Validate syntax with opa check
-                check_proc = subprocess.run(
-                    [opa_bin, "check", sandboxed_policy],
-                    capture_output=True,
-                    text=True,
-                )
+                try:
+                    check_proc = subprocess.run(
+                        [opa_bin, "check", sandboxed_policy],
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                    )
+                except subprocess.TimeoutExpired:
+                    mutant_entry["outcome"] = "EXECUTION_ERROR"
+                    mutant_entry["details"] = "opa check timed out after 15s"
+                    execution_errors += 1
+                    report["mutants"].append(mutant_entry)
+                    continue
+
                 if check_proc.returncode != 0:
                     mutant_entry["outcome"] = "INVALID"
                     mutant_entry["details"] = check_proc.stderr.strip()
@@ -276,26 +356,35 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
                     continue
 
                 # Step B: Run test suite with opa test --format=json
-                test_proc = subprocess.run(
-                    [opa_bin, "test", "--format=json", sandbox_dir, *extra_test_paths],
-                    capture_output=True,
-                    text=True,
-                )
+                try:
+                    test_proc = subprocess.run(
+                        [opa_bin, "test", "--format=json", sandbox_dir, *extra_test_paths],
+                        capture_output=True,
+                        text=True,
+                        timeout=15,
+                    )
+                except subprocess.TimeoutExpired:
+                    mutant_entry["outcome"] = "EXECUTION_ERROR"
+                    mutant_entry["details"] = "opa test timed out after 15s"
+                    execution_errors += 1
+                    report["mutants"].append(mutant_entry)
+                    continue
 
                 try:
                     test_results = json.loads(test_proc.stdout) if test_proc.stdout.strip() else []
                 except Exception:
                     test_results = []
 
-                has_failed_assertion = any(t.get("fail") is True for t in test_results)
                 has_error = any("error" in t for t in test_results) or (test_proc.returncode != 0 and not test_results)
+                has_failed_assertion = any(t.get("fail") is True for t in test_results)
 
-                if has_failed_assertion:
+                if has_error:
+                    mutant_entry["outcome"] = "EXECUTION_ERROR"
+                    mutant_entry["details"] = test_proc.stderr.strip() or "OPA test runtime error"
+                    execution_errors += 1
+                elif has_failed_assertion:
                     mutant_entry["outcome"] = "KILLED"
                     killed += 1
-                elif has_error:
-                    mutant_entry["outcome"] = "EXECUTION_ERROR"
-                    execution_errors += 1
                 else:
                     mutant_entry["outcome"] = "SURVIVED"
                     survived += 1

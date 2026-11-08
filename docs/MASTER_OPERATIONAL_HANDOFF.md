@@ -1,58 +1,59 @@
-# 🛰️ QUANTUM FLEX: MASTER OPERATIONAL HANDOFF (PHASE 1 MVP)
+# 🛰️ QUANTUM FLEX: MASTER OPERATIONAL HANDOFF (v0.4.0 PRODUCTION BASELINE)
 
-**Date:** 2026-08-30 | **Status:** OPERATIONAL & SYNCHRONIZED | **Architect:** Rahshaun Chambers (Rocky)  
-**Host Environment:** Lenovo Yoga (Bare-Metal Windows 11) | **Stack:** Rust · Solana · Kafka · Axum/FastAPI · PostgreSQL 15
+**Date:** 2026-11-08 | **Status:** OPERATIONAL, ATTESTED & SYNCHRONIZED | **Architect:** Rahshaun Chambers (Rocky)  
+**Host Environment:** Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 24.04 LTS, Pluton TPM 2.0) | **Stack:** Rust · Kotlin/Android · FastAPI · SQLite WAL · OPA · PQC FIPS 203/204
 
 ---
 
 ## 1. Executive Summary & Ground Truth Verification
 
-The Quantum Flex DePIN platform has completed the **Windows-Native Operational Pivot** and **Phase 0 $\rightarrow$ Phase 1 Gateway Gate**. All legacy Linux/Fedora dependencies on the master host have been retired in favor of native MSVC binaries, Windows Event Log ingestion (`wevtapi.dll`), and native PostgreSQL 15 append-only persistence.
+The Quantum Flex platform operates as a high-integrity, zero-trust mobile-witness mesh connecting an on-device Android Sentinel (`qfx-pixel`) to an independent workstation witness (`qfx-yoga`). All legacy Windows/Fedora references and decommissioned hardware (HP Pavilion, Galaxy S23 FE, Starlink) have been permanently purged. Physical topology, cryptographic admission, and external trust anchoring (QETA) are fully operational and verified under Git tag `v0.4.0-rc1`.
 
-### Physical Disk & Service Ground Truth (Verified August 30, 2026)
+### Physical Disk & Service Ground Truth (Verified November 8, 2026)
 
 | Component | Status | Target / Port | Ground Truth Proof |
 |---|---|---|---|
-| **Windows Sentinel** | 🟢 **ACTIVE** | `wevtapi.dll` $\rightarrow$ PG | `sentinel_push.exe` (309 KB, MSVC C++20) |
-| **Ingestion Gateway** | 🟢 **ACTIVE** | `100.72.3.123:8080` | Bound strictly to Tailscale mesh; Ed25519 DPI active |
-| **PostgreSQL 15** | 🟢 **ACTIVE** | `127.0.0.1:5432` | Append-only enforced for `quantum_sentinel` (27 rows committed) |
-| **PQC Agility Engine** | 🟢 **ACTIVE** | `ML-KEM-768` / `ML-DSA-65` | All 15 unit tests green; Auto-restoration engine online |
-| **Athena RAG Memory** | 🟢 **ACTIVE** | `127.0.0.1:8001` | **382 Active Neural Embeddings** across 41 documents |
-| **Ollama Local LLM** | 🟢 **ACTIVE** | `127.0.0.1:11434` | `athena:latest`, `amara:latest`, `nomic-embed-text:latest` |
-| **Alpha Node Bundle** | 🟢 **READY** | `dist/` | `quantum-flex-alpha-node-windows-x64.zip` (22.27 MB) |
+| **Witness API Gateway** | 🟢 **ACTIVE** | `100.72.3.123:8080` / `127.0.0.1:8080` | `api_node/main.py` systemd service; StrongBox checkpoint & PQC admission endpoints |
+| **Mobile Sentinel Engine** | 🟢 **ACTIVE** | Pixel 11 Pro (`65290DLKX002JD`) | `app-release.apk` (v2 signed, 37MB) + `libqflex_edge.so` native Rust engine |
+| **PQC Agility & Admission** | 🟢 **ACTIVE** | FIPS 203 (`ML-KEM-768/1024`) / FIPS 204 (`ML-DSA-65/87`) | Differential testing against OpenSSL 3.5.5 (138/138 PASS; RustCrypto, Noble, Libcrux admitted) |
+| **Hardware Attestation** | 🟢 **ACTIVE** | Titan M2 StrongBox + Pluton TPM 2.0 | Hardware-backed ECDSA-P256 checkpoint signatures verified by independent witness |
+| **Physical Quantum Anchor** | 🟢 **CERTIFIED** | IBM Heron r2 (`ibm_kingston`, Job `dbl33e56p51s73cnltvg`) | Stabilizer witness $\langle \mathcal{W} \rangle = -0.4355 < 0$ ($UCB_{95} = -0.4174 < 0$); NIST SP 800-90B fail-closed |
+| **Athena RAG Memory** | 🟢 **ACTIVE** | `127.0.0.1:8001` | Cognitive memory vault and semantic retrieval engine |
+| **Local LLM Engine** | 🟢 **ACTIVE** | Pixel G6 NPU & Yoga 7 (`127.0.0.1:11434`) | LiteRT-LM FunctionGemma 270M (74.86 tok/s decode, 148ms TTFT) |
 | **Privacy Filter** | 🟢 **ACTIVE** | Edge & Gateway | `_optout` and `_nomap` SSID dropping active |
 
 ---
 
 ## 2. Network Plane & Zero-Trust Mesh Topology
 
-The infrastructure enforces a zero-trust single-NAT boundary over Starlink and Tailscale:
+The infrastructure enforces a zero-trust single-NAT boundary over Astound Broadband and Tailscale WireGuard:
 
 ```
-[ Starlink Gen 4 (Bypass Mode) ]
+[ Astound Broadband (DOCSIS 3.1 Gateway) ]
               │
-[ TP-Link Archer BE3600 Pro (Router / Gateway: 192.168.0.1) ]
+[ TP-Link Archer BE3600 (Router / Gateway: 192.168.0.1) ]
               │
    ┌──────────┴────────────────────────────────────────┐
    │                                                   │
-[ Wi-Fi LAN: 192.168.0.195 ]                [ Tailscale Zero-Trust Overlay ]
-(Gateway Socket: INVISIBLE / CLOSED)         (Yoga Master Node: 100.72.3.123)
+[ Local LAN: 192.168.0.0/24 ]                [ Tailscale Zero-Trust Overlay ]
+(Gateway Socket: INVISIBLE / CLOSED)         (Yoga Master Witness: 100.72.3.123)
                                                        │
                            ┌───────────────────────────┴───────────────────────────┐
                            ▼                                                       ▼
-                 [ Ingestion Gateway ]                                   [ Pixel 11 Pro Node ]
+                 [ Ingestion / Witness Gateway ]                         [ Pixel 11 Pro Edge Node ]
                  (100.72.3.123:8080)                                       (100.108.225.93)
 ```
 
-* **Tailscale Mesh IP:** `100.72.3.123` (Master Node)
-* **Local LAN IP:** `192.168.0.195` (TP-Link DHCP)
-* **Socket Lockdown:** Gateway port `8080` binds **exclusively to `100.72.3.123:8080`**, preventing any lateral scanning from local Wi-Fi devices.
+* **Tailscale Mesh IP (Witness):** `100.72.3.123` (`qfx-yoga`)
+* **Tailscale Mesh IP (Edge):** `100.108.225.93` (`qfx-pixel`)
+* **Local LAN IP:** `192.168.0.195` (Yoga DHCP allocation)
+* **Socket Lockdown:** Gateway port `8080` binds strictly to `127.0.0.1:8080` and `100.72.3.123:8080`, preventing any lateral scanning from local Wi-Fi devices.
 
 ---
 
 ## 3. Database Layer & Immutability Enforcement (ADR-003 Locked)
 
-PostgreSQL 15 is running natively as a Windows Service on port `5432`.
+PostgreSQL 15 is running locally on Ubuntu Linux (systemd / rootless podman on port `5432`). Edge telemetry and external trust checkpoints persist to hardware-isolated SQLite WAL (`sentinel_audit.db`) with SHA-256 block chaining and StrongBox signatures.
 
 ### Database Architecture & Role Separation
 

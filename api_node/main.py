@@ -16,12 +16,26 @@ from pathlib import Path
 # Universal Invariant Gate (R >= O)
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 from src.privacy_filter import PrivacyFilter
-from api_node.circle_usdc_settlement import (
-    ARC_L1_CHAIN_CONFIG,
-    PayloadMismatchError,
-    build_arc_settlement_payload,
-    scale_to_micro_usdc,
-)
+# Commercial Web3 Settlement Subsystem (Path B Commercial - isolated from public commons)
+ENABLE_COMMERCIAL_SETTLEMENT = os.environ.get("ENABLE_COMMERCIAL_SETTLEMENT") == "1"
+if ENABLE_COMMERCIAL_SETTLEMENT:
+    try:
+        from api_node.circle_usdc_settlement import (
+            ARC_L1_CHAIN_CONFIG,
+            PayloadMismatchError,
+            build_arc_settlement_payload,
+            scale_to_micro_usdc,
+        )
+    except Exception as _e:
+        ARC_L1_CHAIN_CONFIG = None
+        PayloadMismatchError = Exception
+        build_arc_settlement_payload = None
+        scale_to_micro_usdc = None
+else:
+    ARC_L1_CHAIN_CONFIG = None
+    PayloadMismatchError = Exception
+    build_arc_settlement_payload = None
+    scale_to_micro_usdc = None
 try:
     from sentinel.invariant_gate import evaluate_invariant, evaluate_all_invariants
 except Exception as e:
@@ -1051,7 +1065,14 @@ async def execute_arc_usdc_settlement(payload: ArcSettlementRequest) -> JSONResp
     Executes a micro-settlement on Circle Arc L1 using native USDC gas,
     6-decimal micro-USDC scaling, and RFC 9562/4122 deterministic idempotency.
     Enforces deduplication: identical requests return the prior committed settlement.
+    Commercial settlement is strictly isolated from the public commons open-source core.
     """
+    if not ENABLE_COMMERCIAL_SETTLEMENT or build_arc_settlement_payload is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Commercial settlement subsystem is inactive in public commons mode. Set ENABLE_COMMERCIAL_SETTLEMENT=1 to enable.",
+        )
+
     # 1. PrivacyFilter inspection
     payload_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
     if PrivacyFilter.contains_optout(payload_dict):
