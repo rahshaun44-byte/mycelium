@@ -657,7 +657,7 @@ Append-only authoritative directive from Chief Architect Rocky. Formally rectifi
 #### 19.11.2 Hardware Topology & Zero-Fabrication Ground Truth
 The QuantumFlex substrate topology consists strictly of the **three verified real nodes** below. Live Tailscale data is the single source of truth:
 1. **`qfx-yoga` (`quant-Yoga-7-2-in-1-14AKP10`)**: `100.72.3.123` (Ubuntu 26.04.1 LTS, Pluton TPM 2.0) — Primary Host Engine & Orchestrator.
-2. **`qfx-pixel` (`pixel-11-pro-1` / `pixel-11-pro`)**: `100.108.225.93` (Android, Titan M2 StrongBox hardware key `qf-operator-key`) — Chief Architect HUD (rotated from legacy `100.126.7.67`).
+2. **`qfx-pixel` (`pixel-11-pro-1` / `pixel-11-pro`)**: `100.108.225.93` (Android 17, Google Tensor G6 `grizzly`, Titan M3 StrongBox hardware key `qf-operator-key`) — Chief Architect HUD (rotated from legacy `100.126.7.67`).
 3. **`g6pro`**: `100.117.194.89` (HP ProBook 450 G6) — Dedicated Apache Kafka Broker & Event Streaming Node (ports 9092, 8090).
 
 #### 19.11.3 Formal Retractions & Exclusions
@@ -743,7 +743,7 @@ Authoritative update from Chief Architect Rocky:
 1. **HP ProBook 450 G6 Retirement & Purpose Split**:
    - **Hardware Status**: Target Node 1 (`g6pro`, `100.117.194.89`) suffered operating system loss/wipe. In accordance with operator directive, it is temporarily retired from active network routing and Kafka broker duties pending future OS reinstallation.
    - **Telemetry Duty Reallocation**: `scripts/qf_kafka_telemetry_forwarder.py` and `api_node/kafka_consumer.py` reconfigured with default broker `127.0.0.1:9092`. The forwarder now features an automated fallback to local JSONL spooling at `~/.local/share/quantum-flex-mycelium/telemetry_spool.jsonl`, maintaining the 15-second pulse cadence with zero connection churn or backoff spam.
-   - **Sovereign Custody Recalibration**: Shamir 3-of-5 threshold state recalibrated. Share 2 (previously on G6) is flagged as `RETIRED_MAINTENANCE`. Active threshold quorum ($k=3$) is anchored across `qfx-yoga` (Share 1), `qfx-pixel` (Share 5, Titan M2), and the unmounted physical USB Vault (Shares 3 & 4).
+   - **Sovereign Custody Recalibration**: Shamir 3-of-5 threshold state recalibrated. Share 2 (previously on G6) is flagged as `RETIRED_MAINTENANCE`. Active threshold quorum ($k=3$) is anchored across `qfx-yoga` (Share 1), `qfx-pixel` (Share 5, Titan M3), and the unmounted physical USB Vault (Shares 3 & 4).
    - **Service & CLI Alignment**: `mobile/qflex_cli.py`, `mcp_layer/qf_bot/teammates.py`, and `mcp_layer/qf_bot/bot_server.py` updated to reflect `RETIRED_MAINTENANCE` status, bypassing ping latency timeouts and adding port 9001 handshake resolution.
 
 2. **Perimeter Defense & Guest Wi-Fi Hardening (Yoga 7 + Pixel 11 Pro)**:

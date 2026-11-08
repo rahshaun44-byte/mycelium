@@ -82,7 +82,7 @@ class MainActivity : Activity() {
             
             [STAGE 6.4: EXTERNAL TRUST ANCHORING (QETA)]
             • Witness Anchor: Yoga 7 (Tailscale Mesh 100.72.3.123:8080)
-            • Hardware Signer: Titan M2 StrongBox (ECDSA P-256)
+            • Hardware Signer: ${HardwareAdapter.getStrongBoxModel()} StrongBox (ECDSA P-256)
             • Out-of-Band Anchor Status: SYNCHRONIZED
             • External Rollback Gate: PASS (409 Conflict Fail-Closed)
             • Hash-Chain Fork Gate: PASS (409 Conflict Fail-Closed)

@@ -4,6 +4,25 @@ QuantumFlex Unified Mobile Operator CLI (qf)
 =============================================
 Unified, zero-dependency mobile command plane for QuantumFlex:
 - Role-aware execution:
+    * Google Pixel 11 Pro  (grizzly)       -> CUSTODY ROLE (Titan M3, Shamir shard, OOB signer)
+    * HP ProBook 450 G6 (g6pro)             -> EVENT STREAMING & KAFKA BROKER ROLE
+    * Unknown Device                        -> OBSERVER ROLE (Read-only, Privileged Actions DENIED)
+- Authenticated host handshake over Tailscale / LAN
+- Observational lens for QF-A5 provenance & QF-A6 runtime admission evidence
+- Universal Invariant (R >= O) telemetry monitor
+- Direct teammate swarm dispatch (Mycelia, Sentinel, Aria, Athena)
+"""
+
+import os
+import sys
+import json
+import time
+import socket#!/usr/bin/env python3
+"""
+QuantumFlex Unified Mobile Operator CLI (qf)
+=============================================
+Unified, zero-dependency mobile command plane for QuantumFlex:
+- Role-aware execution:
     * Google Pixel 11 Pro  (grizzly)       -> CUSTODY ROLE (Titan M2, Shamir shard, OOB signer)
     * HP ProBook 450 G6 (g6pro)             -> EVENT STREAMING & KAFKA BROKER ROLE
     * Unknown Device                        -> OBSERVER ROLE (Read-only, Privileged Actions DENIED)
@@ -18,6 +37,56 @@ import sys
 import json
 import time
 import socket
+import platform
+import subprocess
+import urllib.request
+import urllib.parse
+import urllib.error
+from typing import Dict, Any, Tuple, Optional, List
+
+CLI_VERSION = "2.6.0-qf-m1"
+
+# Live tailnet facts (verified 2026-10-23 via `tailscale status`)
+YOGA_HOSTNAME = "quant-Yoga-7-2-in-1-14AKP10"
+YOGA_TAILSCALE_IP = "100.72.3.123"
+YOGA_MAGICDNS = "quant-yoga-7-2-in-1-14akp10.tailad5805.ts.net"
+PIXEL_TAILSCALE_IPS = ("100.108.225.93",)
+
+# Candidate host sequence: dynamically prioritized by local execution context
+TIMEOUT_FAST = 1.2
+TIMEOUT_STANDARD = 6.0
+TIMEOUT_CHAT = 60.0
+
+def get_candidate_hosts() -> List[Tuple[str, int]]:
+    # If running directly on the master host, loopback is immediate
+    if socket.gethostname() == YOGA_HOSTNAME or os.environ.get("USER") == "quant":
+        return [
+            ("127.0.0.1", 9001),
+            ("127.0.0.1", 9000),
+            (YOGA_TAILSCALE_IP, 9001),
+            (YOGA_TAILSCALE_IP, 9000),
+            (YOGA_MAGICDNS, 9001),
+            (YOGA_MAGICDNS, 9000),
+        ]
+    # On mobile devices, Tailscale mesh IP on port 9001 is primary, then MagicDNS
+    return [
+        (YOGA_TAILSCALE_IP, 9001),
+        (YOGA_MAGICDNS, 9001),
+        (YOGA_TAILSCALE_IP, 9000),
+        (YOGA_MAGICDNS, 9000),
+        ("127.0.0.1", 9001),
+        ("127.0.0.1", 9000),
+    ]
+
+
+# ── ANSI Color Tokens ──────────────────────────────────────────────────────────
+CLR_RESET = "\033[0m"
+CLR_BOLD = "\033[1m"
+CLR_DIM = "\033[2m"
+CLR_RED = "\033[91m"
+CLR_GREEN = "\033[92m"
+CLR_YELLOW = "\033[93m"
+CLR_BLUE = "\033[94m"
 import platform
 import subprocess
 import urllib.request

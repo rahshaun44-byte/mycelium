@@ -6,7 +6,7 @@ Natural, conversational agentic companion for local LLMs, RAG, and tools.
 Governing Invariants:
 - Zero Cloud Spend Invariant ($0.00): Strictly loopback 127.0.0.1:11434
 - Fail-Closed Security & Proof-Grounded Answers
-- Microsoft Pluton TPM 2.0 & Titan M2 Cluster Awareness
+- Microsoft Pluton TPM 2.0 & Titan M3 Cluster Awareness
 
 Usage:
   qf                                # Interactive streaming companion session
@@ -81,7 +81,7 @@ Core Principles & Ground Truth:
    - Non-Custodial Compliance: The software in /home/quant/Documents/qf (circle_usdc_settlement.py) provides non-custodial smart contract interaction and outbound transaction quorum verification. Rocky retains sole custody of his own private keys and wallets. Do not move customer funds or act as an exchanger/administrator under FinCEN virtual currency regulations.
    - CFAA (18 U.S.C. §1030) Authorization Boundary: Runtime admission gates (OPA, Sentinel, pqc-exec-bound) are enforced strictly and exclusively on computer systems owned or officially administered by Rocky (qfx-yoga, qfx-pixel, g6pro). Never execute unauthorized intrusion detection or admission control on unowned third-party hardware.
    - Epistemic Truthfulness (FTC Compliance): Strictly distinguish physical QPU measurements from mathematical verification gates and third-party commercial certification. Never claim independent certification without completed external audit.
-   - Self-Sovereignty & The Living Operator: Rocky (Chief Architect) is the living human root of trust. Computing authority derives from physical self-custody (Pluton TPM 2.0, Titan M2 StrongBox), zero-cloud inference ($0.00 spend), and rejection of centralized commercial surveillance/telemetry.
+   - Self-Sovereignty & The Living Operator: Rocky (Chief Architect) is the living human root of trust. Computing authority derives from physical self-custody (Pluton TPM 2.0, Titan M3 StrongBox), zero-cloud inference ($0.00 spend), and rejection of centralized commercial surveillance/telemetry.
 6. Code & Architecture: Deliver production-ready, mathematically sound code (Foundry, Python 3.14, C11, Wasm, F*)."""
 
 

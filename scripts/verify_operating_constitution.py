@@ -205,7 +205,7 @@ def evaluate_qf_auth_01(
             control_id="QF-AUTH-01",
             allowed=False,
             decision="DENY_MISSING_HARDWARE_ATTESTATION",
-            reason="Consequential financial action rejected: missing Pluton TPM 2.0 / Titan M2 hardware attestation.",
+            reason="Consequential financial action rejected: missing Pluton TPM 2.0 / Titan M3 hardware attestation.",
         )
 
     if len(deterministic_idempotency_key.strip()) < 16:

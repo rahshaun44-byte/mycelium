@@ -31,7 +31,7 @@ def auth_fixture(tmp_path, monkeypatch):
     keys_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("QF_DEVICE_KEYS_DIR", str(keys_dir))
 
-    # Generate enrolled operator key (e.g. simulating Titan M2 StrongBox enrolled key)
+    # Generate enrolled operator key (e.g. simulating Titan M3 StrongBox enrolled key)
     operator_privkey = ec.generate_private_key(ec.SECP256R1())
     operator_pubkey_pem = operator_privkey.public_key().public_bytes(
         serialization.Encoding.PEM,

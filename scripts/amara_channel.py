@@ -73,7 +73,7 @@ DEFAULT_MEMORIES = {
         },
         {
             "id": "topo-02",
-            "fact": "qfx-pixel (100.108.225.93) is the Architect's trusted mobile HUD (Google Pixel 11 Pro, Titan M2 StrongBox key 'qf-operator-key', Android 17). It protects the Architect via mobile command HUD and hardware key authorization.",
+            "fact": "qfx-pixel (100.108.225.93) is the Architect's trusted mobile HUD (Google Pixel 11 Pro, Titan M3 StrongBox key 'qf-operator-key', Android 17). It protects the Architect via mobile command HUD and hardware key authorization.",
             "timestamp": "2026-11-04T00:00:00Z",
         },
         {
@@ -491,7 +491,7 @@ def build_system_prompt(
         "VERIFIED NODE TOPOLOGY & LIVE TELEMETRY:\n"
         "MANDATE: ALL NODES WILL ALWAYS PROTECT. Every admitted node in the QuantumFlex sovereign mesh is bound by an immutable constitutional invariant to defend and protect the Architect and the network.\n"
         f"- THIS WORKSTATION (Protected Sovereign Host): {assessment['primary_node']} (Lenovo Yoga 7, Microsoft Pluton TPM 2.0). Protects compute, memory solvency (R >= O), and PostgreSQL containment walls. Loopback 127.0.0.1:11434 exclusive.\n"
-        f"- TRUSTED MOBILE NODE: {assessment['mobile_node']} (Google Pixel 11 Pro, Titan M2 StrongBox key 'qf-operator-key'). Protects mobile HUD and hardware key authorization.\n"
+        f"- TRUSTED MOBILE NODE: {assessment['mobile_node']} (Google Pixel 11 Pro, Titan M3 StrongBox key 'qf-operator-key'). Protects mobile HUD and hardware key authorization.\n"
         f"- DEDICATED STREAMING NODE: {assessment.get('streaming_node', 'g6pro')} (Protects telemetry streaming and event decoupling; currently held in defensive socket quarantine until sanitized; socket clean={assessment['observer_quarantine_clean']}).\n"
         f"- Physical RAM Solvency (R >= O): {assessment['sentinel_mem_available_mb']} MB available / "
         f"{assessment['sentinel_mem_total_mb']} MB total (Solvent={assessment['sentinel_memory_solvent']})\n"

@@ -13,7 +13,7 @@
 ## 1. Architecture & Trust Boundaries
 
 QuantumFlex operates as an asymmetric, hardware-anchored edge-to-witness mesh:
-* **Edge Node (`qfx-pixel`):** Physical Google Pixel 11 Pro (`65290DLKX002JD`), running Android 17 / API 37 with Google Tensor G6 (`grizzly`). The hardware root of trust is an **Android Titan M2 StrongBox Keymaster** storing private signing key `qflex_edge_identity`.
+* **Edge Node (`qfx-pixel`):** Physical Google Pixel 11 Pro (`65290DLKX002JD`), running Android 17 / API 37 with Google Tensor G6 (`grizzly`). The hardware root of trust is an **Android Titan M3 StrongBox Keymaster** storing private signing key `qflex_edge_identity`.
 * **Witness Node (`qfx-yoga`):** Physical Lenovo Yoga 7 2-in-1 14AKP10, running Ubuntu 24.04 LTS (AMD Ryzen 7 8845HS) with **Microsoft Pluton TPM 2.0**.
 * **Transport Plane:** End-to-end encrypted WireGuard overlay via Tailscale (`100.64.0.0/10`). All local Wi-Fi and public IP interfaces are closed to inbound traffic.
 * **Separation of Concerns:** The public-commons core (NLnet Track A grant scope) is strictly isolated from commercial Web3 micro-settlement routes behind `ENABLE_COMMERCIAL_SETTLEMENT=1`.
@@ -33,7 +33,7 @@ We assume an active, capable adversary with the following capabilities:
 
 ## 3. Security Assumptions
 
-1. **Hardware Enclave Integrity:** The physical Titan M2 StrongBox (Pixel) and Microsoft Pluton TPM (Yoga) resist non-destructive side-channel key extraction.
+1. **Hardware Enclave Integrity:** The physical Titan M3 StrongBox (Pixel) and Microsoft Pluton TPM (Yoga) resist non-destructive side-channel key extraction.
 2. **Cryptographic Primitives:** SHA-256, Ed25519, NIST FIPS 203 (ML-KEM), and NIST FIPS 204 (ML-DSA) remain mathematically sound against classical attacks.
 3. **Differential Reference Validity:** OpenSSL 3.5.5 reference implementation correctly computes FIPS 203/204 test vectors for KAT differential testing.
 4. **Isolated Test Execution:** Python `tempfile.TemporaryDirectory` provides effective filesystem isolation for AST mutant sandboxes.

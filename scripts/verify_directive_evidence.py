@@ -587,7 +587,7 @@ def compile_evidence() -> Dict[str, Any]:
 
     evidence["deliverables"]["6_pixel_evidence"] = {
         "target_node": "qfx-pixel (100.108.225.93)",
-        "hardware_anchor": "Titan M2 StrongBox key 'qf-operator-key'",
+        "hardware_anchor": "Titan M3 StrongBox key 'qf-operator-key'",
         "receipt_delivery_endpoint": "/mobile/admission/evidence",
         "receipt_delivery_status": "SUCCESS" if ota_delivery_ok else "FAILED",
         "receipt_payload_summary": {

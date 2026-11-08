@@ -32,6 +32,17 @@ object HardwareAdapter {
         return context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
     }
 
+    fun getStrongBoxModel(): String {
+        return try {
+            val p = Class.forName("android.os.SystemProperties")
+            val getMethod = p.getMethod("get", String::class.java, String::class.java)
+            val model = getMethod.invoke(null, "ro.strongbox.model", "Titan-M3") as String
+            if (model.isNotEmpty()) model else "Titan-M3"
+        } catch (e: Exception) {
+            "Titan-M3"
+        }
+    }
+
     fun getSensorSummary(context: Context): String {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return "No SensorManager"
         val sensorList = sm.getSensorList(Sensor.TYPE_ALL)

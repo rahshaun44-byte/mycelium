@@ -3,11 +3,11 @@
 QuantumFlex Cross-Device Agreement & Hardware Trust Verifier (Milestone 4 / M4.4 & M4.6)
 
 Performs end-to-end multi-node verification comparing the physical Pixel 11 Pro
-Titan M2 StrongBox-signed checkpoints against the physical Lenovo Yoga 7
+Titan M3 StrongBox-signed checkpoints against the physical Lenovo Yoga 7
 Pluton TPM-anchored witness checkpoints.
 
 Verifies:
-1. Android Titan M2 StrongBox ECDSA-P256 signature from Pixel 11 Pro.
+1. Android Titan M3 StrongBox ECDSA-P256 signature from Pixel 11 Pro.
 2. Independent Witness Ed25519 signature from Lenovo Yoga 7.
 3. Cryptographic hash-chain continuity from GENESIS_HASH to witness head.
 4. Absence of signing key in active revocation registry.
@@ -154,9 +154,9 @@ def run_cross_device_verification(
     # 2. Verify Pixel StrongBox signature
     sb_ok, sb_err = verify_strongbox_signature(node_id, seq, ts, head_hash, sig_der_hex)
     if not sb_ok:
-        print(f"FAIL [2/4]: Pixel Titan M2 StrongBox Signature: {sb_err}", file=sys.stderr)
+        print(f"FAIL [2/4]: Pixel Titan M3 StrongBox Signature: {sb_err}", file=sys.stderr)
         return 2
-    print(f"PASS [2/4]: Pixel Titan M2 StrongBox Signature: VERIFIED")
+    print(f"PASS [2/4]: Pixel Titan M3 StrongBox Signature: VERIFIED")
 
     # 3. Verify Yoga witness signature
     w_ok, w_err = verify_witness_signature(node_id, seq, head_hash, w_ts, w_sig_hex)

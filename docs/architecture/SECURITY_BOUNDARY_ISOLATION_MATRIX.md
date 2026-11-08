@@ -31,7 +31,7 @@
   +-------------------------------+       Tailscale E2E   +-------------------------------+
   |   MOBILE EDGE NODE            |<=====================>|   INDEPENDENT WITNESS         |
   |  (Pixel 11 Pro, Tensor G6)    |      WireGuard Mesh   |  (Yoga 7, Ubuntu 24.04 LTS)   |
-  |  Titan M2 StrongBox Key       |                       |  Pluton TPM 2.0 Identity      |
+  |  Titan M3 StrongBox Key       |                       |  Pluton TPM 2.0 Identity      |
   |  Local SQLite WAL Head        |                       |  Checkpoints & Rollback Guard |
   +-------------------------------+                       +-------------------------------+
           |                                                       |
@@ -54,7 +54,7 @@
 | **2. Policy Admission $\leftrightarrow$ Untrusted Input** | Token / attester cryptographic identity | Policy evaluation against hardened Rego AST | SHA-256 digest of OPA compiler (`dfd5081f...`) pinned | Malformed, empty, or type-mismatched input fails closed to `deny` | Evaluated in sandboxed temporary runtimes | Decision, evaluation time, and input digest recorded |
 | **3. Quantum Evidence $\leftrightarrow$ Entropy Credit** | IBM Quantum QPU cryptostat job certificate (`dbl33e56...`) | NIST SP 800-90B health tests & stabilizer threshold | Raw JSON SHA-256 hashed immediately upon receipt | $UCB_{95} > 0$ automatically awards **0.0 bits** entropy | Experimental telemetry cannot bypass entropy conditioning | Entry recorded in immutable evidence ledger |
 | **4. Local Hardware $\leftrightarrow$ Host Operating System** | Hardware Root of Trust (AMD Pluton TPM 2.0) | Systemd user service isolation with restricted file modes | Kernel-enforced memory separation (6.8 LTS) | Service auto-restart with exponential backoff on crash | Dedicated user permissions (`quant`), rootless podman | Syslog, journald, and local append-only event logs |
-| **5. Mobile Edge $\leftrightarrow$ Workstation Witness** | Titan M2 StrongBox ECDSA-P256 private key | Pinned node registry (`pixel-11-pro.pem`) | Non-monotonic sequence counter + SHA-256 block hash | Network drop queues local WAL; replays upon reconnect | Private Tailscale WireGuard overlay (`100.64.0.0/10`) | Checkpoint sequence and signature committed to witness |
+| **5. Mobile Edge $\leftrightarrow$ Workstation Witness** | Titan M3 StrongBox ECDSA-P256 private key | Pinned node registry (`pixel-11-pro.pem`) | Non-monotonic sequence counter + SHA-256 block hash | Network drop queues local WAL; replays upon reconnect | Private Tailscale WireGuard overlay (`100.64.0.0/10`) | Checkpoint sequence and signature committed to witness |
 | **6. Local Edge Storage $\leftrightarrow$ External Witness** | Hardware-backed key signature per checkpoint | Sequence monotonically increasing ($S_{n} = S_{n-1} + 1$) | Chain head hash matched against out-of-band anchor | Fork or rollback rejected with `HTTP 409 Conflict` | Storage on separate physical devices (Pixel vs Yoga) | Independent verifier checks full chain against anchor |
 | **7. Test Harness $\leftrightarrow$ Production Enforcement** | Committed cryptographic baseline attestation | Explicit approval via `authorize_mutation_baseline.py` | SHA-256 digest of `mutation_baseline.json` pinned | Tampered baseline halts execution with code `2` | Test mocks run in isolated temporary sandboxes | Attestation record committed to Git version control |
 

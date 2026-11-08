@@ -40,11 +40,11 @@ DEFAULT_TOPOLOGY_FACTS = {
         },
         "qfx-pixel": {
             "tailscale_ip": "100.108.225.93",
-            "hardware": "Google Pixel 11 Pro (Titan M2 StrongBox key 'qf-operator-key', Android 17)",
+            "hardware": "Google Pixel 11 Pro (Titan M3 StrongBox key 'qf-operator-key', Android 17)",
             "role": "Chief Architect Mobile HUD & Out-of-Band Hardware Key Anchor",
             "trust_state": "TRUSTED_HUD",
             "protects_architect": True,
-            "protection_domain": "Protects mobile command interface and provides out-of-band Titan M2 cryptographic authorization.",
+            "protection_domain": "Protects mobile command interface and provides out-of-band Titan M3 cryptographic authorization.",
         },
         "g6pro": {
             "tailscale_ip": "100.117.194.89",
@@ -186,7 +186,7 @@ class AmaraMemoryVault:
             "SOVEREIGN MESH TOPOLOGY & TRUTH TABLE (NEVER CONTRADICT THIS):",
             "MANDATE: ALL NODES WILL ALWAYS PROTECT. Every admitted node in the QuantumFlex mesh is bound to protect the Architect and the network.",
             f"1. qfx-yoga ({nodes.get('qfx-yoga', {}).get('tailscale_ip')}): Primary Sovereign Workstation & Engine. TRUSTED. Protects Architect (compute, memory solvency, DB walls).",
-            f"2. qfx-pixel ({nodes.get('qfx-pixel', {}).get('tailscale_ip')}): Architect's Mobile HUD (Titan M2). TRUSTED. Protects Architect (mobile command & hardware key auth).",
+            f"2. qfx-pixel ({nodes.get('qfx-pixel', {}).get('tailscale_ip')}): Architect's Mobile HUD (Titan M3). TRUSTED. Protects Architect (mobile command & hardware key auth).",
             f"3. g6pro ({nodes.get('g6pro', {}).get('tailscale_ip')}): Dedicated Kafka Broker & Event Streaming Node. PROTECTS ARCHITECT (telemetry streaming & event decoupling; held in defensive socket quarantine until sanitized).",
         ]
 

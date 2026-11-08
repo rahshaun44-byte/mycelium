@@ -4,7 +4,7 @@ QuantumFlex Milestone 4: Independent Trust Roots & Hardware-Backed Verification 
 
 Verifies:
 1. AMD Pluton TPM 2.0 PCR0 measurement capture and structure validation (Yoga 7).
-2. Google Titan M2 StrongBox ECDSA-P256 signature verification and tamper detection (Pixel 11 Pro).
+2. Google Titan M3 StrongBox ECDSA-P256 signature verification and tamper detection (Pixel 11 Pro).
 3. Yoga 7 Independent Witness Ed25519 receipt verification and anti-rollback.
 4. Hardware-anchored build attestation (SECURITY_ATTESTATION_BUILD.json) Ed25519 signature.
 5. Invalidation resistance: Attacker with repo access cannot forge baselines or manifests.
@@ -92,8 +92,8 @@ class TestTPM2HardwareTrustRoot:
         pub_key.verify(bytes.fromhex(sig_hex), canonical_bytes)
 
 
-class TestTitanM2StrongBoxVerification:
-    """Verifies Titan M2 StrongBox ECDSA-P256 hardware signatures from Pixel 11 Pro."""
+class TestTitanM3StrongBoxVerification:
+    """Verifies Titan M3 StrongBox ECDSA-P256 hardware signatures from Pixel 11 Pro."""
 
     @pytest.fixture
     def test_keys(self):

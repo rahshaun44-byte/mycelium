@@ -19,7 +19,7 @@ In distributed autonomous systems and edge AI runtimes, software tests and self-
 
 **QuantumFlex Milestone 4** solves this vulnerability by anchoring system integrity outside the software codebase into **two heterogeneous physical hardware security modules**:
 1. **Desktop / Witness Authority (Lenovo Yoga 7 2-in-1 14AKP10):** AMD Pluton TPM 2.0 (`/dev/tpmrm0`) with cryptographic state measurements sealed to Platform Configuration Register 0 (PCR 0), coupled with protected Ed25519 signing keys held outside the repository at `~/.config/quantumflex/keys/`.
-2. **Edge Execution Node (Google Pixel 11 Pro):** Google Titan M2 dedicated hardware security chip executing Android 17 / API 37 StrongBox Keymaster (`KeyProperties.PURPOSE_SIGN` with `setIsStrongBoxBacked(true)`), enforcing ECDSA P-256 signatures on every audit checkpoint.
+2. **Edge Execution Node (Google Pixel 11 Pro):** Google Titan M3 dedicated discrete hardware security microprocessor (`ro.strongbox.model: Titan-M3`) executing Android 17 / API 37 StrongBox Keymaster (`KeyProperties.PURPOSE_SIGN` with `setIsStrongBoxBacked(true)`), enforcing ECDSA P-256 signatures on every audit checkpoint.
 
 ```
        PIXEL 11 PRO (Edge Node)                          YOGA 7 (Witness Authority)
@@ -36,7 +36,7 @@ In distributed autonomous systems and edge AI runtimes, software tests and self-
                    │                                               │
                    ▼                                               ▼
   ┌──────────────────────────────────┐   Encrypted Checkpoint      │
-  │   Google Titan M2 StrongBox      │────────────────────────────►│   AMD Pluton TPM 2.0 (PCR 0)
+  │   Google Titan M3 StrongBox      │────────────────────────────►│   AMD Pluton TPM 2.0 (PCR 0)
   │   Hardware ECDSA P-256 Key       │   Canonical QF-CHECKPOINT   │   Ed25519 Witness Anchor
   └──────────────────────────────────┘                             └────────────────┬─────────────────┘
                                                                                     │
@@ -51,12 +51,13 @@ In distributed autonomous systems and edge AI runtimes, software tests and self-
 
 ## 2. Hardware Trust Roots Specification
 
-### 2.1 Edge Node: Titan M2 StrongBox (Google Pixel 11 Pro)
-- **Device Hardware:** Google Pixel 11 Pro (`65290DLKX002JD`, SoC: Google Tensor G6 `grizzly`, CPU: Cortex-X925/A725, NPU: TPU v6).
-- **Hardware Security Module:** Google Titan M2 discrete cryptographic microprocessor.
+### 2.1 Edge Node: Titan M3 StrongBox (Google Pixel 11 Pro)
+- **Device Hardware:** Google Pixel 11 Pro (Serial: `65290DLKX002JD`, Board/Device: `grizzly`, SoC: Google Tensor G6, CPU: 7-core ARMv9.2-A [1x Cortex-X925 + 6x Cortex-A725], GPU: Imagination PowerVR B-Series, NPU: Google Tensor G6 Edge TPU Tachyon v6).
+- **Operating System:** Android 17 (API Level 37), Build `CD1A.261005.003`, Kernel `6.12.69-android16-6-g70777328ed0e-ab16108597-4k`.
+- **Hardware Security Module:** Google Titan M3 discrete cryptographic microprocessor (`ro.strongbox.model: Titan-M3`).
 - **Key Characteristics:**
   - Algorithm: ECDSA with curve `secp256r1` (NIST P-256) and SHA-256 digest.
-  - Storage: Isolated hardware secure element physically separated from the main application processor.
+  - Storage: Isolated hardware secure element physically separated from the application processor.
   - Purposive Restriction: `KeyProperties.PURPOSE_SIGN`, non-exportable private key.
   - Hardware Key Attestation: Public key exported to PEM format at `~/.config/quantumflex/devices/pixel-11-pro.pem`.
 - **Canonical Checkpoint Message Specification:**
@@ -131,7 +132,7 @@ For independent third-party reviewers, the following 5 challenge protocols prove
 python3 scripts/audit/verify_cross_device_trust.py --witness-url http://127.0.0.1:8080 --node-id pixel-11-pro
 ```
 *Expected Result:*
-- `PASS [2/4]: Pixel Titan M2 StrongBox Signature: VERIFIED`
+- `PASS [2/4]: Pixel Titan M3 StrongBox Signature: VERIFIED`
 - `PASS [3/4]: Yoga 7 Independent Witness Signature: VERIFIED`
 - `DETERMINATION: FULL CROSS-DEVICE TRUST AGREEMENT CONFIRMED` (Exit code 0).
 

@@ -142,10 +142,15 @@ class TestQetaRollbackDefense(unittest.TestCase):
 
     def test_04_verifier_catches_fork_against_witness(self):
         """
-        Creates a local ledger up to sequence 3614, but with divergent data (a fork).
+        Creates a local ledger up to witness sequence, but with divergent data (a fork).
         Independent verifier must flag FORK_DETECTED and exit non-zero.
         """
-        self._create_mock_ledger(num_records=3614)
+        url_latest = f"{self.WITNESS_URL}/api/v1/audit/checkpoint/latest?node_id={self.NODE_ID}"
+        with urllib.request.urlopen(urllib.request.Request(url_latest), timeout=5) as resp:
+            latest_data = json.loads(resp.read().decode("utf-8"))
+        witness_seq = latest_data["latest_sequence"]
+
+        self._create_mock_ledger(num_records=witness_seq)
         res = verify_audit_database(
             self.db_path,
             witness_url=self.WITNESS_URL,
