@@ -161,6 +161,25 @@ object HardwareAdapter {
         }
     }
 
+    fun getBatteryChargeCounterUah(context: Context): Long {
+        return try {
+            val bm = context.getSystemService(Context.BATTERY_SERVICE) as? android.os.BatteryManager
+            bm?.getLongProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER) ?: -1L
+        } catch (e: Exception) {
+            -1L
+        }
+    }
+
+    fun getBatteryTemperatureC(context: Context): Float {
+        return try {
+            val intent = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            val temp = intent?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
+            if (temp > 0) temp / 10.0f else 0.0f
+        } catch (e: Exception) {
+            0.0f
+        }
+    }
+
     fun getAvailableMemoryMb(context: Context): Long {
         return try {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager ?: return 0L

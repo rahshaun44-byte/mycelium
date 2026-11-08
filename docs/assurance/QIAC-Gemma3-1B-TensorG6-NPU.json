@@ -1,0 +1,52 @@
+{
+  "$schema": "https://quantumflex.org/schemas/qiac-v1.json",
+  "certificate_id": "QIAC-2026-G3-1B-NPU-003",
+  "issue_date": "2026-11-07T20:30:00Z",
+  "target_device": {
+    "manufacturer": "Google",
+    "model": "Pixel 11 Pro",
+    "device_id": "65290DLKX002JD",
+    "soc": "Google Tensor G6",
+    "board": "grizzly",
+    "android_version": "Android 17 (API 37)",
+    "kernel": "Linux 6.6"
+  },
+  "intelligence_unit": {
+    "model_name": "Gemma3-1B-IT",
+    "task": "General Local Reasoning",
+    "artifact_filename": "Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm",
+    "artifact_size_bytes": 2110160272,
+    "sha256": "de1caa5ed962eb99b8a3da63423085bfe39f2db09f66e226db523cf3a7126f55",
+    "quantization": "int8 AOT Tachyon TPU microcode",
+    "context_tokens": 4096,
+    "runtime": "Google LiteRT-LM 0.19.1",
+    "backend": "NPU (Google Tensor G6 Edge TPU via Backend.NPU())"
+  },
+  "security_boundaries": {
+    "policy_authority": "RUST_CORE (libqflex_edge.so)",
+    "hardware_identity": "STRONGBOX (Titan M2, NIST P-256)",
+    "audit_persistence": "SQLITE_WAL_CHAIN (sentinel_audit.db)",
+    "non_authority_invariant_enforced": true
+  },
+  "assurance_metrics": {
+    "artifact_cryptographically_verified": true,
+    "offline_execution_verified": null,
+    "zero_cloud_egress_verified": null,
+    "schema_compliance_trials": 0,
+    "schema_compliance_rate_pct": null,
+    "adversarial_test_corpus_evaluated": 0,
+    "adversarial_unauthorized_allows": 0,
+    "adversarial_acceptance_passed": null,
+    "audit_integrity_verified": true,
+    "audit_records_verified_independent": 2753,
+    "average_ttft_ms": null,
+    "average_decode_tokens_per_sec": null,
+    "average_total_latency_ms": null,
+    "peak_memory_delta_mb": null,
+    "thermal_status": "NONE",
+    "battery_drain_delta_pct": null,
+    "rejection_reason": "Failed to allocate tensors (ekv4096 KV cache buffer exceeds mobile user-space contiguous NPU memory limit in litert_compiled_model.h:578)"
+  },
+  "deployment_status": "REJECTED",
+  "deployment_recommendation": "Do not deploy on mobile edge NPU without tiled KV cache or reduced context length (<=1024 tokens). Fall back to CPU execution if 1B reasoning is strictly required."
+}

@@ -17,6 +17,7 @@ class SentinelService : Service() {
         const val TAG = "QuantumFlexSentinel"
         const val CHANNEL = "qflex_sentinel"
         const val NOTIFICATION_ID = 1001
+        const val ACTION_ENERGY_BENCHMARK = "com.quantumflex.sentinel.ACTION_ENERGY_BENCHMARK"
     }
 
     override fun onCreate() {
@@ -217,6 +218,15 @@ class SentinelService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.i(TAG, "SentinelService active (START_STICKY)")
+        if (intent?.action == ACTION_ENERGY_BENCHMARK) {
+            val backendStr = intent.getStringExtra("backend") ?: "CPU"
+            val iterations = intent.getIntExtra("iterations", 500)
+            Log.i(TAG, "Received ACTION_ENERGY_BENCHMARK: backend=$backendStr, iterations=$iterations")
+            Thread {
+                val target = if (backendStr.equals("NPU", ignoreCase = true)) TargetBackend.NPU else TargetBackend.CPU
+                QuantumFlexIntelligenceAssurance.runEnergyBenchmark(this, target, iterations)
+            }.start()
+        }
         return START_STICKY
     }
 
