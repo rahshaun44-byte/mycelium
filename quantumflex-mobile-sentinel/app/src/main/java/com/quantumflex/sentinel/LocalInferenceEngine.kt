@@ -53,6 +53,7 @@ enum class TargetBackend {
     CPU,
     GPU,
     GOOGLE_TENSOR,
+    NPU,
     AUTO
 }
 
@@ -128,35 +129,82 @@ class LiteRtLmInferenceEngine(
                 Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
             }
             TargetBackend.GOOGLE_TENSOR -> {
-                Log.i(TAG, "Attempting explicit Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
+                Log.i(TAG, "Attempting Google Tensor NPU acceleration on Tensor G6...")
+                var engineInitSuccess = false
+                try {
+                    Log.i(TAG, "Trying primary Backend.NPU()...")
+                    val npuConfig = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.NPU(),
+                        cacheDir = context.cacheDir.absolutePath
+                    )
+                    val testEngine = Engine(npuConfig)
+                    testEngine.initialize()
+                    initializedEngine = testEngine
+                    selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                    engineInitSuccess = true
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on Backend.NPU()!")
+                } catch (e: Exception) {
+                    Log.w(TAG, "Backend.NPU() failed: ${e.message}; trying Backend.GOOGLE_TENSOR()...")
+                }
+
+                if (!engineInitSuccess) {
+                    val config = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.GOOGLE_TENSOR(),
+                        cacheDir = context.cacheDir.absolutePath
+                    )
+                    val testEngine = Engine(config)
+                    testEngine.initialize()
+                    initializedEngine = testEngine
+                    selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                }
+            }
+            TargetBackend.NPU -> {
+                Log.i(TAG, "Attempting explicit Backend.NPU() acceleration on Tensor G6...")
                 val config = EngineConfig(
                     modelPath = modelFile.absolutePath,
-                    backend = Backend.GOOGLE_TENSOR(),
+                    backend = Backend.NPU(),
                     cacheDir = context.cacheDir.absolutePath
                 )
                 val testEngine = Engine(config)
                 testEngine.initialize()
                 initializedEngine = testEngine
-                selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
-                Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                Log.i(TAG, "Successfully initialized LiteRT-LM on NPU backend!")
             }
             TargetBackend.AUTO -> {
-                // S6-06: Cascading Backend Fallback Strategy (Google Tensor -> GPU -> CPU)
+                // S6-06: Cascading Backend Fallback Strategy (Google Tensor NPU -> GPU -> CPU)
                 if (hw.npuSupported) {
                     try {
-                        Log.i(TAG, "Attempting Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
+                        Log.i(TAG, "Attempting Backend.NPU() acceleration on Tensor G6...")
                         val config = EngineConfig(
                             modelPath = modelFile.absolutePath,
-                            backend = Backend.GOOGLE_TENSOR(),
+                            backend = Backend.NPU(),
                             cacheDir = context.cacheDir.absolutePath
                         )
                         val testEngine = Engine(config)
                         testEngine.initialize()
                         initializedEngine = testEngine
-                        selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
-                        Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                        selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                        Log.i(TAG, "Successfully initialized LiteRT-LM on NPU backend!")
                     } catch (e: Exception) {
-                        Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e.message}")
+                        Log.w(TAG, "Backend.NPU() failed, trying Backend.GOOGLE_TENSOR(): ${e.message}")
+                        try {
+                            val config = EngineConfig(
+                                modelPath = modelFile.absolutePath,
+                                backend = Backend.GOOGLE_TENSOR(),
+                                cacheDir = context.cacheDir.absolutePath
+                            )
+                            val testEngine = Engine(config)
+                            testEngine.initialize()
+                            initializedEngine = testEngine
+                            selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                            Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                        } catch (e2: Exception) {
+                            Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e2.message}")
+                        }
                     }
                 }
 
