@@ -32,5 +32,9 @@
                 android:value="QuantumFlex Sovereign Security &amp; Edge Invariant Sentinel" />
         </service>
 
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_tachyon.google.so" android:required="false" />
+        <uses-native-library android:name="libedgetpu_litert.so" android:required="false" />
+
     </application>
 </manifest>
