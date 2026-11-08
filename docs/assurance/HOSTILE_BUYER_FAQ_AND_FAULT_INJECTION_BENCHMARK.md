@@ -118,3 +118,4 @@ The automated fault-injection suite (`tests/test_edge_fault_injection_benchmark.
 ## 4. Conclusion & Certification
 
 QuantumFlex does not rely on reputation or claims of developer pedigree. Every security boundary, cryptographic cipher, model inference metric, and audit ledger invariant is backed by reproducible automated tests, hardware-anchored roots of trust, and empirical telemetry.
+

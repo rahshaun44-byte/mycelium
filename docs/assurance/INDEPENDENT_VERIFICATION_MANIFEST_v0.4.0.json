@@ -1,0 +1,94 @@
+{
+  "$schema": "https://quantumflex.org/schemas/reproducibility-manifest-v1.json",
+  "manifest_id": "QFX-REPRO-2026-v0.4.0-rc1-HARDENED",
+  "generated_at": "2026-11-08T17:20:00Z",
+  "milestone": "Milestone 2 — Independent Reproducibility & External Verification",
+  "verification_status": "REPRODUCED_INDEPENDENTLY_CLEAN_CHECKOUT",
+  "git_provenance": {
+    "repository": "https://github.com/rahshaun44-byte/mycelium",
+    "branch": "feature/sentinel-hardware-ai-v0.4.0",
+    "commit_sha": "7d900f7f4f01435991f68c12383fe0e68f6f4bf8",
+    "frozen_tag": "v0.4.0-rc1-hardened",
+    "clean_clone_path": "/tmp/quantumflex-clean-repro"
+  },
+  "compiler_and_binary_provenance": {
+    "opa_binary": {
+      "path": "/home/quant/.local/bin/opa",
+      "version": "0.68.0",
+      "commit": "db53d77c482676fadd53bc67a10cf75b3d0ce00b",
+      "build_timestamp": "2024-08-29T15:23:19Z",
+      "platform": "linux/amd64",
+      "sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
+      "upstream_release_url": "https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static",
+      "upstream_checksum_verified": true,
+      "upstream_sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa"
+    },
+    "mobile_sentinel_apk": {
+      "artifact": "app-release.apk",
+      "version_name": "0.4.0",
+      "version_code": 4,
+      "size_bytes": 37061114,
+      "sha256": "c8712abd052bc9c07b31a80a99d98b025a35948c697f2392253102448cf90ef0",
+      "signature_scheme": "APK Signature Scheme v2",
+      "signing_key_fingerprint_sha256": "3B:48:86:13:B9:4C:E6:E1:92:B5:E9:9A:8A:27:0C:6D:FE:19:D9:ED:FE:19:E6:4F:92:DF:D3:28:BE:26:41:A5"
+    },
+    "edge_native_cdylib": {
+      "artifact": "libqflex_edge.so",
+      "architecture": "aarch64-linux-android",
+      "size_bytes": 592824,
+      "sha256": "498a6f77fc122cbcabc7d23b2315e03c62639a0c4508dd643bbdc0593ea51ed7"
+    }
+  },
+  "verification_suites": {
+    "clean_checkout_unit_and_integration": {
+      "runner": "pytest 9.1.1 (Python 3.14.4)",
+      "environment": "clean clone /tmp/quantumflex-clean-repro",
+      "total_tests": 33,
+      "passed": 33,
+      "failed": 0,
+      "skipped": 0,
+      "execution_duration_seconds": 35.38,
+      "suites": [
+        {"name": "test_ast_mutation_engine.py", "tests": 9, "passed": 9},
+        {"name": "test_mutation_ratchet.py", "tests": 7, "passed": 7},
+        {"name": "test_edge_fault_injection_benchmark.py", "tests": 5, "passed": 5},
+        {"name": "test_qeta_rollback_defense.py", "tests": 4, "passed": 4},
+        {"name": "test_verify_sentinel_audit.py", "tests": 8, "passed": 8}
+      ]
+    },
+    "mutation_ratchet_gate": {
+      "runner": "scripts/mutation_ratchet.py",
+      "environment": "clean env -i isolation",
+      "total_policies": 7,
+      "ratchet_status": "100%_PASS",
+      "execution_errors": 0,
+      "results": [
+        {"policy": "bootgate.rego", "survived": 0, "baseline": 0, "killed": 24, "status": "PASS"},
+        {"policy": "epistemic_admission.rego", "survived": 0, "baseline": 0, "killed": 18, "status": "PASS"},
+        {"policy": "gatekeeper_attestation.rego", "survived": 0, "baseline": 0, "killed": 12, "status": "PASS"},
+        {"policy": "legal_governance.rego", "survived": 0, "baseline": 0, "killed": 40, "status": "PASS"},
+        {"policy": "membrane_health.rego", "survived": 6, "baseline": 6, "killed": 59, "status": "PASS"},
+        {"policy": "operating_constitution.rego", "survived": 0, "baseline": 0, "killed": 127, "status": "PASS"},
+        {"policy": "reserve_invariant.rego", "survived": 39, "baseline": 39, "killed": 32, "status": "PASS"}
+      ]
+    },
+    "commercial_settlement_isolation": {
+      "test_condition": "env -i PATH=...",
+      "default_active": false,
+      "module_loaded": false,
+      "route_status_code": 503,
+      "detail": "Commercial settlement subsystem is inactive in public commons mode. Set ENABLE_COMMERCIAL_SETTLEMENT=1 to enable.",
+      "determination": "VERIFIED_ISOLATED"
+    },
+    "post_quantum_differential_admission": {
+      "certificate": "PQC-ADM-2026-NIST-FIPS203-204-001",
+      "standards": ["NIST FIPS 203 (ML-KEM-768/1024)", "NIST FIPS 204 (ML-DSA-65/87)"],
+      "reference_oracle": "OpenSSL 3.5.5",
+      "admitted_targets": [
+        {"target": "RustCrypto", "tests": 138, "passed": 138, "max_t": 0.286, "admitted": true},
+        {"target": "Noble Post-Quantum", "tests": 138, "passed": 138, "max_t": 0.556, "admitted": true},
+        {"target": "Libcrux", "tests": 138, "passed": 138, "max_t": 0.600, "admitted": true}
+      ]
+    }
+  }
+}
