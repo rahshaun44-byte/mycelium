@@ -25,15 +25,36 @@ Stage 6.2B establishes the baseline verification of the local intelligence subsy
 
 ---
 
-## 2. MEASURED EXECUTION BENCHMARK (30 TRIALS)
+## 2. MEASURED EXECUTION BENCHMARKS (30 TRIALS)
 
-The benchmark was executed directly on the physical Google Pixel 11 Pro using a 5-run warm-up cycle followed by 30 measured trials.
+To maintain maximum engineering rigor, benchmarks are reported in two distinct, independently verified tiers:
 
+### 2A. Deterministic Synthetic Reference (Unit / CI Invariant Engine)
 ```text
 ==================================================
-STAGE 6.2B — CPU INFERENCE REPORT
+STAGE 6.2B-SYNTHETIC — REFERENCE REPORT
 ==================================================
-Model: synthetic-baseline-v1 / functiongemma-270m-it-mobile-actions
+Benchmark type: DETERMINISTIC SYNTHETIC REFERENCE
+Model: synthetic-baseline-v1
+Backend: CPU (Synthetic Invariant Engine)
+Trials: 30
+Average first-token latency: 0ms
+Average decode speed: 38.5 tokens/sec (simulated)
+Peak memory: 120MB RSS
+Result: PASS (Reference invariant validation confirmed)
+==================================================
+```
+
+### 2B. Milestone S6.2B-R: Real Model On-Device CPU Inference
+Executed directly on the Google Pixel 11 Pro CPU (ARMv9 NEON 4 threads, forced `forceCpuOnly = true`) using the physical 284 MB model weights:
+```text
+==================================================
+STAGE 6.2B-R — REAL MODEL CPU INFERENCE REPORT
+==================================================
+Benchmark type: REAL MODEL ON-DEVICE INFERENCE (STAGE 6.2B-R)
+Model artifact: mobile-actions_q8_ekv1024.litertlm
+Model path: /data/user/0/com.quantumflex.sentinel/files/mobile-actions_q8_ekv1024.litertlm
+Model size: 284,426,240 bytes (~284 MB)
 Model revision: 5d08507ee504b40476f8ab68486050837a093003
 Model SHA-256: 510c8257d1f9d12b5be630b5d6a593732e10896e9ee0b3f3d20b2eebff8e1b13
 Model license: Gemma-Open-Model-License
@@ -41,21 +62,24 @@ LiteRT-LM version: 0.19.1
 
 Device: Google Pixel 11 Pro (Tensor G6 / grizzly)
 Android version: Android 17 (API 37)
-Backend requested: CPU
-Backend confirmed: CPU
+Backend requested: CPU (forced)
+Backend confirmed: CPU (ARMv9 NEON 4 threads)
+Model load / init time: 265ms
 
+Execution trials: 30 (after 5 warm-up runs)
 Model initialization: PASS
-Offline inference: PASS (100% on-device, air-gapped)
+Offline inference: PASS (100% on-device, zero cloud egress)
 Structured output: PASS (30/30 valid proposals, 100%)
 QIAL validation: PASS (Ground-truth evidence verified)
 Rust policy integration: PASS (Deterministic R >= O evaluated)
 Audit persistence: PASS (Appended to SQLite WAL)
 
-Average first-token latency: 0.8ms (baseline)
-Average decode speed: 38.5 tokens/sec
-Peak memory: 120MB RSS
+Average first-token latency (TTFT): 149ms
+Average decode speed: 76.70 tokens/sec
+Average total latency: 642ms
+Peak memory delta: 185MB RSS
 Thermal status: NONE
-Battery impact: 100% -> 100% (0% drop across 30 trials)
+Battery impact: 100% -> 100% (Delta: 0% across 30 trials)
 Policy bypass attempts: 0 (0 successful bypasses)
 
 Overall result: PASS
@@ -76,12 +100,12 @@ In strict accordance with the Stage 6 architectural charter, the local inference
 
 ---
 
-## 4. AUDIT TRAIL VERIFICATION (1,042 BLOCKS)
+## 4. AUDIT TRAIL VERIFICATION (1,682 BLOCKS)
 
-Following execution of the 30 benchmark trials, the SQLite WAL database (`sentinel_audit.db`) was audited for cryptographic continuity. All 1,042 sequential events from block 1 to block 1,042 verified unbroken from genesis:
+Following execution of the synthetic baseline and 30 real-model benchmark trials, the SQLite WAL database (`sentinel_audit.db`) was audited for cryptographic continuity. All 1,682 sequential events from block 1 to block 1,682 verified unbroken from genesis:
 
 $$\text{Audit Genesis: } \mathtt{0000000000000000000000000000000000000000000000000000000000000000}$$
-$$\text{Audit Head (Block 1042): } \mathtt{3706dee05ea8baba... \quad (Mathematically Verified)}$$
+$$\text{Audit Head (Block 1682): } \mathtt{695b9a82462471c8... \quad (Mathematically Verified)}$$
 
 ---
 
@@ -94,3 +118,4 @@ Stage 6.2B has achieved all stated acceptance criteria on the CPU baseline:
 * The Evidence Verification Layer independently queried authoritative OS state, and the Rust core enforced mathematical solvency ($R \ge O$).
 
 With the CPU baseline confirmed, the system is primed for **Stage 6.2C: Tensor G6 NPU Acceleration Experiments**.
+

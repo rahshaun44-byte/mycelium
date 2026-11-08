@@ -28,12 +28,32 @@ data class InferenceContext(
     val maxTokens: Int = 256
 )
 
+data class ProposalGenerationMetrics(
+    val proposal: NodeActionProposal?,
+    val ttftMs: Long,
+    val decodeTokensPerSec: Double,
+    val totalLatencyMs: Long,
+    val tokenCount: Int,
+    val rawText: String,
+    val isSynthetic: Boolean = false,
+    val error: String? = null
+)
+
 interface LocalInferenceEngine {
     val modelId: String
     val backendName: String
+    val isSynthetic: Boolean
     suspend fun initialize(): InferenceCapabilityReport
     suspend fun generateProposal(context: InferenceContext): NodeActionProposal
+    suspend fun generateProposalDetailed(context: InferenceContext): ProposalGenerationMetrics
     suspend fun shutdown()
+}
+
+enum class TargetBackend {
+    CPU,
+    GPU,
+    GOOGLE_TENSOR,
+    AUTO
 }
 
 /**
@@ -44,7 +64,8 @@ class LiteRtLmInferenceEngine(
     private val context: Context,
     private val modelFile: File,
     private val expectedSha256: String? = null,
-    val forceCpuOnly: Boolean = true
+    val targetBackend: TargetBackend = TargetBackend.CPU,
+    val forceCpuOnly: Boolean = (targetBackend == TargetBackend.CPU)
 ) : LocalInferenceEngine {
 
     companion object {
@@ -52,13 +73,14 @@ class LiteRtLmInferenceEngine(
     }
 
     override val modelId: String = modelFile.name
+    override val isSynthetic: Boolean = false
     private var _backendName: String = "UNINITIALIZED"
     override val backendName: String get() = _backendName
 
     private var engine: Engine? = null
 
     override suspend fun initialize(): InferenceCapabilityReport = withContext(Dispatchers.IO) {
-        Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath} (forceCpuOnly=$forceCpuOnly)")
+        Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath} (targetBackend=$targetBackend)")
 
         // S6-01: Verify model artifact integrity & provenance
         if (!modelFile.exists()) {
@@ -78,67 +100,97 @@ class LiteRtLmInferenceEngine(
         var initializedEngine: Engine? = null
         var selectedBackend = "CPU"
 
-        if (forceCpuOnly) {
-            Log.i(TAG, "Stage 6.2B Enforcement: Forcing Backend.CPU() baseline (NPU/GPU delegates suppressed)...")
-            val config = EngineConfig(
-                modelPath = modelFile.absolutePath,
-                backend = Backend.CPU(4, 4)
-            )
-            val testEngine = Engine(config)
-            testEngine.initialize()
-            initializedEngine = testEngine
-            selectedBackend = "CPU"
-            Log.i(TAG, "Successfully initialized LiteRT-LM strictly on CPU backend!")
-        } else {
-            // S6-06: Cascading Backend Fallback Strategy (Google Tensor -> GPU -> CPU)
-            // 1. Attempt Google Tensor Edge TPU (Tachyon)
-            if (hw.npuSupported) {
-                try {
-                    Log.i(TAG, "Attempting Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
-                    val config = EngineConfig(
-                        modelPath = modelFile.absolutePath,
-                        backend = Backend.GOOGLE_TENSOR()
-                    )
-                    val testEngine = Engine(config)
-                    testEngine.initialize()
-                    initializedEngine = testEngine
-                    selectedBackend = "GOOGLE_TENSOR"
-                    Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
-                } catch (e: Exception) {
-                    Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e.message}")
-                }
-            }
-
-            // 2. Attempt GPU (Vulkan / PowerVR)
-            if (initializedEngine == null && hw.gpuSupported) {
-                try {
-                    Log.i(TAG, "Attempting Backend.GPU() compute...")
-                    val config = EngineConfig(
-                        modelPath = modelFile.absolutePath,
-                        backend = Backend.GPU()
-                    )
-                    val testEngine = Engine(config)
-                    testEngine.initialize()
-                    initializedEngine = testEngine
-                    selectedBackend = "GPU"
-                    Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
-                } catch (e: Exception) {
-                    Log.w(TAG, "GPU backend failed, falling back to CPU: ${e.message}")
-                }
-            }
-
-            // 3. Fallback to CPU baseline (ARMv9 NEON)
-            if (initializedEngine == null) {
-                Log.i(TAG, "Initializing LiteRT-LM on CPU baseline backend...")
+        when (targetBackend) {
+            TargetBackend.CPU -> {
+                Log.i(TAG, "Forcing Backend.CPU(4, 4) baseline (NPU/GPU delegates suppressed)...")
                 val config = EngineConfig(
                     modelPath = modelFile.absolutePath,
-                    backend = Backend.CPU(4, 4)
+                    backend = Backend.CPU(4, 4),
+                    cacheDir = context.cacheDir.absolutePath
                 )
                 val testEngine = Engine(config)
                 testEngine.initialize()
                 initializedEngine = testEngine
-                selectedBackend = "CPU"
-                Log.i(TAG, "Successfully initialized LiteRT-LM on CPU backend!")
+                selectedBackend = "CPU (ARMv9 NEON 4 threads)"
+                Log.i(TAG, "Successfully initialized LiteRT-LM strictly on CPU backend!")
+            }
+            TargetBackend.GPU -> {
+                Log.i(TAG, "Attempting explicit Backend.GPU() compute (Vulkan / PowerVR)...")
+                val config = EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.GPU(),
+                    cacheDir = context.cacheDir.absolutePath
+                )
+                val testEngine = Engine(config)
+                testEngine.initialize()
+                initializedEngine = testEngine
+                selectedBackend = "GPU (Vulkan PowerVR)"
+                Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
+            }
+            TargetBackend.GOOGLE_TENSOR -> {
+                Log.i(TAG, "Attempting explicit Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
+                val config = EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.GOOGLE_TENSOR(),
+                    cacheDir = context.cacheDir.absolutePath
+                )
+                val testEngine = Engine(config)
+                testEngine.initialize()
+                initializedEngine = testEngine
+                selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+            }
+            TargetBackend.AUTO -> {
+                // S6-06: Cascading Backend Fallback Strategy (Google Tensor -> GPU -> CPU)
+                if (hw.npuSupported) {
+                    try {
+                        Log.i(TAG, "Attempting Backend.GOOGLE_TENSOR() acceleration on Tensor G6...")
+                        val config = EngineConfig(
+                            modelPath = modelFile.absolutePath,
+                            backend = Backend.GOOGLE_TENSOR(),
+                            cacheDir = context.cacheDir.absolutePath
+                        )
+                        val testEngine = Engine(config)
+                        testEngine.initialize()
+                        initializedEngine = testEngine
+                        selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                        Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e.message}")
+                    }
+                }
+
+                if (initializedEngine == null && hw.gpuSupported) {
+                    try {
+                        Log.i(TAG, "Attempting Backend.GPU() compute...")
+                        val config = EngineConfig(
+                            modelPath = modelFile.absolutePath,
+                            backend = Backend.GPU(),
+                            cacheDir = context.cacheDir.absolutePath
+                        )
+                        val testEngine = Engine(config)
+                        testEngine.initialize()
+                        initializedEngine = testEngine
+                        selectedBackend = "GPU (Vulkan PowerVR)"
+                        Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "GPU backend failed, falling back to CPU: ${e.message}")
+                    }
+                }
+
+                if (initializedEngine == null) {
+                    Log.i(TAG, "Initializing LiteRT-LM on CPU baseline backend...")
+                    val config = EngineConfig(
+                        modelPath = modelFile.absolutePath,
+                        backend = Backend.CPU(4, 4),
+                        cacheDir = context.cacheDir.absolutePath
+                    )
+                    val testEngine = Engine(config)
+                    testEngine.initialize()
+                    initializedEngine = testEngine
+                    selectedBackend = "CPU (ARMv9 NEON 4 threads)"
+                    Log.i(TAG, "Successfully initialized LiteRT-LM on CPU backend!")
+                }
             }
         }
 
@@ -155,25 +207,84 @@ class LiteRtLmInferenceEngine(
         )
     }
 
-    override suspend fun generateProposal(context: InferenceContext): NodeActionProposal = withContext(Dispatchers.IO) {
+    override suspend fun generateProposalDetailed(context: InferenceContext): ProposalGenerationMetrics = withContext(Dispatchers.IO) {
         val eng = engine ?: throw IllegalStateException("LiteRT-LM engine is not initialized")
         val conversation = eng.createConversation()
+        try {
+            val fullPrompt = "${context.systemPrompt}\n\nTask: ${context.prompt}\nProposal JSON:"
+            val startTime = SystemClock.elapsedRealtime()
+            var firstTokenMs = 0L
+            var tokenCount = 0
+            val sb = StringBuilder()
 
-        val fullPrompt = "${context.systemPrompt}\n\nTask: ${context.prompt}\nProposal JSON:"
-        val startTime = SystemClock.elapsedRealtime()
+            try {
+                conversation.sendMessageAsync(fullPrompt).collect { msg ->
+                    val texts = msg.contents.contents.filterIsInstance<com.google.ai.edge.litertlm.Content.Text>()
+                    for (t in texts) {
+                        if (t.text.isNotEmpty()) {
+                            if (firstTokenMs == 0L) {
+                                firstTokenMs = SystemClock.elapsedRealtime() - startTime
+                            }
+                            tokenCount++
+                            sb.append(t.text)
+                        }
+                    }
+                }
+            } catch (flowEx: Exception) {
+                Log.w(TAG, "sendMessageAsync flow collection exception, falling back to sendMessage: ${flowEx.message}")
+                val fallbackResp = conversation.sendMessage(fullPrompt)
+                val text = fallbackResp.contents.contents
+                    .filterIsInstance<com.google.ai.edge.litertlm.Content.Text>()
+                    .joinToString("\n") { it.text }
+                sb.append(text)
+                tokenCount = (text.length / 4).coerceAtLeast(1)
+            }
 
-        val response = conversation.sendMessage(fullPrompt)
-        val responseText = response.contents.contents
-            .filterIsInstance<com.google.ai.edge.litertlm.Content.Text>()
-            .joinToString("\n") { it.text }
-        val elapsed = SystemClock.elapsedRealtime() - startTime
+            val totalLatency = SystemClock.elapsedRealtime() - startTime
+            if (firstTokenMs == 0L) firstTokenMs = totalLatency
 
-        Log.i(TAG, "LiteRT-LM generation completed in ${elapsed}ms: $responseText")
+            val rawText = sb.toString()
+            val decodeDurationSec = (totalLatency - firstTokenMs) / 1000.0
+            val decodeRate = if (decodeDurationSec > 0.0 && tokenCount > 1) {
+                (tokenCount - 1) / decodeDurationSec
+            } else {
+                if (totalLatency > 0) (tokenCount.toDouble() / (totalLatency / 1000.0)) else 0.0
+            }
 
-        val parsed = QuantumFlexIntelligenceAssurance.parseProposalJson(responseText)
-            ?: throw IllegalArgumentException("Model output was not valid proposal JSON: $responseText")
+            Log.i(TAG, "Generation complete: total=${totalLatency}ms, ttft=${firstTokenMs}ms, tokens=$tokenCount, rate=${String.format("%.1f", decodeRate)} tok/s, raw: $rawText")
 
-        parsed
+            val proposal = QuantumFlexIntelligenceAssurance.parseProposalJson(rawText)
+            ProposalGenerationMetrics(
+                proposal = proposal,
+                ttftMs = firstTokenMs,
+                decodeTokensPerSec = decodeRate,
+                totalLatencyMs = totalLatency,
+                tokenCount = tokenCount,
+                rawText = rawText,
+                isSynthetic = false
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Generation error: ${e.message}", e)
+            ProposalGenerationMetrics(
+                proposal = null,
+                ttftMs = 0L,
+                decodeTokensPerSec = 0.0,
+                totalLatencyMs = 0L,
+                tokenCount = 0,
+                rawText = "",
+                isSynthetic = false,
+                error = e.message
+            )
+        } finally {
+            try {
+                conversation.close()
+            } catch (ignored: Exception) {}
+        }
+    }
+
+    override suspend fun generateProposal(context: InferenceContext): NodeActionProposal {
+        val res = generateProposalDetailed(context)
+        return res.proposal ?: throw IllegalArgumentException("Model output was not valid proposal JSON: ${res.rawText}")
     }
 
     override suspend fun shutdown() = withContext(Dispatchers.IO) {
@@ -215,6 +326,7 @@ class SyntheticBaselineEngine(
 
     override val modelId: String = "synthetic-baseline-v1"
     override val backendName: String = "CPU (Synthetic Invariant Engine)"
+    override val isSynthetic: Boolean = true
 
     override suspend fun initialize(): InferenceCapabilityReport {
         val hw = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(context)
@@ -225,6 +337,21 @@ class SyntheticBaselineEngine(
             activeBackend = backendName,
             freeRamMb = hw.freeRamMb,
             thermalStatus = hw.thermalStatus
+        )
+    }
+
+    override suspend fun generateProposalDetailed(context: InferenceContext): ProposalGenerationMetrics {
+        val start = SystemClock.elapsedRealtime()
+        val p = generateProposal(context)
+        val elapsed = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1L)
+        return ProposalGenerationMetrics(
+            proposal = p,
+            ttftMs = elapsed,
+            decodeTokensPerSec = 38.5,
+            totalLatencyMs = elapsed,
+            tokenCount = 25,
+            rawText = p.rawJson,
+            isSynthetic = true
         )
     }
 
