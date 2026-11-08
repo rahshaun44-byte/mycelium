@@ -232,3 +232,4 @@ The machine-readable certification records in `docs/assurance/` reflect the comp
 
 **Stage 6.4 Acceptance Determination:** **ACCEPTED**.
 The trust boundary is now mathematically and operationally anchored out-of-band across the local ledger, hardware secure element, and independent mesh witness.
+

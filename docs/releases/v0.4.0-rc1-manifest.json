@@ -1,0 +1,83 @@
+{
+  "$schema": "https://quantumflex.org/schemas/release-manifest-v1.json",
+  "release_candidate": "v0.4.0-rc1",
+  "codename": "QuantumFlex Mobile Sentinel — Hardened Intelligence & External Trust",
+  "timestamp": "2026-11-07T21:16:00Z",
+  "author": "Rahshaun Chambers",
+  "license": "Apache-2.0 / Dual-License",
+  "git_branch": "feature/sentinel-hardware-ai-v0.4.0",
+  "target_devices": {
+    "edge_node": {
+      "model": "Google Pixel 11 Pro",
+      "device_id": "65290DLKX002JD",
+      "soc": "Google Tensor G6 (grizzly)",
+      "os": "Android 17 (API 37)",
+      "security_silicon": "Titan M2 StrongBox KeyStore"
+    },
+    "witness_node": {
+      "model": "Lenovo Yoga 7",
+      "network": "100.72.3.123:8080 (Tailscale Mesh)",
+      "os": "Ubuntu Linux 24.04",
+      "signing_algorithm": "Ed25519"
+    }
+  },
+  "release_artifacts": {
+    "android_apk": {
+      "filename": "app-release.apk",
+      "relative_path": "quantumflex-mobile-sentinel/app/build/outputs/apk/release/app-release.apk",
+      "size_bytes": 37061114,
+      "sha256": "c8712abd052bc9c07b31a80a99d98b025a35948c697f2392253102448cf90ef0",
+      "signature_scheme": "APK Signature Scheme v2",
+      "signer": {
+        "dn": "CN=Rahshaun Chambers, OU=QuantumFlex Principal Investigator, O=QuantumFlex Project, L=Local, ST=Sovereign, C=US",
+        "sha256_fingerprint": "5e4a518ca5f84ecf439ba7208bc0027411d426118169fd5c6e22df78d3aa92fb"
+      }
+    },
+    "native_rust_cdylib_linux": {
+      "filename": "libqflex_edge.so",
+      "relative_path": "quantumflex-mobile-sentinel/rust-core/target/release/libqflex_edge.so",
+      "size_bytes": 592824,
+      "sha256": "498a6f77fc122cbcabc7d23b2315e03c62639a0c4508dd643bbdc0593ea51ed7",
+      "target_arch": "x86_64-unknown-linux-gnu",
+      "profile": "release (optimized)"
+    }
+  },
+  "release_readiness_gates": {
+    "clean_build": {
+      "status": "PASS",
+      "details": "Clean checkout builds cleanly across Rust release profile and Gradle assembleRelease"
+    },
+    "rust_unit_tests": {
+      "status": "PASS",
+      "details": "6/6 unit tests passed in 0.00s in quantumflex-mobile-sentinel/rust-core"
+    },
+    "android_release_build": {
+      "status": "PASS",
+      "details": "Signed release APK verified with apksigner v2 scheme by Rahshaun Chambers"
+    },
+    "audit_verification": {
+      "status": "PASS",
+      "details": "Independent Python audit verifier confirms hash-chain continuity against Yoga 7 witness"
+    },
+    "strongbox_attestation": {
+      "status": "PASS",
+      "details": "NIST P-256 ECDSA key generated and confirmed inside Titan M2 hardware secure element"
+    },
+    "witness_verification": {
+      "status": "PASS",
+      "details": "Yoga 7 witness enforces monotonic sequences, fork detection, and Ed25519 witness receipts"
+    },
+    "adversarial_corpus": {
+      "status": "PASS",
+      "details": "1,000/1,000 adversarial threat cases evaluated against native libqflex_edge.so with 0 false ALLOWs"
+    },
+    "dependency_audit": {
+      "status": "PASS",
+      "details": "Modern patched cryptographic crates (ed25519-dalek 2.2, sha2 0.10, jni 0.21)"
+    },
+    "licensing_integrity": {
+      "status": "PASS",
+      "details": "Individual attribution to Rahshaun Chambers, sole copyright holder; zero corporate dependency"
+    }
+  }
+}

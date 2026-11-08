@@ -21,13 +21,19 @@ import os
 import ctypes
 from typing import Dict, Any, Tuple
 
-# Locate and bind native Rust cdylib binary
-SO_PATH = os.path.abspath(os.path.join(
+# Locate and bind native Rust cdylib binary (prefer optimized release binary)
+RELEASE_SO = os.path.abspath(os.path.join(
+    os.path.dirname(__file__),
+    "../../quantumflex-mobile-sentinel/rust-core/target/release/libqflex_edge.so"
+))
+DEBUG_SO = os.path.abspath(os.path.join(
     os.path.dirname(__file__),
     "../../quantumflex-mobile-sentinel/rust-core/target/debug/libqflex_edge.so"
 ))
+
+SO_PATH = RELEASE_SO if os.path.exists(RELEASE_SO) else DEBUG_SO
 if not os.path.exists(SO_PATH):
-    raise RuntimeError(f"Native libqflex_edge.so not found at {SO_PATH}. Run 'cargo build' first.")
+    raise RuntimeError(f"Native libqflex_edge.so not found at {SO_PATH}. Run 'cargo build --release' first.")
 
 NATIVE_RUST_CORE = ctypes.CDLL(SO_PATH)
 NATIVE_RUST_CORE.qflex_evaluate_solvency.argtypes = [ctypes.c_uint64, ctypes.c_uint64, ctypes.c_bool]
