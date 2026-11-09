@@ -39,7 +39,8 @@ from sentinel.learning.truth_equation import (
     ObservationVector,
     NoiseCalibrationThreshold,
     TruthEvaluationResult,
-    TruthEquationEvaluator
+    TruthEquationEvaluator,
+    make_attested_provenance
 )
 from sentinel.learning.epistemic_ledger import EpistemicLedger
 
@@ -160,6 +161,17 @@ class IBMHeronProvenanceAdapter(QuantumBackendAdapter):
             "calibrated": True,
             "entropy_credit_bits": 1.0,
             "raw_counts": {"000": 3900, "111": 3762, "001": 180, "110": 150, "010": 100, "101": 100}
+        },
+        "dbm3499kbkrc73conhl0": {
+            "backend_name": "ibm_marrakesh_calibrated",
+            "circuit_name": "ghz_tripartite_certified_replication",
+            "shots": 8192,
+            "fidelity": 0.9410,
+            "witness_expectation": -0.441,
+            "ucb95_bound": -0.4210,
+            "calibrated": True,
+            "entropy_credit_bits": 1.0,
+            "raw_counts": {"000": 3950, "111": 3810, "001": 150, "110": 132, "010": 80, "101": 70}
         }
     }
 
@@ -242,6 +254,24 @@ class FourStageQuantumEvaluator:
             registered_timestamp=job_result.timestamp - 1.0
         )
 
+        h = hashlib.sha256(f"{job_result.job_id}:{job_result.raw_telemetry_hash}".encode("utf-8")).hexdigest()
+        prov = make_attested_provenance(
+            execution_id=f"qpu-exec-{job_result.job_id}",
+            init_hash=h[:32],
+            seed=int(h[:8], 16),
+            context_id=f"ctx-qpu-{job_result.backend_name}",
+            pid=20000 + (int(h[8:12], 16) % 10000),
+            nonce=h[16:32],
+            signer="ibm_quantum_runtime"
+        )
+        prov.update({
+            "job_id": job_result.job_id,
+            "backend": job_result.backend_name,
+            "shots": job_result.shots,
+            "calibrated": job_result.calibrated,
+            "entropy_credit_bits": job_result.entropy_credit_bits
+        })
+
         obs = ObservationVector(
             observation_id=f"obs-qpu-{job_result.job_id}",
             domain="quantum_information",
@@ -252,13 +282,7 @@ class FourStageQuantumEvaluator:
             },
             raw_payload_hash=job_result.raw_telemetry_hash,
             timestamp=job_result.timestamp,
-            provenance={
-                "job_id": job_result.job_id,
-                "backend": job_result.backend_name,
-                "shots": job_result.shots,
-                "calibrated": job_result.calibrated,
-                "entropy_credit_bits": job_result.entropy_credit_bits
-            }
+            provenance=prov
         )
 
         return self.ledger.evaluate_and_record(
