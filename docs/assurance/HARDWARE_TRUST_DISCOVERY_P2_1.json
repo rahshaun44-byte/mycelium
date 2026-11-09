@@ -1,0 +1,99 @@
+{
+  "audit_version": "1.0.0",
+  "audit_timestamp": "2026-11-09T04:22:43Z",
+  "governing_invariant": "Hardware Trust != Epistemic Authority",
+  "host_anchor": {
+    "node_id": "qfx-yoga",
+    "model": "Lenovo Yoga 7 2-in-1 14AKP10",
+    "os": "Ubuntu 26.04.1 LTS (Linux 7.0.0-42-generic)"
+  },
+  "tpm_hardware_discovery": {
+    "device_nodes": [
+      "/dev/tpm0",
+      "/dev/tpmrm0"
+    ],
+    "sysfs_device": "/sys/class/tpm/tpm0 (MSFT0101:00)",
+    "family": "2.0",
+    "revision": 1.59,
+    "manufacturer": "MSFT",
+    "vendor_full": "Pluton.TPM.A",
+    "pluton_hardware_confirmed": true,
+    "fips_140_2_mode_active": true
+  },
+  "pcr_banks_audit": {
+    "active_banks": [
+      "sha256",
+      "sha384"
+    ],
+    "measurements": {
+      "sha256_pcr_0": "0x8D368FFB2EEFE3F8DFC4DC332652E5505DC98A58112BF693B9EB3F3A3089D65D",
+      "sha256_pcr_12": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "nvram_index_audit": {
+    "defined_handles": [
+      "0x1410001",
+      "0x1410002",
+      "0x1410003",
+      "0x1410005",
+      "0x1500001",
+      "0x1500002",
+      "0x1500003",
+      "0x1800100",
+      "0x1810008",
+      "0x1820002",
+      "0x1820003",
+      "0x1880001",
+      "0x1880002",
+      "0x1880011",
+      "0x1C00002",
+      "0x1C0000A",
+      "0x1C00010",
+      "0x1C00100",
+      "0x1C00101",
+      "0x1C101C0"
+    ],
+    "target_index_analysis": {
+      "target_index": "0x1c00010",
+      "is_defined": true,
+      "public_definition": "0x1c00010:\n  name: 000b4b76b1bd61bc617aca3dc3e1a6a8ab20d6e36415296c8cac8070920c39d52ed2\n  hash algorithm:\n    friendly: sha256\n    value: 0xB\n  attributes:\n    friendly: ownerwrite|policywrite|ownerread|written\n    value: 0x2002000A\n  size: 32",
+      "read_status": "SUCCESS_READONLY",
+      "current_digest_hex": "c2e7c5267fe264f7365c7626413daa331dcab2bb07a1701e22c314ca3ef74662",
+      "size_bytes": 32
+    }
+  },
+  "signing_key_separation_audit": {
+    "external_private_key_path": "/home/quant/.config/quantumflex/keys/qf_release_ed25519.pem",
+    "external_private_key_exists": true,
+    "file_permissions_octal": "600",
+    "permissions_compliant_0600": true,
+    "in_repo_leak_detected": false,
+    "in_repo_leaks": [],
+    "public_key_pin": "/home/quant/mycelium/release/release_signing_key.pub",
+    "public_key_pin_exists": true,
+    "public_key_sha256": "0efe7c6a0e4dd5ce98825a68b8a24f896c9624b5d20a2ec1f88d9818af91b01d"
+  },
+  "manifest_reproducibility_audit": {
+    "manifest_1_composite": "f8cfea6c339219eb49d34c7c2194ae429dbdc7b013e077006cad41d528fb142f",
+    "manifest_2_composite": "f8cfea6c339219eb49d34c7c2194ae429dbdc7b013e077006cad41d528fb142f",
+    "is_deterministic": true
+  },
+  "independent_attestation_audit": {
+    "build_status": "APPROVED",
+    "attested_commit": "a50e5d1d914ef3885e5cba79ba11d3a8a1eb010d",
+    "actual_git_head": "978312b42cdc05bcc342ab6580b957ca59134c69",
+    "commit_match": true,
+    "signature_valid": true,
+    "signature_error": null,
+    "test_summary": "133 passed in 51.39s"
+  },
+  "p2_capability_status": {
+    "tpm2_read_operational": true,
+    "pcr0_verified": true,
+    "pcr12_available_for_runtime": true,
+    "nv_0x1c00010_defined_and_readable": true,
+    "release_key_isolated": true,
+    "manifest_deterministic": true,
+    "attestation_independently_verified": true
+  }
+}
