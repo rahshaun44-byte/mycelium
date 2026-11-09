@@ -97,6 +97,7 @@ class EpistemicCapability(str, Enum):
     TRANSITION_STATE = "TRANSITION_STATE"
     RATIFY_CLAIM = "RATIFY_CLAIM"
     ADMIT_POLICY = "ADMIT_POLICY"
+    ANCHOR_HARDWARE = "ANCHOR_HARDWARE"
 
 
 @dataclass(frozen=True)
@@ -141,7 +142,8 @@ SENTINEL_CORE_TOKEN = CapabilityToken(
         EpistemicCapability.EVALUATE_EVIDENCE,
         EpistemicCapability.TRANSITION_STATE,
         EpistemicCapability.RATIFY_CLAIM,
-        EpistemicCapability.ADMIT_POLICY
+        EpistemicCapability.ADMIT_POLICY,
+        EpistemicCapability.ANCHOR_HARDWARE,
     },
     issuer="sentinel_core"
 )

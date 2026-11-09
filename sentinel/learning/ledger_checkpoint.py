@@ -28,6 +28,17 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
 
 from sentinel.learning.epistemic_ledger import EpistemicLedger, GENESIS_HASH
+from sentinel.hardware.tpm_anchor import (
+    HardwareTrustState,
+    HardwareAnchorError,
+    TPMCheckpointAnchor,
+)
+from sentinel.learning.truth_equation import (
+    CapabilityToken,
+    EpistemicCapability,
+    resolve_capability,
+    SENTINEL_CORE_TOKEN,
+)
 
 
 DEFAULT_PINNED_PUBKEY = Path(__file__).resolve().parents[2] / "release" / "release_signing_key.pub"
@@ -90,8 +101,14 @@ class LedgerCheckpointManager:
     for EpistemicLedger.
     """
 
-    def __init__(self, ledger: EpistemicLedger, export_dir: Optional[Path] = None):
+    def __init__(
+        self,
+        ledger: EpistemicLedger,
+        export_dir: Optional[Path] = None,
+        hardware_anchor_adapter: Optional[TPMCheckpointAnchor] = None
+    ):
         self.ledger = ledger
+        self.hardware_anchor_adapter = hardware_anchor_adapter or TPMCheckpointAnchor()
         if export_dir is None:
             self.export_dir = Path(ledger.db_path).parent / "checkpoints"
         else:
@@ -102,7 +119,8 @@ class LedgerCheckpointManager:
         self,
         anchor_hardware: bool = False,
         signing_key: Optional[ed25519.Ed25519PrivateKey] = None,
-        key_id: str = "release-a5-ed25519-v1"
+        key_id: str = "release-a5-ed25519-v1",
+        caller_auth: Union[CapabilityToken, str, Any] = SENTINEL_CORE_TOKEN
     ) -> LedgerCheckpoint:
         """
         Creates a new immutable checkpoint of the current ledger state.
@@ -168,16 +186,23 @@ class LedgerCheckpointManager:
             raw_sig = signing_key.sign(state_root_hash.encode("utf-8"))
             sig_b64 = base64.b64encode(raw_sig).decode("ascii")
 
-        hw_anchor: Dict[str, Any] = {
-            "tpm_nvram_index": "0x1c00010",
-            "tpm_pcr_index": 12,
-            "qeta_beacon_epoch": int(now),
-            "anchored": anchor_hardware
-        }
+        # Step 5: Hardware-backed anchoring
         if anchor_hardware:
-            hw_anchor["anchor_receipt"] = hashlib.sha256(
-                f"{state_root_hash}:0x1c00010:{now}".encode("utf-8")
-            ).hexdigest()
+            anchor = self.hardware_anchor_adapter or TPMCheckpointAnchor()
+            hw_anchor = anchor.execute_hardware_anchoring(
+                state_root_hex=state_root_hash,
+                sequence_tip=sequence_tip,
+                caller_auth=caller_auth
+            )
+            hw_anchor["qeta_beacon_epoch"] = int(now)
+        else:
+            hw_anchor = {
+                "trust_state": HardwareTrustState.UNANCHORED.value,
+                "anchored": False,
+                "tpm_nvram_index": "0x1c00010",
+                "tpm_pcr_index": 12,
+                "qeta_beacon_epoch": int(now),
+            }
 
         checkpoint = LedgerCheckpoint(
             checkpoint_id=chk_id,
@@ -203,7 +228,10 @@ class LedgerCheckpointManager:
     def verify_checkpoint(
         self,
         checkpoint: LedgerCheckpoint,
-        public_key: Optional[Union[ed25519.Ed25519PublicKey, Path, str]] = None
+        public_key: Optional[Union[ed25519.Ed25519PublicKey, Path, str]] = None,
+        require_hardware_anchor: bool = False,
+        live_nv_override: Optional[str] = None,
+        live_pcr_override: Optional[str] = None
     ) -> Tuple[bool, str]:
         """
         Validates checkpoint integrity against the underlying database.
@@ -282,6 +310,23 @@ class LedgerCheckpointManager:
         is_chain_valid, n_records, chain_msg = self.ledger.verify_ledger_integrity()
         if not is_chain_valid:
             return False, f"CHAIN_CONTINUITY_BROKEN: {chain_msg}"
+
+        # 5. Hardware anchor verification (Three-state model: UNANCHORED, ANCHORED, MISMATCH)
+        anchor = self.hardware_anchor_adapter or TPMCheckpointAnchor()
+        hw_state, hw_msg = anchor.verify_hardware_anchor(
+            checkpoint_data=checkpoint.to_dict(),
+            live_nv_override=live_nv_override,
+            live_pcr_override=live_pcr_override
+        )
+
+        if hw_state == HardwareTrustState.MISMATCH:
+            return False, f"HARDWARE_ANCHOR_MISMATCH: {hw_msg}"
+
+        if require_hardware_anchor and hw_state != HardwareTrustState.ANCHORED:
+            return False, f"HARDWARE_ANCHOR_MANDATORY_VIOLATION: {hw_msg}"
+
+        if hw_state == HardwareTrustState.ANCHORED:
+            return True, "CHECKPOINT_VERIFIED"
 
         return True, "CHECKPOINT_VERIFIED"
 
