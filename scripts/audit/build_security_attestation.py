@@ -137,7 +137,11 @@ def main():
         "tests/test_verified_learning_loop.py",
         "tests/test_quantum_research_adapter.py",
         "tests/test_scientific_discovery_engine.py",
+        "tests/test_milestone7_governance_gates.py",
+        "tests/test_ledger_external_checkpoint_verification.py",
+        "tests/test_qf_bot_context_access.py",
     ]
+
 
     
     print(f"Running verification test suites...")

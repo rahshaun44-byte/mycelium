@@ -294,3 +294,50 @@ def test_qfx_pixel_alias_verifies_against_pixel_11_pro_key(tmp_path, monkeypatch
     }
 
     assert device_auth.verify(method, path, headers, b"") == "qfx-pixel"
+
+
+def test_device_role_and_chat_authenticated_via_tailscale_peer_ip(monkeypatch):
+    """Verifies that an unsigned request from Pixel 11 Pro Tailscale IP is recognized as CHIEF_ARCHITECT."""
+    monkeypatch.setattr(bot_server.device_auth, "verify", lambda *_args: None)
+    monkeypatch.setattr(
+        "src.edge_verification.extract_trusted_transport_ip",
+        lambda _req: "100.108.225.93",
+    )
+    monkeypatch.setattr(
+        bot_server,
+        "evaluate_operation_authorization",
+        _authorized_policy("rocky@qfx-pixel", {"chat:write"}),
+    )
+    monkeypatch.setattr(bot_server, "record_governance_audit", lambda **_kwargs: True)
+
+    class FakeStore:
+        def latest_conversation_id(self, owner_id, device_id):
+            return None
+        def start_conversation(self, owner_id, device_id, content, classification, project_id):
+            return "conv-1", "msg-1"
+        def append_message(self, *args, **kwargs):
+            return None
+
+    monkeypatch.setattr(bot_server, "ContextStore", FakeStore)
+
+    async def fake_handle_message(message, target_bot=None, conversation_context=""):
+        return {"response": f"Echo: {message}"}
+
+    monkeypatch.setattr(bot_server.orchestrator, "handle_message", fake_handle_message)
+
+    client = TestClient(bot_server.app)
+
+    # 1. Device role check
+    role_res = client.get("/api/device/role")
+    assert role_res.status_code == 200
+    role_data = role_res.json()
+    assert role_data["can_mutate"] is True
+    assert role_data["role"] == "CHIEF_ARCHITECT"
+    assert role_data["node_id"] == "qfx-pixel"
+    assert "WireGuard" in role_data["authority"]
+
+    # 2. Chat endpoint check
+    chat_res = client.post("/api/chat", json={"message": "status"})
+    assert chat_res.status_code == 200
+    assert chat_res.json()["response"] == "Echo: status"
+

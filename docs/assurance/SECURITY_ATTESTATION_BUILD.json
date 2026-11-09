@@ -1,16 +1,16 @@
 {
   "$schema": "https://quantumflex.org/schemas/security-attestation-build-v1.json",
-  "attestation_timestamp": "2026-11-09T03:31:32.519054+00:00",
+  "attestation_timestamp": "2026-11-09T04:14:37.033561+00:00",
   "build_status": "APPROVED",
   "git": {
-    "commit": "1688a5c832386ef42a43612ee75a463d6fa79fe5",
+    "commit": "ec7750a94d27f1708ac7b71d776a908bf8283d93",
     "branch": "feature/sentinel-hardware-ai-v0.4.0"
   },
   "environment": {
     "os": "Linux-7.0.0-42-generic-x86_64-with-glibc2.43",
     "uname": "Linux quant-Yoga-7-2-in-1-14AKP10 7.0.0-42-generic #42-Ubuntu SMP PREEMPT_DYNAMIC Thu Oct 15 08:06:44 UTC 2026 x86_64 ",
     "python_version": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
-    "python_executable": "/home/quant/mycelium/.venv/bin/python"
+    "python_executable": "/home/quant/mycelium/venv/bin/python3"
   },
   "compiler_provenance": {
     "path": "/home/quant/.local/bin/opa",
@@ -25,7 +25,7 @@
   },
   "verification_results": {
     "test_suite_exit_code": 0,
-    "test_summary": "89 passed in 68.60s (0:01:08)",
+    "test_summary": "133 passed in 57.82s",
     "mutation_baseline_integrity": "PASS"
   },
   "manifest_hashes": {
@@ -41,6 +41,6 @@
     "signer_authority": "QuantumFlex Primary Verification Authority (Yoga 7)",
     "algorithm": "Ed25519",
     "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
-    "signature_hex": "a92d1e06b8684a5ed1e28c1a07a3da2e92eb0a18b4325122fad022ae7afe6b16ba58cf4579a8165978eea4eca143e803be9dcc8c60140d6863decbbea6acae01"
+    "signature_hex": "91e43f8c65195fb0bf29c50ea2d8a6b3f1d0061685714deb375688ac8a5bcbca72c43c8d566bd54230a0229dee5aabf680d2aceb1ac0b2b294318d352cf5000f"
   }
 }

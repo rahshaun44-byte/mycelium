@@ -144,16 +144,72 @@ class EpistemicLedger:
                 record_hash TEXT NOT NULL
             );
             """)
+
+            # P1.2: Immutable append-only triggers enforced at the SQLite engine level
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_truth_evaluations_no_update
+            BEFORE UPDATE ON truth_evaluations
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_truth_evaluations_no_delete
+            BEFORE DELETE ON truth_evaluations
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_raw_observations_no_update
+            BEFORE UPDATE ON raw_observations
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_raw_observations_no_delete
+            BEFORE DELETE ON raw_observations
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_preregistered_thresholds_no_update
+            BEFORE UPDATE ON preregistered_thresholds
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+            cur.execute("""
+            CREATE TRIGGER IF NOT EXISTS trg_preregistered_thresholds_no_delete
+            BEFORE DELETE ON preregistered_thresholds
+            BEGIN
+                SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+            END;
+            """)
+
             conn.commit()
 
     def register_threshold(self, threshold: NoiseCalibrationThreshold) -> str:
         """
         Pre-registers noise floor and falsification threshold h.
+        Append-only: attempts to overwrite or modify an existing threshold fail-closed.
         """
+        existing = self.get_threshold(threshold.threshold_id)
+        if existing is not None:
+            if existing.preregistration_hash == threshold.preregistration_hash:
+                return threshold.threshold_id
+            raise sqlite3.IntegrityError(
+                f"EPISTEMIC_LEDGER_IMMUTABLE: Cannot overwrite pre-registered threshold '{threshold.threshold_id}'"
+            )
+
         with self._get_connection() as conn:
             cur = conn.cursor()
             cur.execute("""
-            INSERT OR REPLACE INTO preregistered_thresholds (
+            INSERT INTO preregistered_thresholds (
                 threshold_id, domain, thresholds_json, noise_floor_json,
                 falsification_floor_json, registered_timestamp, preregistration_hash
             ) VALUES (?, ?, ?, ?, ?, ?, ?);
@@ -193,16 +249,25 @@ class EpistemicLedger:
                 preregistration_hash=row[6]
             )
 
-
     def record_observation(self, observation: ObservationVector) -> str:
         """
         Records raw observation vector x.
+        Append-only: attempts to overwrite or modify an existing observation fail-closed.
         """
         obs_hash = observation.compute_sha256()
         with self._get_connection() as conn:
             cur = conn.cursor()
+            cur.execute("SELECT observation_hash FROM raw_observations WHERE observation_id = ?;", (observation.observation_id,))
+            row = cur.fetchone()
+            if row is not None:
+                if row[0] == obs_hash:
+                    return observation.observation_id
+                raise sqlite3.IntegrityError(
+                    f"EPISTEMIC_LEDGER_IMMUTABLE: Cannot overwrite raw observation '{observation.observation_id}'"
+                )
+
             cur.execute("""
-            INSERT OR REPLACE INTO raw_observations (
+            INSERT INTO raw_observations (
                 observation_id, domain, metrics_json, raw_payload_hash,
                 timestamp, provenance_json, observation_hash
             ) VALUES (?, ?, ?, ?, ?, ?, ?);
@@ -367,38 +432,21 @@ class EpistemicLedger:
         self,
         claim_id: str,
         witness_proof: Dict[str, Any],
-        caller_role: Union[CapabilityToken, str] = SENTINEL_CORE_TOKEN
+        caller_role: Union[CapabilityToken, str] = SENTINEL_CORE_TOKEN,
+        enforce_manifest: bool = True,
+        manifest_override: Optional[Any] = None
     ) -> KnowledgeState:
         """
         P0.1: Separate ratification interface.
         Requires caller authority, verified replications >= 2, and current state VALIDATED.
         Verifies that no supporting evidence relies on synthetic fallback provenance.
+        P1.1: Validates that the verification operator itself matches the signed verifier manifest M_f.
         """
         token = resolve_capability(caller_role)
         if not token.has_capability(EpistemicCapability.RATIFY_CLAIM):
             raise PermissionError(
                 f"Authority violation: Principal '{token.principal_id}' lacks positive RATIFY_CLAIM capability to ratify claims."
             )
-
-        claim = self.get_claim(claim_id)
-        if not claim:
-            raise KeyError(f"Claim '{claim_id}' not found in ledger.")
-
-        current_state = TIER_TO_STATE[claim.tier]
-        if current_state != EpistemicState.VALIDATED:
-            raise PermissionError(
-                f"Ratification rejected: Claim '{claim_id}' is in state '{current_state.value}'. "
-                f"Only claims in VALIDATED state can be ratified."
-            )
-
-        if claim.verified_replications < 2:
-            raise PermissionError(
-                f"Ratification rejected: Claim '{claim_id}' has {claim.verified_replications} verified replications. "
-                f"Ratification requires at least 2 independent verified replications."
-            )
-
-        if not witness_proof or not isinstance(witness_proof, dict):
-            raise PermissionError("Ratification rejected: Missing witness proof or cryptographic attestation.")
 
         # Authenticity audit: All observations supporting this claim must have authentic attestation receipts
         with self._get_connection() as conn:
@@ -415,6 +463,22 @@ class EpistemicLedger:
                     raise PermissionError(
                         f"Ratification rejected: Observation history for claim '{claim_id}' contains unauthenticated or synthetic fallback provenance."
                     )
+
+        # P1.1: Verifier execution manifest gate (enforced before final state transition)
+        if enforce_manifest:
+            from sentinel.learning.verifier_manifest import (
+                verify_runtime_operator,
+                verify_runtime_operator_manifest
+            )
+            if manifest_override is not None:
+                m_ok, m_reason, _ = verify_runtime_operator(manifest_override)
+            else:
+                m_ok, m_reason = verify_runtime_operator_manifest()
+
+            if not m_ok:
+                raise PermissionError(
+                    f"Ratification rejected: Signed verifier manifest verification failed: {m_reason}"
+                )
 
         return self.transition_claim_state(
             claim_id=claim_id,

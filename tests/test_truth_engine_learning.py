@@ -21,10 +21,12 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import tempfile
 import time
 from pathlib import Path
 import pytest
+
 
 from sentinel.learning.truth_equation import (
     EpistemicTier,
@@ -299,8 +301,14 @@ class TestEpistemicLedgerCryptographicIntegrity:
             obs = ObservationVector(f"obs-t-{i}", "crypto", {"metric": 15.0}, f"payload-t-{i}", time.time() - 1.0 + i * 0.1)
             ledger.evaluate_and_record("c-ledger-02", obs, thresh)
 
-        # Tamper with row 2 in SQLite
+        # In Milestone 7, the append-only trigger prevents SQL UPDATE at the engine level
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            with ledger._get_connection() as conn:
+                conn.execute("UPDATE truth_evaluations SET updated_confidence = 0.999 WHERE sequence_id = 2;")
+
+        # Even if trigger is bypassed via low-level / raw tamper, hash chain detects it
         with ledger._get_connection() as conn:
+            conn.execute("DROP TRIGGER IF EXISTS trg_truth_evaluations_no_update;")
             conn.execute("UPDATE truth_evaluations SET updated_confidence = 0.999 WHERE sequence_id = 2;")
             conn.commit()
 
@@ -308,6 +316,7 @@ class TestEpistemicLedgerCryptographicIntegrity:
         assert is_valid is False
         assert failed_seq == 2
         assert "Record hash mismatch" in msg
+
 
 
 class TestQIALContainmentAndGoldenRatioSeparation:

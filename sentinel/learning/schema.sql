@@ -187,3 +187,96 @@ CREATE TABLE IF NOT EXISTS quantum_advantage_records (
 
 CREATE INDEX IF NOT EXISTS idx_qa_episode ON quantum_advantage_records(episode_id);
 CREATE INDEX IF NOT EXISTS idx_qa_demonstrated ON quantum_advantage_records(advantage_demonstrated);
+
+-- ═════════════════════════════════════════════════════════════════════
+-- 10. Milestone 7: Epistemic Ledger Append-Only Tables & Invariant Triggers
+-- ═════════════════════════════════════════════════════════════════════
+
+CREATE TABLE IF NOT EXISTS preregistered_thresholds (
+    threshold_id TEXT PRIMARY KEY,
+    domain TEXT NOT NULL,
+    thresholds_json TEXT NOT NULL,
+    noise_floor_json TEXT NOT NULL,
+    falsification_floor_json TEXT NOT NULL,
+    registered_timestamp REAL NOT NULL,
+    preregistration_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS raw_observations (
+    observation_id TEXT PRIMARY KEY,
+    domain TEXT NOT NULL,
+    metrics_json TEXT NOT NULL,
+    raw_payload_hash TEXT NOT NULL,
+    timestamp REAL NOT NULL,
+    provenance_json TEXT NOT NULL,
+    observation_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS knowledge_states (
+    claim_id TEXT PRIMARY KEY,
+    domain TEXT NOT NULL,
+    tier TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    verified_replications INTEGER NOT NULL,
+    counter_examples INTEGER NOT NULL,
+    last_verified_timestamp REAL NOT NULL,
+    state_hash TEXT NOT NULL,
+    history_chain_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS truth_evaluations (
+    sequence_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evaluation_id TEXT NOT NULL UNIQUE,
+    claim_id TEXT NOT NULL,
+    observation_id TEXT NOT NULL,
+    threshold_id TEXT NOT NULL,
+    prior_tier TEXT NOT NULL,
+    updated_tier TEXT NOT NULL,
+    prior_confidence REAL NOT NULL,
+    updated_confidence REAL NOT NULL,
+    operator_output REAL NOT NULL,
+    excess_json TEXT NOT NULL,
+    fail_closed_triggered INTEGER NOT NULL,
+    decision TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    evaluation_timestamp REAL NOT NULL,
+    prev_record_hash TEXT NOT NULL,
+    record_hash TEXT NOT NULL
+);
+
+-- P1.2: Immutable Append-Only Triggers (Enforced at database engine level)
+CREATE TRIGGER IF NOT EXISTS trg_truth_evaluations_no_update
+BEFORE UPDATE ON truth_evaluations
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_truth_evaluations_no_delete
+BEFORE DELETE ON truth_evaluations
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_raw_observations_no_update
+BEFORE UPDATE ON raw_observations
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_raw_observations_no_delete
+BEFORE DELETE ON raw_observations
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_preregistered_thresholds_no_update
+BEFORE UPDATE ON preregistered_thresholds
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_preregistered_thresholds_no_delete
+BEFORE DELETE ON preregistered_thresholds
+BEGIN
+    SELECT RAISE(FAIL, 'EPISTEMIC_LEDGER_IMMUTABLE');
+END;

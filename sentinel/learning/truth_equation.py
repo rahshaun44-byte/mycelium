@@ -589,12 +589,16 @@ class TruthEquationEvaluator:
         alpha: float = DEFAULT_ALPHA,
         beta: float = DEFAULT_BETA,
         max_delta: float = 0.25,
-        validator: Optional[MultiAxisIndependenceValidator] = None
+        validator: Optional[MultiAxisIndependenceValidator] = None,
+        enforce_manifest: bool = False,
+        manifest: Optional[Any] = None
     ):
         self.alpha = float(alpha)
         self.beta = float(beta)
         self.max_delta = float(max_delta)
         self.validator = validator or MultiAxisIndependenceValidator()
+        self.enforce_manifest = enforce_manifest
+        self.manifest = manifest
 
     def compute_excess(
         self,
@@ -659,6 +663,33 @@ class TruthEquationEvaluator:
         """
         eval_id = evaluation_id or f"truth-eval-{hashlib.sha256(f'{claim.claim_id}:{observation.observation_id}:{time.time()}'.encode()).hexdigest()[:16]}"
         now = time.time()
+
+        # Step 0: Milestone 7 P1.1 Signed Verifier Manifest Gate
+        if self.enforce_manifest:
+            from sentinel.learning.verifier_manifest import (
+                verify_runtime_operator,
+                verify_runtime_operator_manifest
+            )
+            if self.manifest is not None:
+                m_ok, m_reason, _ = verify_runtime_operator(self.manifest)
+            else:
+                m_ok, m_reason = verify_runtime_operator_manifest()
+
+            if not m_ok:
+                return TruthEvaluationResult(
+                    evaluation_id=eval_id,
+                    claim_id=claim.claim_id,
+                    observation_id=observation.observation_id,
+                    threshold_id=threshold.threshold_id,
+                    prior_knowledge_state=claim,
+                    updated_knowledge_state=claim,
+                    operator_output=0.0,
+                    excess_vector={},
+                    fail_closed_triggered=True,
+                    decision="VERIFIER_MANIFEST_TAMPERED",
+                    rationale=f"Fail-closed: Operator execution manifest verification failed: {m_reason}",
+                    evaluation_timestamp=now
+                )
 
         # Step 1: Pre-registration integrity check
         if observation.timestamp < threshold.registered_timestamp:

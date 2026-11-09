@@ -17,14 +17,17 @@ Verifies the mandatory governance gates:
   10. Regression tests protecting existing M5/M6 behavior.
 """
 
+import base64
 import hashlib
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import time
 from pathlib import Path
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
@@ -52,6 +55,17 @@ from sentinel.learning.experiment_engine import (
     ExperimentSandbox,
     ImmutableEvidenceReceipt,
     strip_authority_claims
+)
+from sentinel.learning.ledger_checkpoint import (
+    LedgerCheckpoint,
+    LedgerCheckpointManager,
+    compute_state_root
+)
+from sentinel.learning.verifier_manifest import (
+    VerifierManifest,
+    build_verifier_manifest,
+    sign_verifier_manifest,
+    verify_runtime_operator
 )
 
 
@@ -571,4 +585,245 @@ def test_15_ratification_rejects_synthetic_history(m7_ledger):
             witness_proof={"hardware_root": "pluton_tpm"},
             caller_role=SENTINEL_CORE_TOKEN
         )
+
+
+# ═════════════════════════════════════════════════════════════════════
+# PRIORITY 1: CRYPTOGRAPHIC VERIFICATION & IMMUTABILITY (P1)
+# ═════════════════════════════════════════════════════════════════════
+
+def test_16_sqlite_trigger_truth_evaluations_immutable_update(m7_ledger):
+    """
+    16. SQLite immutable trigger rejects UPDATE on truth_evaluations.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-trg-01", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0 - 2.0)
+    obs = ObservationVector("obs-trg-01", "bench", {"val": 1.5}, "hash-01", t0)
+    ledger.evaluate_and_record("claim-trg-01", obs, thresh)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("UPDATE truth_evaluations SET decision = 'TAMPERED';")
+
+
+def test_17_sqlite_trigger_truth_evaluations_immutable_delete(m7_ledger):
+    """
+    17. SQLite immutable trigger rejects DELETE on truth_evaluations.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-trg-02", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0 - 2.0)
+    obs = ObservationVector("obs-trg-02", "bench", {"val": 1.5}, "hash-02", t0)
+    ledger.evaluate_and_record("claim-trg-02", obs, thresh)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("DELETE FROM truth_evaluations WHERE claim_id = 'claim-trg-02';")
+
+
+def test_18_sqlite_trigger_raw_observations_immutable_update(m7_ledger):
+    """
+    18. SQLite immutable trigger rejects UPDATE on raw_observations.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    obs = ObservationVector("obs-trg-03", "bench", {"val": 1.5}, "hash-03", t0)
+    ledger.record_observation(obs)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("UPDATE raw_observations SET metrics_json = '{}' WHERE observation_id = 'obs-trg-03';")
+
+
+def test_19_sqlite_trigger_raw_observations_immutable_delete(m7_ledger):
+    """
+    19. SQLite immutable trigger rejects DELETE on raw_observations.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    obs = ObservationVector("obs-trg-04", "bench", {"val": 1.5}, "hash-04", t0)
+    ledger.record_observation(obs)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("DELETE FROM raw_observations WHERE observation_id = 'obs-trg-04';")
+
+
+def test_20_sqlite_trigger_preregistered_thresholds_immutable_update(m7_ledger):
+    """
+    20. SQLite immutable trigger rejects UPDATE on preregistered_thresholds.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-trg-05", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0)
+    ledger.register_threshold(thresh)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("UPDATE preregistered_thresholds SET thresholds_json = '{}' WHERE threshold_id = 'thresh-trg-05';")
+
+
+def test_21_sqlite_trigger_preregistered_thresholds_immutable_delete(m7_ledger):
+    """
+    21. SQLite immutable trigger rejects DELETE on preregistered_thresholds.
+    """
+    ledger = m7_ledger
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-trg-06", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0)
+    ledger.register_threshold(thresh)
+
+    with ledger._get_connection() as conn:
+        with pytest.raises(sqlite3.IntegrityError, match="EPISTEMIC_LEDGER_IMMUTABLE"):
+            conn.execute("DELETE FROM preregistered_thresholds WHERE threshold_id = 'thresh-trg-06';")
+
+
+def test_22_signed_verifier_manifest_valid_signature_passes():
+    """
+    22. Verifier manifest: Legitimate signed manifest passes all 6 axes and signature check.
+    """
+    priv_key = ed25519.Ed25519PrivateKey.generate()
+    pub_key = priv_key.public_key()
+
+    manifest = build_verifier_manifest()
+    signed_m = sign_verifier_manifest(manifest, priv_key)
+
+    is_valid, reason, dim_results = verify_runtime_operator(signed_m, public_key=pub_key)
+    assert is_valid is True, f"Manifest verification failed: {reason}"
+    assert all(dim_results.values()), f"Some dimensions failed: {dim_results}"
+
+
+def test_23_signed_verifier_manifest_tampered_source_fails_closed():
+    """
+    23. Verifier manifest: Tampered source hash fails verification and blocks claim ratification.
+    """
+    priv_key = ed25519.Ed25519PrivateKey.generate()
+    pub_key = priv_key.public_key()
+
+    manifest = build_verifier_manifest()
+    # Tamper with H_source
+    tampered_dict = manifest.to_dict()
+    tampered_dict["h_source"] = "0000000000000000000000000000000000000000000000000000000000000000"
+    tampered_m = VerifierManifest.from_dict(tampered_dict)
+    signed_tampered = sign_verifier_manifest(tampered_m, priv_key)
+
+    is_valid, reason, dim_results = verify_runtime_operator(signed_tampered, public_key=pub_key)
+    assert is_valid is False
+    assert "EXECUTION_INTEGRITY_COMPROMISED" in reason
+    assert dim_results["source"] is False
+
+
+def test_24_signed_verifier_manifest_forged_signature_fails_closed(m7_ledger):
+    """
+    24. Verifier manifest: Forged or invalid signature is rejected and blocks ratification.
+    """
+    manifest = build_verifier_manifest()
+    # Attach forged signature
+    forged_dict = manifest.to_dict()
+    forged_dict["signature_b64"] = base64.b64encode(b"forged_invalid_signature_bytes_64_bytes_padding_0000000000000000").decode("ascii")
+    forged_m = VerifierManifest.from_dict(forged_dict)
+
+    pub_key = ed25519.Ed25519PrivateKey.generate().public_key()
+    is_valid, reason, _ = verify_runtime_operator(forged_m, public_key=pub_key)
+    assert is_valid is False
+    assert "SIGNATURE_INVALID" in reason
+
+    # Ratification using forged manifest override must raise PermissionError
+    ledger = m7_ledger
+    claim = ledger.initialize_claim("claim-forged-test", "bench", EpistemicTier.TIER_2_PROVISIONAL, 0.9)
+    with pytest.raises(PermissionError, match="Signed verifier manifest verification failed"):
+        ledger.ratify_claim(
+            claim_id="claim-forged-test",
+            witness_proof={"hardware_root": "tpm"},
+            caller_role=SENTINEL_CORE_TOKEN,
+            manifest_override=forged_m
+        )
+
+
+def test_25_checkpoint_export_and_chain_continuity_verification(m7_ledger, tmp_path):
+    """
+    25. Checkpoint manager flushes WAL, computes state root, records TPM NVRAM anchor,
+    and verify_checkpoint validates chain continuity.
+    """
+    ledger = m7_ledger
+    mgr = LedgerCheckpointManager(ledger, export_dir=tmp_path / "checkpoints")
+
+    key = ed25519.Ed25519PrivateKey.generate()
+    pub = key.public_key()
+
+    # Create observations and evaluations
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-chk-01", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0 - 2.0)
+    obs = ObservationVector("obs-chk-01", "bench", {"val": 1.5}, "hash-chk-1", t0)
+    ledger.evaluate_and_record("claim-chk-01", obs, thresh)
+
+    checkpoint = mgr.create_checkpoint(anchor_hardware=True, signing_key=key)
+
+    assert checkpoint.sequence_tip >= 1
+    assert checkpoint.evaluations_count >= 1
+    assert checkpoint.hardware_anchor.get("tpm_nvram_index") == "0x1c00010"
+    assert checkpoint.hardware_anchor.get("anchored") is True
+    assert checkpoint.signature_b64 is not None
+
+    # Verify against database
+    valid, msg = mgr.verify_checkpoint(checkpoint, public_key=pub)
+    assert valid is True
+    assert msg == "CHECKPOINT_VERIFIED"
+
+
+def test_26_checkpoint_rollback_and_corruption_detection(m7_ledger, tmp_path):
+    """
+    26. Checkpoint manager detects database rollback (sequence < sequence_tip)
+    and chain tip divergence.
+    """
+    ledger = m7_ledger
+    mgr = LedgerCheckpointManager(ledger, export_dir=tmp_path / "checkpoints")
+
+    key = ed25519.Ed25519PrivateKey.generate()
+    pub = key.public_key()
+
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-chk-02", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0 - 2.0)
+    obs = ObservationVector("obs-chk-02", "bench", {"val": 1.5}, "hash-chk-2", t0)
+    ledger.evaluate_and_record("claim-chk-02", obs, thresh)
+
+    checkpoint = mgr.create_checkpoint(anchor_hardware=False, signing_key=key)
+
+    # Simulate rollback: create another checkpoint with artificially higher sequence_tip
+    forged_chk_dict = checkpoint.to_dict()
+    forged_chk_dict["sequence_tip"] = checkpoint.sequence_tip + 10
+    forged_chk_dict["state_root_hash"] = compute_state_root(
+        checkpoint_id=forged_chk_dict["checkpoint_id"],
+        sequence_tip=forged_chk_dict["sequence_tip"],
+        chain_tip_hash=forged_chk_dict["chain_tip_hash"],
+        knowledge_state_root=forged_chk_dict["knowledge_state_root"],
+        observations_count=forged_chk_dict["observations_count"],
+        evaluations_count=forged_chk_dict["evaluations_count"],
+        thresholds_count=forged_chk_dict["thresholds_count"],
+        timestamp=forged_chk_dict["timestamp"]
+    )
+    forged_chk_dict["signature_b64"] = base64.b64encode(
+        key.sign(forged_chk_dict["state_root_hash"].encode("utf-8"))
+    ).decode("ascii")
+
+    forged_checkpoint = LedgerCheckpoint.from_dict(forged_chk_dict)
+    valid, msg = mgr.verify_checkpoint(forged_checkpoint, public_key=pub)
+    assert valid is False
+    assert "ROLLBACK_DETECTED" in msg
+
+
+def test_27_wal_recovery_integrity_verification(m7_ledger):
+    """
+    27. WAL recovery verification runs integrity_check, quick_check, and ledger chain continuity.
+    """
+    ledger = m7_ledger
+    mgr = LedgerCheckpointManager(ledger)
+
+    t0 = time.time()
+    thresh = NoiseCalibrationThreshold("thresh-wal-01", "bench", {"val": 1.0}, {"val": 0.1}, {"val": 0.2}, t0 - 2.0)
+    obs = ObservationVector("obs-wal-01", "bench", {"val": 1.5}, "hash-wal", t0)
+    ledger.evaluate_and_record("claim-wal-01", obs, thresh)
+
+    ok, msg = mgr.verify_wal_recovery()
+    assert ok is True
+    assert "WAL_RECOVERY_HEALTHY" in msg
 
