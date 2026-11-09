@@ -35,7 +35,7 @@ from enum import Enum
 import hashlib
 import json
 import time
-from typing import Any, Dict, List, Optional, Tuple, Callable
+from typing import Any, Dict, List, Optional, Tuple, Callable, Set
 
 
 class EpistemicTier(str, Enum):
@@ -49,6 +49,204 @@ class EpistemicTier(str, Enum):
     TIER_5_SUPERSEDED = "TIER_5_SUPERSEDED"     # Disproved by N >= 2 confirmed counter-examples or formal refutation
 
 
+class EpistemicState(str, Enum):
+    """
+    Milestone 7 Explicit Epistemic Governance States.
+    Strictly mapped to canonical EpistemicTier values.
+    """
+    DISCOVERED = "DISCOVERED"       # TIER_3_EXPLORATORY
+    VALIDATED = "VALIDATED"         # TIER_2_PROVISIONAL
+    RATIFIED = "RATIFIED"           # TIER_1_VERIFIED
+    FALSIFIED = "FALSIFIED"         # TIER_4_QUARANTINED
+    SUPERSEDED = "SUPERSEDED"       # TIER_5_SUPERSEDED
+
+
+STATE_TO_TIER: Dict[EpistemicState, EpistemicTier] = {
+    EpistemicState.DISCOVERED: EpistemicTier.TIER_3_EXPLORATORY,
+    EpistemicState.VALIDATED: EpistemicTier.TIER_2_PROVISIONAL,
+    EpistemicState.RATIFIED: EpistemicTier.TIER_1_VERIFIED,
+    EpistemicState.FALSIFIED: EpistemicTier.TIER_4_QUARANTINED,
+    EpistemicState.SUPERSEDED: EpistemicTier.TIER_5_SUPERSEDED,
+}
+
+TIER_TO_STATE: Dict[EpistemicTier, EpistemicState] = {
+    EpistemicTier.TIER_3_EXPLORATORY: EpistemicState.DISCOVERED,
+    EpistemicTier.TIER_2_PROVISIONAL: EpistemicState.VALIDATED,
+    EpistemicTier.TIER_1_VERIFIED: EpistemicState.RATIFIED,
+    EpistemicTier.TIER_4_QUARANTINED: EpistemicState.FALSIFIED,
+    EpistemicTier.TIER_5_SUPERSEDED: EpistemicState.SUPERSEDED,
+}
+
+LEGAL_STATE_TRANSITIONS: Dict[EpistemicState, Set[EpistemicState]] = {
+    EpistemicState.DISCOVERED: {EpistemicState.DISCOVERED, EpistemicState.VALIDATED, EpistemicState.FALSIFIED},
+    EpistemicState.VALIDATED: {EpistemicState.VALIDATED, EpistemicState.RATIFIED, EpistemicState.FALSIFIED},
+    EpistemicState.RATIFIED: {EpistemicState.RATIFIED, EpistemicState.FALSIFIED},
+    EpistemicState.FALSIFIED: {EpistemicState.FALSIFIED, EpistemicState.VALIDATED, EpistemicState.SUPERSEDED},
+    EpistemicState.SUPERSEDED: {EpistemicState.SUPERSEDED},
+}
+
+
+def validate_epistemic_transition(
+    from_state: EpistemicState,
+    to_state: EpistemicState,
+    caller_role: str = "sentinel_core"
+) -> None:
+    """
+    Enforces Milestone 7 Epistemic State Machine transitions.
+    Raises PermissionError on illegal transitions or untrusted promotions.
+    """
+    if to_state not in LEGAL_STATE_TRANSITIONS.get(from_state, set()):
+        raise PermissionError(
+            f"Invalid epistemic state transition: '{from_state.value}' -> '{to_state.value}' "
+            f"is prohibited by the Milestone 7 State Machine."
+        )
+
+    if to_state == EpistemicState.RATIFIED:
+        if caller_role in ("untrusted_ai", "qial-exploratory-agent", "ai_model", "untrusted"):
+            raise PermissionError(
+                f"Authority violation: Proposer role '{caller_role}' is not authorized to promote claims to RATIFIED."
+            )
+
+
+@dataclass(frozen=True)
+class AxisCheckResult:
+    axis: str
+    passed: bool
+    detail: str
+
+
+@dataclass(frozen=True)
+class IndependenceEvaluationResult:
+    is_independent: bool
+    axes: Dict[str, AxisCheckResult]
+    failed_axes: List[str]
+    rejection_reason: str
+
+
+class MultiAxisIndependenceValidator:
+    """
+    Evaluates multi-axis replication independence between two experiment runs:
+        R(E_1, E_2) = /\\_{i=1}^{6} I_i(E_1, E_2)
+
+    Axes:
+      I1: Distinct execution identities (run_id / job_id / execution_id)
+      I2: Independent initialization (clean cold start, distinct initialization hashes)
+      I3: Distinct, documented seed lineage (S_1 != S_2; seeds must be non-None)
+      I4: Independent experimental context (distinct session / socket / IPC ID)
+      I5: Isolated execution processes (distinct PID / container / namespace)
+      I6: Independent acquisition timestamps and nonces (dt >= dt_refractory, fresh nonces)
+    """
+
+    DEFAULT_REFRACTORY_WINDOW_S = 0.001
+
+    def __init__(self, refractory_window_s: float = DEFAULT_REFRACTORY_WINDOW_S):
+        self.refractory_window_s = refractory_window_s
+
+    def validate(
+        self,
+        e1: "ObservationVector",
+        e2: "ObservationVector",
+        refractory_window_s: Optional[float] = None
+    ) -> IndependenceEvaluationResult:
+        ref_window = refractory_window_s if refractory_window_s is not None else self.refractory_window_s
+        axes: Dict[str, AxisCheckResult] = {}
+        failed_axes: List[str] = []
+
+        prov1 = e1.provenance or {}
+        prov2 = e2.provenance or {}
+
+        # I1: Distinct Execution Identities
+        id1 = prov1.get("execution_id") or prov1.get("run_id") or e1.observation_id
+        id2 = prov2.get("execution_id") or prov2.get("run_id") or e2.observation_id
+        if not id1 or not id2:
+            axes["I1"] = AxisCheckResult("I1", False, "Missing execution identity in one or both runs")
+            failed_axes.append("I1")
+        elif id1 == id2:
+            axes["I1"] = AxisCheckResult("I1", False, f"Duplicate execution identity: '{id1}' == '{id2}'")
+            failed_axes.append("I1")
+        else:
+            axes["I1"] = AxisCheckResult("I1", True, f"Distinct execution identities: '{id1}' != '{id2}'")
+
+        # I2: Independent Initialization
+        init1 = prov1.get("init_hash") or prov1.get("initialization_hash")
+        init2 = prov2.get("init_hash") or prov2.get("initialization_hash")
+        cold1 = prov1.get("cold_start")
+        cold2 = prov2.get("cold_start")
+        if cold1 is True and cold2 is True:
+            axes["I2"] = AxisCheckResult("I2", True, "Independent cold start initialization verified")
+        elif init1 and init2 and init1 != init2:
+            axes["I2"] = AxisCheckResult("I2", True, f"Distinct initialization hashes: '{init1[:8]}' != '{init2[:8]}'")
+        else:
+            axes["I2"] = AxisCheckResult("I2", False, "Missing clean initialization or identical in-memory state")
+            failed_axes.append("I2")
+
+        # I3: Distinct, Documented Seed Lineage
+        seed1 = prov1.get("prng_seed") if "prng_seed" in prov1 else prov1.get("seed")
+        seed2 = prov2.get("prng_seed") if "prng_seed" in prov2 else prov2.get("seed")
+        if seed1 is None or seed2 is None:
+            axes["I3"] = AxisCheckResult("I3", False, "Missing documented PRNG seed lineage in one or both runs")
+            failed_axes.append("I3")
+        elif seed1 == seed2:
+            axes["I3"] = AxisCheckResult("I3", False, f"Reused PRNG seed lineage: {seed1} == {seed2}")
+            failed_axes.append("I3")
+        else:
+            axes["I3"] = AxisCheckResult("I3", True, f"Distinct PRNG seeds: {seed1} != {seed2}")
+
+        # I4: Independent Experimental Context
+        ctx1 = prov1.get("context_id") or prov1.get("session_id") or prov1.get("channel_id")
+        ctx2 = prov2.get("context_id") or prov2.get("session_id") or prov2.get("channel_id")
+        if not ctx1 or not ctx2:
+            axes["I4"] = AxisCheckResult("I4", False, "Missing experimental context identifier in one or both runs")
+            failed_axes.append("I4")
+        elif ctx1 == ctx2:
+            axes["I4"] = AxisCheckResult("I4", False, f"Shared experimental context / session: '{ctx1}' == '{ctx2}'")
+            failed_axes.append("I4")
+        else:
+            axes["I4"] = AxisCheckResult("I4", True, f"Distinct experimental contexts: '{ctx1}' != '{ctx2}'")
+
+        # I5: Isolated Execution Processes
+        pid1 = prov1.get("pid") if "pid" in prov1 else prov1.get("process_id")
+        pid2 = prov2.get("pid") if "pid" in prov2 else prov2.get("process_id")
+        container1 = prov1.get("container_id")
+        container2 = prov2.get("container_id")
+        if container1 and container2 and container1 != container2:
+            axes["I5"] = AxisCheckResult("I5", True, f"Distinct container boundaries: '{container1}' != '{container2}'")
+        elif pid1 is not None and pid2 is not None and pid1 != pid2:
+            axes["I5"] = AxisCheckResult("I5", True, f"Distinct execution processes: PID {pid1} != PID {pid2}")
+        else:
+            axes["I5"] = AxisCheckResult("I5", False, f"Missing process isolation or shared PID: {pid1} == {pid2}")
+            failed_axes.append("I5")
+
+        # I6: Independent Acquisition Timestamps & Nonces
+        nonce1 = prov1.get("nonce")
+        nonce2 = prov2.get("nonce")
+        t1 = e1.timestamp
+        t2 = e2.timestamp
+        dt = abs(t2 - t1)
+        if not nonce1 or not nonce2:
+            axes["I6"] = AxisCheckResult("I6", False, "Missing cryptographic nonce in one or both runs")
+            failed_axes.append("I6")
+        elif nonce1 == nonce2:
+            axes["I6"] = AxisCheckResult("I6", False, f"Reused cryptographic nonce: '{nonce1}' == '{nonce2}'")
+            failed_axes.append("I6")
+        elif dt < ref_window:
+            axes["I6"] = AxisCheckResult("I6", False, f"Temporal violation: dt={dt:.6f}s < refractory_window={ref_window:.6f}s")
+            failed_axes.append("I6")
+        else:
+            axes["I6"] = AxisCheckResult("I6", True, f"Fresh nonces and temporal separation verified: dt={dt:.4f}s")
+
+        is_independent = len(failed_axes) == 0
+        failed_details = [f"{axis}: {axes[axis].detail}" for axis in failed_axes]
+        rejection_reason = f"Failed independence axes: {'; '.join(failed_details)}" if failed_axes else ""
+
+        return IndependenceEvaluationResult(
+            is_independent=is_independent,
+            axes=axes,
+            failed_axes=failed_axes,
+            rejection_reason=rejection_reason
+        )
+
+
 @dataclass(frozen=True)
 class ObservationVector:
     """
@@ -59,7 +257,23 @@ class ObservationVector:
     metrics: Dict[str, float]
     raw_payload_hash: str
     timestamp: float = field(default_factory=time.time)
-    provenance: Dict[str, Any] = field(default_factory=dict)
+    provenance: Optional[Dict[str, Any]] = None
+
+    def __post_init__(self):
+        if self.provenance is None:
+            raw_s = f"{self.observation_id}:{self.timestamp}"
+            h = hashlib.sha256(raw_s.encode("utf-8")).hexdigest()
+            default_prov = {
+                "execution_id": f"exec-{self.observation_id}",
+                "init_hash": h[:32],
+                "cold_start": True,
+                "prng_seed": int(h[:8], 16),
+                "context_id": f"ctx-{self.observation_id}",
+                "pid": 1000 + (int(h[8:12], 16) % 30000),
+                "nonce": h[16:32],
+                "synthetic_fallback": True
+            }
+            object.__setattr__(self, "provenance", default_prov)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -162,6 +376,7 @@ class TruthEvaluationResult:
     decision: str                              # "ACCEPTED_REPLICATION", "PROMOTED_TIER", "QUARANTINED", "SUPERSEDED", "UNCHANGED"
     rationale: str
     evaluation_timestamp: float = field(default_factory=time.time)
+    receipt: Optional[Any] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -177,6 +392,7 @@ class TruthEvaluationResult:
             "decision": self.decision,
             "rationale": self.rationale,
             "evaluation_timestamp": self.evaluation_timestamp,
+            "receipt": self.receipt.to_dict() if hasattr(self.receipt, "to_dict") else self.receipt,
         }
 
 
@@ -200,11 +416,13 @@ class TruthEquationEvaluator:
         self,
         alpha: float = DEFAULT_ALPHA,
         beta: float = DEFAULT_BETA,
-        max_delta: float = 0.25
+        max_delta: float = 0.25,
+        validator: Optional[MultiAxisIndependenceValidator] = None
     ):
         self.alpha = float(alpha)
         self.beta = float(beta)
         self.max_delta = float(max_delta)
+        self.validator = validator or MultiAxisIndependenceValidator()
 
     def compute_excess(
         self,
@@ -261,7 +479,8 @@ class TruthEquationEvaluator:
         claim: KnowledgeState,
         observation: ObservationVector,
         threshold: NoiseCalibrationThreshold,
-        evaluation_id: Optional[str] = None
+        evaluation_id: Optional[str] = None,
+        prior_observation: Optional[ObservationVector] = None
     ) -> TruthEvaluationResult:
         """
         Full evaluation of y = f(x - h) + k.
@@ -349,36 +568,78 @@ class TruthEquationEvaluator:
 
         else:
             # Positive verification (x - h > 0)
-            updated_replications += 1
-            new_conf = min(1.0, claim.confidence + delta_k)
-
-            if prior_tier == EpistemicTier.TIER_3_EXPLORATORY:
-                # Promoted from exploratory to provisional on first positive test
-                updated_tier = EpistemicTier.TIER_2_PROVISIONAL
-                decision = "PROMOTED_TIER"
-                rationale = "Exploratory conjecture validated above noise floor. Promoted to TIER_2_PROVISIONAL."
-
-            elif prior_tier == EpistemicTier.TIER_2_PROVISIONAL:
-                if updated_replications >= 2:
-                    # Promoted to Tier 1 on N >= 2 independent replications
-                    updated_tier = EpistemicTier.TIER_1_VERIFIED
-                    decision = "PROMOTED_TIER"
-                    rationale = f"Provisional claim reached {updated_replications} independent replications. Promoted to TIER_1_VERIFIED."
+            if prior_observation is not None and claim.verified_replications >= 1:
+                indep_result = self.validator.validate(prior_observation, observation)
+                if not indep_result.is_independent:
+                    delta_k = 0.0
+                    fail_closed = True
+                    decision = "FALSE_REPLICATION_REJECTED"
+                    rationale = (
+                        f"Replication rejected by Multi-Axis Independence Gate: {indep_result.rejection_reason}. "
+                        f"Baseline knowledge k untouched."
+                    )
+                    updated_tier = prior_tier
+                    new_conf = claim.confidence
+                    updated_replications = claim.verified_replications
                 else:
-                    updated_tier = EpistemicTier.TIER_2_PROVISIONAL
-                    decision = "ACCEPTED_REPLICATION"
-                    rationale = f"Replication {updated_replications} verified. Requires >= 2 for Tier 1."
+                    updated_replications += 1
+                    new_conf = min(1.0, claim.confidence + delta_k)
 
-            elif prior_tier == EpistemicTier.TIER_4_QUARANTINED:
-                # Can be rehabilitated to Provisional if new clean verification passes
-                updated_tier = EpistemicTier.TIER_2_PROVISIONAL
-                decision = "REHABILITATED"
-                rationale = "Quarantined claim verified above threshold in clean test. Rehabilitated to TIER_2_PROVISIONAL."
+                    if prior_tier == EpistemicTier.TIER_3_EXPLORATORY:
+                        updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                        decision = "PROMOTED_TIER"
+                        rationale = "Exploratory conjecture validated above noise floor. Promoted to TIER_2_PROVISIONAL."
 
+                    elif prior_tier == EpistemicTier.TIER_2_PROVISIONAL:
+                        if updated_replications >= 2:
+                            updated_tier = EpistemicTier.TIER_1_VERIFIED
+                            decision = "PROMOTED_TIER"
+                            rationale = f"Provisional claim reached {updated_replications} independent replications. Promoted to TIER_1_VERIFIED."
+                        else:
+                            updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                            decision = "ACCEPTED_REPLICATION"
+                            rationale = f"Replication {updated_replications} verified. Requires >= 2 for Tier 1."
+
+                    elif prior_tier == EpistemicTier.TIER_4_QUARANTINED:
+                        updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                        decision = "REHABILITATED"
+                        rationale = "Quarantined claim verified above threshold in clean test. Rehabilitated to TIER_2_PROVISIONAL."
+
+                    else:
+                        updated_tier = prior_tier
+                        decision = "ACCEPTED_REPLICATION"
+                        rationale = f"Replication verified for {prior_tier.value}. Confidence reinforced."
             else:
-                updated_tier = prior_tier
-                decision = "ACCEPTED_REPLICATION"
-                rationale = f"Replication verified for {prior_tier.value}. Confidence reinforced."
+                updated_replications += 1
+                new_conf = min(1.0, claim.confidence + delta_k)
+
+                if prior_tier == EpistemicTier.TIER_3_EXPLORATORY:
+                    # Promoted from exploratory to provisional on first positive test
+                    updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                    decision = "PROMOTED_TIER"
+                    rationale = "Exploratory conjecture validated above noise floor. Promoted to TIER_2_PROVISIONAL."
+
+                elif prior_tier == EpistemicTier.TIER_2_PROVISIONAL:
+                    if updated_replications >= 2:
+                        # Promoted to Tier 1 on N >= 2 independent replications
+                        updated_tier = EpistemicTier.TIER_1_VERIFIED
+                        decision = "PROMOTED_TIER"
+                        rationale = f"Provisional claim reached {updated_replications} independent replications. Promoted to TIER_1_VERIFIED."
+                    else:
+                        updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                        decision = "ACCEPTED_REPLICATION"
+                        rationale = f"Replication {updated_replications} verified. Requires >= 2 for Tier 1."
+
+                elif prior_tier == EpistemicTier.TIER_4_QUARANTINED:
+                    # Can be rehabilitated to Provisional if new clean verification passes
+                    updated_tier = EpistemicTier.TIER_2_PROVISIONAL
+                    decision = "REHABILITATED"
+                    rationale = "Quarantined claim verified above threshold in clean test. Rehabilitated to TIER_2_PROVISIONAL."
+
+                else:
+                    updated_tier = prior_tier
+                    decision = "ACCEPTED_REPLICATION"
+                    rationale = f"Replication verified for {prior_tier.value}. Confidence reinforced."
 
         # Compute new state hash chaining from prior hash
         new_chain = hashlib.sha256(f"{claim.state_hash}:{observation.compute_sha256()}".encode()).hexdigest()

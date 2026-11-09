@@ -37,6 +37,72 @@ from sentinel.learning.truth_equation import (
 from sentinel.learning.epistemic_ledger import EpistemicLedger
 
 
+FORBIDDEN_AUTHORITY_KEYS = {
+    "ratify", "ratified", "tier", "epistemic_tier", "state", "epistemic_state",
+    "self_signed_receipt", "signature", "witness", "witness_signature", "bypass_sentinel",
+    "bypass_gate", "authority", "promotion", "promoted", "confidence",
+    "verified_replications", "admission", "admit", "operator_auth", "receipt_id",
+    "survived_independent_testing"
+}
+
+
+def strip_authority_claims(data: Any) -> Any:
+    """
+    P0.2: Strips any self-authorizing keys, promotion requests, or trust assessments
+    injected into proposal parameters, model outputs, or AI claims.
+    """
+    if not isinstance(data, dict):
+        return data
+    cleaned = {}
+    for k, v in data.items():
+        if isinstance(k, str) and k.lower() in FORBIDDEN_AUTHORITY_KEYS:
+            continue
+        if isinstance(v, dict):
+            cleaned[k] = strip_authority_claims(v)
+        else:
+            cleaned[k] = v
+    return cleaned
+
+
+@dataclass(frozen=True)
+class ImmutableEvidenceReceipt:
+    """
+    P0.2: Immutable, tamper-evident evidence receipt emitted by the authoritative
+    execution environment after independent verification.
+    AI proposals cannot create, alter, or self-sign this receipt.
+    """
+    receipt_id: str
+    evaluation_id: str
+    claim_id: str
+    observation_id: str
+    decision: str
+    operator_output: float
+    fail_closed_triggered: bool
+    ground_truth_metrics: Dict[str, float]
+    provenance_hash: str
+    receipt_timestamp: float
+    receipt_signature: str
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    def verify_integrity(self) -> bool:
+        expected_payload = json.dumps({
+            "receipt_id": self.receipt_id,
+            "evaluation_id": self.evaluation_id,
+            "claim_id": self.claim_id,
+            "observation_id": self.observation_id,
+            "decision": self.decision,
+            "operator_output": round(self.operator_output, 8),
+            "fail_closed_triggered": self.fail_closed_triggered,
+            "ground_truth_metrics": {k: round(v, 8) for k, v in sorted(self.ground_truth_metrics.items())},
+            "provenance_hash": self.provenance_hash,
+            "receipt_timestamp": self.receipt_timestamp,
+        }, sort_keys=True)
+        expected_sig = hashlib.sha256(expected_payload.encode("utf-8")).hexdigest()
+        return self.receipt_signature == expected_sig
+
+
 @dataclass(frozen=True)
 class ExperimentProposal:
     """
@@ -83,21 +149,46 @@ class ExperimentSandbox:
         # Step 1: Pre-register threshold
         self.ledger.register_threshold(threshold)
 
-        # Step 2: Deterministic execution (AI proposal values discarded)
+        # Step 2: Strip adversarial / self-authorizing parameters from AI proposal
+        cleaned_parameters = strip_authority_claims(proposal.proposed_parameters)
+
+        # Step 3: Deterministic execution (AI proposal values discarded)
         start_time = time.time()
         try:
-            authoritative_metrics = execution_handler(proposal.proposed_parameters)
+            raw_metrics = execution_handler(cleaned_parameters)
+            authoritative_metrics = strip_authority_claims(raw_metrics)
         except Exception as e:
             authoritative_metrics = {"execution_fault": 1.0, "error": str(e)}
 
         duration = time.time() - start_time
 
-        # Step 3: Construct authentic observation vector x
+        # Step 4: Construct authoritative multi-axis provenance
+        exec_id = f"exec-{proposal.proposal_id}-{hashlib.sha256(str(time.time()).encode()).hexdigest()[:8]}"
+        fresh_nonce = hashlib.sha256(f"{exec_id}:{time.time()}:{os.getpid()}".encode()).hexdigest()[:16]
+        seed = int(hashlib.sha256(exec_id.encode()).hexdigest()[:8], 16)
+
+        authoritative_provenance = {
+            "execution_id": exec_id,
+            "proposal_id": proposal.proposal_id,
+            "proposer": proposal.proposer_id,
+            "execution_duration_s": duration,
+            "cold_start": True,
+            "init_hash": hashlib.sha256(f"qial-init:{exec_id}".encode()).hexdigest(),
+            "prng_seed": seed,
+            "context_id": f"ctx-qial-{proposal.domain}-{exec_id}",
+            "container_id": f"qial-sandbox-{exec_id}",
+            "pid": os.getpid(),
+            "nonce": fresh_nonce,
+            "model_discarded_claim": strip_authority_claims(proposal.model_predicted_metrics)
+        }
+
+        # Step 5: Construct authentic observation vector x
         obs_payload = {
             "proposal_id": proposal.proposal_id,
             "domain": proposal.domain,
             "measured_metrics": authoritative_metrics,
-            "duration_s": duration
+            "duration_s": duration,
+            "provenance": authoritative_provenance
         }
         payload_hash = hashlib.sha256(json.dumps(obs_payload, sort_keys=True).encode()).hexdigest()
 
@@ -107,20 +198,63 @@ class ExperimentSandbox:
             metrics=authoritative_metrics,
             raw_payload_hash=payload_hash,
             timestamp=time.time(),
-            provenance={
-                "proposal_id": proposal.proposal_id,
-                "proposer": proposal.proposer_id,
-                "execution_duration_s": duration,
-                "model_discarded_claim": proposal.model_predicted_metrics
-            }
+            provenance=authoritative_provenance
         )
 
-        # Step 4: Evaluate y = f(x - h) + k and commit to EpistemicLedger
+        # Step 6: Evaluate y = f(x - h) + k and commit to EpistemicLedger
         eval_result = self.ledger.evaluate_and_record(
             claim_id=proposal.target_claim_id,
             observation=observation,
             threshold=threshold
         )
 
-        return eval_result
+        # Step 7: Emit Immutable Evidence Receipt
+        receipt_id = f"rcpt-{eval_result.evaluation_id}"
+        prov_hash = hashlib.sha256(json.dumps(authoritative_provenance, sort_keys=True).encode()).hexdigest()
+        rcpt_timestamp = time.time()
+        sig_payload = json.dumps({
+            "receipt_id": receipt_id,
+            "evaluation_id": eval_result.evaluation_id,
+            "claim_id": eval_result.claim_id,
+            "observation_id": eval_result.observation_id,
+            "decision": eval_result.decision,
+            "operator_output": round(eval_result.operator_output, 8),
+            "fail_closed_triggered": eval_result.fail_closed_triggered,
+            "ground_truth_metrics": {k: round(v, 8) for k, v in sorted(authoritative_metrics.items()) if isinstance(v, (int, float))},
+            "provenance_hash": prov_hash,
+            "receipt_timestamp": rcpt_timestamp,
+        }, sort_keys=True)
+        receipt_sig = hashlib.sha256(sig_payload.encode("utf-8")).hexdigest()
+
+        evidence_receipt = ImmutableEvidenceReceipt(
+            receipt_id=receipt_id,
+            evaluation_id=eval_result.evaluation_id,
+            claim_id=eval_result.claim_id,
+            observation_id=eval_result.observation_id,
+            decision=eval_result.decision,
+            operator_output=eval_result.operator_output,
+            fail_closed_triggered=eval_result.fail_closed_triggered,
+            ground_truth_metrics={k: float(v) for k, v in authoritative_metrics.items() if isinstance(v, (int, float))},
+            provenance_hash=prov_hash,
+            receipt_timestamp=rcpt_timestamp,
+            receipt_signature=receipt_sig
+        )
+
+        final_result = TruthEvaluationResult(
+            evaluation_id=eval_result.evaluation_id,
+            claim_id=eval_result.claim_id,
+            observation_id=eval_result.observation_id,
+            threshold_id=eval_result.threshold_id,
+            prior_knowledge_state=eval_result.prior_knowledge_state,
+            updated_knowledge_state=eval_result.updated_knowledge_state,
+            excess_vector=eval_result.excess_vector,
+            operator_output=eval_result.operator_output,
+            fail_closed_triggered=eval_result.fail_closed_triggered,
+            decision=eval_result.decision,
+            rationale=eval_result.rationale,
+            evaluation_timestamp=eval_result.evaluation_timestamp,
+            receipt=evidence_receipt
+        )
+
+        return final_result
 

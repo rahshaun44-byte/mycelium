@@ -29,6 +29,11 @@ from typing import Any, Dict, List, Optional, Tuple, Iterator
 
 from sentinel.learning.truth_equation import (
     EpistemicTier,
+    EpistemicState,
+    STATE_TO_TIER,
+    TIER_TO_STATE,
+    validate_epistemic_transition,
+    MultiAxisIndependenceValidator,
     ObservationVector,
     NoiseCalibrationThreshold,
     KnowledgeState,
@@ -208,16 +213,43 @@ class EpistemicLedger:
             conn.commit()
         return observation.observation_id
 
+    def propose_claim(
+        self,
+        claim_id: str,
+        domain: str,
+        hypothesis: str,
+        proposer_role: str = "untrusted_ai"
+    ) -> KnowledgeState:
+        """
+        P0.1: Untrusted proposal interface.
+        Proposals from AI / exploratory agents always initialize in DISCOVERED (TIER_3_EXPLORATORY).
+        Cannot specify tier or self-promote.
+        """
+        return self.initialize_claim(
+            claim_id=claim_id,
+            domain=domain,
+            initial_tier=EpistemicTier.TIER_3_EXPLORATORY,
+            initial_confidence=0.1,
+            proposer_role=proposer_role
+        )
+
     def initialize_claim(
         self,
         claim_id: str,
         domain: str,
         initial_tier: EpistemicTier = EpistemicTier.TIER_3_EXPLORATORY,
-        initial_confidence: float = 0.1
+        initial_confidence: float = 0.1,
+        proposer_role: str = "trusted_internal"
     ) -> KnowledgeState:
         """
         Initializes an exploratory conjecture claim in the ledger.
+        Fail-closed authorization: Untrusted proposers cannot directly initialize Tier 1 or Tier 2 claims.
         """
+        if proposer_role in ("untrusted_ai", "qial-exploratory-agent", "ai_model", "untrusted") and initial_tier in (EpistemicTier.TIER_1_VERIFIED, EpistemicTier.TIER_2_PROVISIONAL):
+            raise PermissionError(
+                f"Authority violation: Untrusted proposer '{proposer_role}' cannot directly initialize claim '{claim_id}' in tier '{initial_tier.value}'. All claims must originate in DISCOVERED / TIER_3_EXPLORATORY."
+            )
+
         now = time.time()
         base_state = KnowledgeState(
             claim_id=claim_id,
@@ -264,6 +296,129 @@ class EpistemicLedger:
             conn.commit()
         return state
 
+    def transition_claim_state(
+        self,
+        claim_id: str,
+        target_state: EpistemicState,
+        caller_role: str = "sentinel_core"
+    ) -> KnowledgeState:
+        """
+        P0.1: Strictly validated state transitions.
+        Enforces DISCOVERED -> VALIDATED -> RATIFIED and -> FALSIFIED/SUPERSEDED.
+        """
+        claim = self.get_claim(claim_id)
+        if not claim:
+            raise KeyError(f"Claim '{claim_id}' not found in ledger.")
+
+        current_state = TIER_TO_STATE[claim.tier]
+        validate_epistemic_transition(current_state, target_state, caller_role=caller_role)
+
+        target_tier = STATE_TO_TIER[target_state]
+        now = time.time()
+        updated_state = KnowledgeState(
+            claim_id=claim.claim_id,
+            domain=claim.domain,
+            tier=target_tier,
+            confidence=claim.confidence,
+            verified_replications=claim.verified_replications,
+            counter_examples=claim.counter_examples,
+            last_verified_timestamp=now,
+            state_hash="",
+            history_chain_hash=claim.history_chain_hash
+        )
+        s_hash = updated_state.compute_state_hash()
+        final_state = KnowledgeState(
+            claim_id=updated_state.claim_id,
+            domain=updated_state.domain,
+            tier=updated_state.tier,
+            confidence=updated_state.confidence,
+            verified_replications=updated_state.verified_replications,
+            counter_examples=updated_state.counter_examples,
+            last_verified_timestamp=updated_state.last_verified_timestamp,
+            state_hash=s_hash,
+            history_chain_hash=claim.history_chain_hash
+        )
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            UPDATE knowledge_states
+            SET tier = ?, last_verified_timestamp = ?, state_hash = ?
+            WHERE claim_id = ?;
+            """, (
+                final_state.tier.value,
+                final_state.last_verified_timestamp,
+                final_state.state_hash,
+                final_state.claim_id
+            ))
+            conn.commit()
+        return final_state
+
+    def ratify_claim(
+        self,
+        claim_id: str,
+        witness_proof: Dict[str, Any],
+        caller_role: str = "sentinel_core"
+    ) -> KnowledgeState:
+        """
+        P0.1: Separate ratification interface.
+        Requires caller authority, verified replications >= 2, and current state VALIDATED.
+        """
+        if caller_role not in ("sentinel_core", "authorized_witness", "operator_attested"):
+            raise PermissionError(
+                f"Authority violation: Caller role '{caller_role}' lacks authority to ratify claims."
+            )
+
+        claim = self.get_claim(claim_id)
+        if not claim:
+            raise KeyError(f"Claim '{claim_id}' not found in ledger.")
+
+        current_state = TIER_TO_STATE[claim.tier]
+        if current_state != EpistemicState.VALIDATED:
+            raise PermissionError(
+                f"Ratification rejected: Claim '{claim_id}' is in state '{current_state.value}'. "
+                f"Only claims in VALIDATED state can be ratified."
+            )
+
+        if claim.verified_replications < 2:
+            raise PermissionError(
+                f"Ratification rejected: Claim '{claim_id}' has {claim.verified_replications} verified replications. "
+                f"Ratification requires at least 2 independent verified replications."
+            )
+
+        if not witness_proof or not isinstance(witness_proof, dict):
+            raise PermissionError("Ratification rejected: Missing witness proof or cryptographic attestation.")
+
+        return self.transition_claim_state(
+            claim_id=claim_id,
+            target_state=EpistemicState.RATIFIED,
+            caller_role=caller_role
+        )
+
+    def get_last_observation_for_claim(self, claim_id: str) -> Optional[ObservationVector]:
+        """
+        Retrieves the most recent observation associated with a claim.
+        """
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            SELECT o.observation_id, o.domain, o.metrics_json, o.raw_payload_hash, o.timestamp, o.provenance_json
+            FROM truth_evaluations t
+            JOIN raw_observations o ON t.observation_id = o.observation_id
+            WHERE t.claim_id = ?
+            ORDER BY t.sequence_id DESC LIMIT 1;
+            """, (claim_id,))
+            row = cur.fetchone()
+            if not row:
+                return None
+            return ObservationVector(
+                observation_id=row[0],
+                domain=row[1],
+                metrics=json.loads(row[2]),
+                raw_payload_hash=row[3],
+                timestamp=row[4],
+                provenance=json.loads(row[5])
+            )
+
     def get_claim(self, claim_id: str) -> Optional[KnowledgeState]:
         with self._get_connection() as conn:
             cur = conn.cursor()
@@ -291,13 +446,18 @@ class EpistemicLedger:
         self,
         claim_id: str,
         observation: ObservationVector,
-        threshold: NoiseCalibrationThreshold
+        threshold: NoiseCalibrationThreshold,
+        prior_observation: Optional[ObservationVector] = None
     ) -> TruthEvaluationResult:
         """
         Executes y = f(x - h) + k deterministically and records the append-only transition.
         """
         # Ensure threshold is pre-registered
         self.register_threshold(threshold)
+
+        # Retrieve prior observation before recording current observation
+        if prior_observation is None:
+            prior_observation = self.get_last_observation_for_claim(claim_id)
 
         # Record observation
         self.record_observation(observation)
@@ -306,8 +466,8 @@ class EpistemicLedger:
         if not claim:
             claim = self.initialize_claim(claim_id, observation.domain)
 
-        # Evaluate y = f(x - h) + k
-        eval_result = self.evaluator.evaluate(claim, observation, threshold)
+        # Evaluate y = f(x - h) + k with multi-axis independence validation
+        eval_result = self.evaluator.evaluate(claim, observation, threshold, prior_observation=prior_observation)
 
         # Insert into append-only cryptographic chain
         with self._get_connection() as conn:

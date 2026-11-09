@@ -14,6 +14,14 @@ from sentinel.science.experiment_orchestrator import (
     ScientificDiscoveryRecord,
     ScientificExperimentOrchestrator,
 )
+from sentinel.science.golden_ratio_research import (
+    ResponseOperatorType,
+    PhiComparisonRecord,
+    GoldenRatioResearchEngine,
+    phi_nonlinear_operator,
+    standard_sigmoid_operator,
+    linear_piecewise_operator,
+)
 
 __all__ = [
     "HypothesisType",
@@ -23,4 +31,10 @@ __all__ = [
     "ScientificHypothesisEngine",
     "ScientificDiscoveryRecord",
     "ScientificExperimentOrchestrator",
+    "ResponseOperatorType",
+    "PhiComparisonRecord",
+    "GoldenRatioResearchEngine",
+    "phi_nonlinear_operator",
+    "standard_sigmoid_operator",
+    "linear_piecewise_operator",
 ]

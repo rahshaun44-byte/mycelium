@@ -51,8 +51,8 @@
     "pqc-immune-daemon/membrane_health.rego": {
       "assurance_level": "QF-A2",
       "description": "Source Rego membrane policy",
-      "sha256": "1582c5ccf2a9d2cbeaff03d174e983b54d82609c6c0d6fbb9c6b680292a1e337",
-      "size_bytes": 9778
+      "sha256": "e2e45401b3937bf63a195343ca792f4f4550684c53f78e6aff0f8b367d79d4fe",
+      "size_bytes": 9732
     },
     "pqc-immune-daemon/membrane_health_test.rego": {
       "assurance_level": "QF-A1",
@@ -104,12 +104,12 @@
       "fips_203_strict": true
     },
     "source": {
-      "branch": "main",
-      "commit": "936b5a082f11bdaaadce7c324fb27b24e2f5c24d",
+      "branch": "feature/sentinel-hardware-ai-v0.4.0",
+      "commit": "a14a622685c7aa3605d7c5f82df6e3e77563ca1f",
       "dirty_working_tree": true,
       "repository": "quantumflex"
     },
-    "timestamp_utc": "2026-11-07T08:05:58.379161+00:00"
+    "timestamp_utc": "2026-11-09T02:47:29.807673+00:00"
   },
   "predicate_type": "https://slsa.dev/provenance/v1",
   "schema_version": "2.2.0",
