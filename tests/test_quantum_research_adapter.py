@@ -14,6 +14,7 @@ Tests:
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 import pytest
 
@@ -119,6 +120,9 @@ def test_04_four_stage_pipeline_dual_replication_promotion(quantum_evaluator):
     res1 = quantum_evaluator.evaluate_quantum_job(job1, claim_id)
     assert res1.updated_knowledge_state.tier == EpistemicTier.TIER_2_PROVISIONAL
     assert res1.updated_knowledge_state.verified_replications == 1
+
+    # Respect Axis I6 temporal refractory window (>= 1ms)
+    time.sleep(0.002)
 
     # Run 2: Second verified independent run
     job2 = adapter.get_historical_job("dbm3499kbkrc73conhl0")

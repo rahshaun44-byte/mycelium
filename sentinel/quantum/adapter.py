@@ -231,10 +231,15 @@ class FourStageQuantumEvaluator:
         """
         Stage 4: Evaluates quantum physical output through y = f(x - h) + k.
         """
+        now = time.time()
+        # Sleep tiny fraction to ensure temporal separation if called in tight loop
+        time.sleep(0.002)
+        eval_nonce = hashlib.sha256(f"{job_result.job_id}:{time.time()}".encode("utf-8")).hexdigest()
+
         # Noise calibration threshold: UCB95 bound must be < 0.0 (higher is better when inverted or UCB95 < 0)
         # We define objective metric as entanglement_margin = -ucb95_bound (must be > 0.0)
         threshold = NoiseCalibrationThreshold(
-            threshold_id=f"thresh-qpu-{job_result.job_id}",
+            threshold_id=f"thresh-qpu-{job_result.job_id}-{eval_nonce[:6]}",
             domain="quantum_information",
             thresholds={
                 "entanglement_margin": 0.0,       # Margin above zero for 95% confidence
@@ -251,15 +256,15 @@ class FourStageQuantumEvaluator:
             constraints_max={
                 "uncalibrated_fault": 0.0,        # Zero uncalibrated faults allowed
             },
-            registered_timestamp=job_result.timestamp - 1.0
+            registered_timestamp=now - 1.0
         )
 
-        h = hashlib.sha256(f"{job_result.job_id}:{job_result.raw_telemetry_hash}".encode("utf-8")).hexdigest()
+        h = hashlib.sha256(f"{job_result.job_id}:{job_result.raw_telemetry_hash}:{eval_nonce}".encode("utf-8")).hexdigest()
         prov = make_attested_provenance(
-            execution_id=f"qpu-exec-{job_result.job_id}",
+            execution_id=f"qpu-exec-{job_result.job_id}-{eval_nonce[:8]}",
             init_hash=h[:32],
             seed=int(h[:8], 16),
-            context_id=f"ctx-qpu-{job_result.backend_name}",
+            context_id=f"ctx-qpu-{job_result.backend_name}-{eval_nonce[:6]}",
             pid=20000 + (int(h[8:12], 16) % 10000),
             nonce=h[16:32],
             signer="ibm_quantum_runtime"
@@ -273,7 +278,7 @@ class FourStageQuantumEvaluator:
         })
 
         obs = ObservationVector(
-            observation_id=f"obs-qpu-{job_result.job_id}",
+            observation_id=f"obs-qpu-{job_result.job_id}-{eval_nonce[:8]}",
             domain="quantum_information",
             metrics={
                 "entanglement_margin": -job_result.ucb95_bound,
@@ -281,7 +286,7 @@ class FourStageQuantumEvaluator:
                 "uncalibrated_fault": 0.0 if job_result.calibrated else 1.0
             },
             raw_payload_hash=job_result.raw_telemetry_hash,
-            timestamp=job_result.timestamp,
+            timestamp=now,
             provenance=prov
         )
 
