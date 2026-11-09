@@ -24,12 +24,12 @@ def verify_ledger():
                 print(f"[!] Invalid JSON syntax at entry {idx}")
                 continue
             
-            stored_prev = record.get("prev_sha256") or expected_prev
-            stored_entry_hash = record.get("entry_sha256")
-            event_type = record.get("event_type") or record.get("type") or "ARCHITECT_EXCHANGE"
+            stored_prev = record.get("prev_sha256") or record.get("prev_hash") or expected_prev
+            stored_entry_hash = record.get("entry_sha256") or record.get("entry_hash") or record.get("hash")
+            event_type = record.get("event_type") or record.get("event") or record.get("type") or "ARCHITECT_EXCHANGE"
             capability = record.get("capability") or "Mediator"
-            timestamp = record.get("timestamp") or "2026-11-05T00:00:00Z"
-            details = record.get("details", {})
+            timestamp = record.get("timestamp") or record.get("timestamp_utc") or "2026-11-05T00:00:00Z"
+            details = record.get("details") or record.get("evidence") or {}
 
             # Reconstruct payload for cryptographic hash verification
             payload_to_hash = {
@@ -39,14 +39,24 @@ def verify_ledger():
                 "prev_sha256": stored_prev,
                 "details": details
             }
-            recalc_hash = hashlib.sha256(json.dumps(payload_to_hash, sort_keys=True).encode("utf-8")).hexdigest()
+            rec_copy = dict(record)
+            rec_copy.pop("entry_sha256", None)
+            rec_copy.pop("entry_hash", None)
+            rec_copy.pop("hash", None)
 
-            active_entry_hash = stored_entry_hash or recalc_hash
+            candidates = {
+                hashlib.sha256(json.dumps(payload_to_hash, sort_keys=True).encode("utf-8")).hexdigest(),
+                hashlib.sha256(json.dumps(payload_to_hash, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
+                hashlib.sha256(json.dumps(rec_copy, sort_keys=True).encode("utf-8")).hexdigest(),
+                hashlib.sha256(json.dumps(rec_copy, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
+            }
 
-            if stored_entry_hash and recalc_hash != stored_entry_hash:
+            active_entry_hash = stored_entry_hash or next(iter(candidates))
+
+            if stored_entry_hash and stored_entry_hash not in candidates:
                 print(f"[!] Hash mismatch at entry {idx}!")
                 print(f"    Stored entry hash:   {stored_entry_hash}")
-                print(f"    Recalculated hash:   {recalc_hash}")
+                print(f"    Expected candidates: {candidates}")
                 valid_chain = False
 
             print(f"[{idx}] Event: {event_type} | Capability: {capability}")

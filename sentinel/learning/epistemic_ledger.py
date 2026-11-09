@@ -25,11 +25,16 @@ import os
 import time
 from pathlib import Path
 from contextlib import contextmanager
-from typing import Any, Dict, List, Optional, Tuple, Iterator
+from typing import Any, Dict, List, Optional, Tuple, Iterator, Union
 
 from sentinel.learning.truth_equation import (
     EpistemicTier,
     EpistemicState,
+    EpistemicCapability,
+    CapabilityToken,
+    resolve_capability,
+    SENTINEL_CORE_TOKEN,
+    AI_EXPLORATION_TOKEN,
     STATE_TO_TIER,
     TIER_TO_STATE,
     validate_epistemic_transition,
@@ -204,10 +209,10 @@ class EpistemicLedger:
             """, (
                 observation.observation_id,
                 observation.domain,
-                json.dumps(observation.metrics),
+                json.dumps(dict(observation.metrics)),
                 observation.raw_payload_hash,
                 observation.timestamp,
-                json.dumps(observation.provenance),
+                json.dumps(dict(observation.provenance) if observation.provenance else {}),
                 obs_hash
             ))
             conn.commit()
@@ -239,15 +244,20 @@ class EpistemicLedger:
         domain: str,
         initial_tier: EpistemicTier = EpistemicTier.TIER_3_EXPLORATORY,
         initial_confidence: float = 0.1,
-        proposer_role: str = "trusted_internal"
+        proposer_role: Union[CapabilityToken, str] = "trusted_internal"
     ) -> KnowledgeState:
         """
         Initializes an exploratory conjecture claim in the ledger.
-        Fail-closed authorization: Untrusted proposers cannot directly initialize Tier 1 or Tier 2 claims.
+        Fail-closed positive authorization: Requires explicit capabilities to initialize in Tier 1 or Tier 2.
         """
-        if proposer_role in ("untrusted_ai", "qial-exploratory-agent", "ai_model", "untrusted") and initial_tier in (EpistemicTier.TIER_1_VERIFIED, EpistemicTier.TIER_2_PROVISIONAL):
+        token = resolve_capability(proposer_role)
+        if initial_tier == EpistemicTier.TIER_1_VERIFIED and not token.has_capability(EpistemicCapability.RATIFY_CLAIM):
             raise PermissionError(
-                f"Authority violation: Untrusted proposer '{proposer_role}' cannot directly initialize claim '{claim_id}' in tier '{initial_tier.value}'. All claims must originate in DISCOVERED / TIER_3_EXPLORATORY."
+                f"Authority violation: Proposer '{token.principal_id}' lacks positive RATIFY_CLAIM capability to initialize claim '{claim_id}' in TIER_1_VERIFIED."
+            )
+        if initial_tier == EpistemicTier.TIER_2_PROVISIONAL and not token.has_capability(EpistemicCapability.TRANSITION_STATE):
+            raise PermissionError(
+                f"Authority violation: Proposer '{token.principal_id}' lacks positive TRANSITION_STATE capability to initialize claim '{claim_id}' in TIER_2_PROVISIONAL."
             )
 
         now = time.time()
@@ -300,7 +310,7 @@ class EpistemicLedger:
         self,
         claim_id: str,
         target_state: EpistemicState,
-        caller_role: str = "sentinel_core"
+        caller_role: Union[CapabilityToken, str] = SENTINEL_CORE_TOKEN
     ) -> KnowledgeState:
         """
         P0.1: Strictly validated state transitions.
@@ -357,15 +367,17 @@ class EpistemicLedger:
         self,
         claim_id: str,
         witness_proof: Dict[str, Any],
-        caller_role: str = "sentinel_core"
+        caller_role: Union[CapabilityToken, str] = SENTINEL_CORE_TOKEN
     ) -> KnowledgeState:
         """
         P0.1: Separate ratification interface.
         Requires caller authority, verified replications >= 2, and current state VALIDATED.
+        Verifies that no supporting evidence relies on synthetic fallback provenance.
         """
-        if caller_role not in ("sentinel_core", "authorized_witness", "operator_attested"):
+        token = resolve_capability(caller_role)
+        if not token.has_capability(EpistemicCapability.RATIFY_CLAIM):
             raise PermissionError(
-                f"Authority violation: Caller role '{caller_role}' lacks authority to ratify claims."
+                f"Authority violation: Principal '{token.principal_id}' lacks positive RATIFY_CLAIM capability to ratify claims."
             )
 
         claim = self.get_claim(claim_id)
@@ -388,10 +400,26 @@ class EpistemicLedger:
         if not witness_proof or not isinstance(witness_proof, dict):
             raise PermissionError("Ratification rejected: Missing witness proof or cryptographic attestation.")
 
+        # Authenticity audit: All observations supporting this claim must have authentic attestation receipts
+        with self._get_connection() as conn:
+            cur = conn.cursor()
+            cur.execute("""
+            SELECT o.provenance_json FROM truth_evaluations t
+            JOIN raw_observations o ON t.observation_id = o.observation_id
+            WHERE t.claim_id = ?;
+            """, (claim_id,))
+            rows = cur.fetchall()
+            for r in rows:
+                p = json.loads(r[0])
+                if p.get("synthetic_fallback") is True or not p.get("attested", False):
+                    raise PermissionError(
+                        f"Ratification rejected: Observation history for claim '{claim_id}' contains unauthenticated or synthetic fallback provenance."
+                    )
+
         return self.transition_claim_state(
             claim_id=claim_id,
             target_state=EpistemicState.RATIFIED,
-            caller_role=caller_role
+            caller_role=token
         )
 
     def get_last_observation_for_claim(self, claim_id: str) -> Optional[ObservationVector]:

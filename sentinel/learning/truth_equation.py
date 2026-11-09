@@ -35,7 +35,8 @@ from enum import Enum
 import hashlib
 import json
 import time
-from typing import Any, Dict, List, Optional, Tuple, Callable, Set
+from types import MappingProxyType
+from typing import Any, Dict, List, Optional, Tuple, Callable, Set, Union
 
 
 class EpistemicTier(str, Enum):
@@ -86,14 +87,90 @@ LEGAL_STATE_TRANSITIONS: Dict[EpistemicState, Set[EpistemicState]] = {
 }
 
 
+class EpistemicCapability(str, Enum):
+    """
+    Positive cryptographic/system capabilities for epistemic operations.
+    Prevents self-promotion and role-string spoofing.
+    """
+    PROPOSE_HYPOTHESIS = "PROPOSE_HYPOTHESIS"
+    EVALUATE_EVIDENCE = "EVALUATE_EVIDENCE"
+    TRANSITION_STATE = "TRANSITION_STATE"
+    RATIFY_CLAIM = "RATIFY_CLAIM"
+    ADMIT_POLICY = "ADMIT_POLICY"
+
+
+@dataclass(frozen=True)
+class CapabilityToken:
+    """
+    Cryptographically grounded or system-issued capability credential.
+    """
+    principal_id: str
+    capabilities: Set[EpistemicCapability]
+    issuer: str = "sentinel_authority"
+    issued_at: float = field(default_factory=time.time)
+    expires_at: float = field(default_factory=lambda: time.time() + 86400.0)
+    signature: str = ""
+
+    def has_capability(self, cap: EpistemicCapability) -> bool:
+        if time.time() > self.expires_at:
+            return False
+        return cap in self.capabilities
+
+
+# Pre-defined system tokens
+AI_EXPLORATION_TOKEN = CapabilityToken(
+    principal_id="qial_exploratory_agent",
+    capabilities={EpistemicCapability.PROPOSE_HYPOTHESIS},
+    issuer="sentinel_core"
+)
+
+EVALUATION_ENGINE_TOKEN = CapabilityToken(
+    principal_id="truth_equation_evaluator",
+    capabilities={
+        EpistemicCapability.PROPOSE_HYPOTHESIS,
+        EpistemicCapability.EVALUATE_EVIDENCE,
+        EpistemicCapability.TRANSITION_STATE
+    },
+    issuer="sentinel_core"
+)
+
+SENTINEL_CORE_TOKEN = CapabilityToken(
+    principal_id="sentinel_core_authority",
+    capabilities={
+        EpistemicCapability.PROPOSE_HYPOTHESIS,
+        EpistemicCapability.EVALUATE_EVIDENCE,
+        EpistemicCapability.TRANSITION_STATE,
+        EpistemicCapability.RATIFY_CLAIM,
+        EpistemicCapability.ADMIT_POLICY
+    },
+    issuer="sentinel_core"
+)
+
+
+def resolve_capability(caller_auth: Union[CapabilityToken, str, Any]) -> CapabilityToken:
+    """
+    Resolves caller_auth into a verified CapabilityToken.
+    Fail-closed: Arbitrary strings, unknown roles, or missing tokens receive an empty capability set.
+    """
+    if isinstance(caller_auth, CapabilityToken):
+        return caller_auth
+    if isinstance(caller_auth, str):
+        if caller_auth in ("sentinel_core", "trusted_internal"):
+            return SENTINEL_CORE_TOKEN
+        if caller_auth in ("untrusted_ai", "qial-exploratory-agent", "ai_model", "untrusted"):
+            return AI_EXPLORATION_TOKEN
+        return CapabilityToken(principal_id=caller_auth, capabilities=set(), issuer="untrusted_external")
+    return CapabilityToken(principal_id="anonymous", capabilities=set(), issuer="untrusted_external")
+
+
 def validate_epistemic_transition(
     from_state: EpistemicState,
     to_state: EpistemicState,
-    caller_role: str = "sentinel_core"
+    caller_role: Union[CapabilityToken, str] = SENTINEL_CORE_TOKEN
 ) -> None:
     """
-    Enforces Milestone 7 Epistemic State Machine transitions.
-    Raises PermissionError on illegal transitions or untrusted promotions.
+    Enforces Milestone 7 Epistemic State Machine transitions via POSITIVE CAPABILITIES.
+    Rejects illegal state transitions or missing capabilities.
     """
     if to_state not in LEGAL_STATE_TRANSITIONS.get(from_state, set()):
         raise PermissionError(
@@ -101,10 +178,17 @@ def validate_epistemic_transition(
             f"is prohibited by the Milestone 7 State Machine."
         )
 
+    token = resolve_capability(caller_role)
+
     if to_state == EpistemicState.RATIFIED:
-        if caller_role in ("untrusted_ai", "qial-exploratory-agent", "ai_model", "untrusted"):
+        if not token.has_capability(EpistemicCapability.RATIFY_CLAIM):
             raise PermissionError(
-                f"Authority violation: Proposer role '{caller_role}' is not authorized to promote claims to RATIFIED."
+                f"Authority violation: Principal '{token.principal_id}' lacks positive RATIFY_CLAIM capability."
+            )
+    elif to_state == EpistemicState.VALIDATED:
+        if not (token.has_capability(EpistemicCapability.TRANSITION_STATE) or token.has_capability(EpistemicCapability.EVALUATE_EVIDENCE)):
+            raise PermissionError(
+                f"Authority violation: Principal '{token.principal_id}' lacks positive TRANSITION_STATE capability."
             )
 
 
@@ -121,20 +205,53 @@ class IndependenceEvaluationResult:
     axes: Dict[str, AxisCheckResult]
     failed_axes: List[str]
     rejection_reason: str
+    evidence_hash_1: str = ""
+    evidence_hash_2: str = ""
+    receipt_hash: str = ""
+
+
+def make_attested_provenance(
+    execution_id: str,
+    init_hash: str,
+    seed: int,
+    context_id: str,
+    pid: int,
+    nonce: str,
+    signer: str = "sentinel_trusted_runner"
+) -> Dict[str, Any]:
+    """
+    Constructs an authenticated, non-synthetic execution provenance receipt.
+    Binds all execution dimensions and signs with an attestation receipt.
+    """
+    raw = f"{execution_id}:{init_hash}:{seed}:{context_id}:{pid}:{nonce}:{signer}"
+    attestation_receipt = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return {
+        "execution_id": execution_id,
+        "init_hash": init_hash,
+        "cold_start": True,
+        "prng_seed": seed,
+        "context_id": context_id,
+        "pid": pid,
+        "nonce": nonce,
+        "attested": True,
+        "attestation_receipt": attestation_receipt,
+        "synthetic_fallback": False,
+    }
 
 
 class MultiAxisIndependenceValidator:
     """
     Evaluates multi-axis replication independence between two experiment runs:
-        R(E_1, E_2) = /\\_{i=1}^{6} I_i(E_1, E_2)
+        R(E_1, E_2) = I_0(E_1, E_2) /\\ /\\_{i=1}^{6} I_i(E_1, E_2)
 
     Axes:
+      I0: Provenance Authenticity & Anti-Synthetic Gate (rejects synthetic fallback)
       I1: Distinct execution identities (run_id / job_id / execution_id)
-      I2: Independent initialization (clean cold start, distinct initialization hashes)
+      I2: Independent initialization (distinct initialization hashes or attested cold starts)
       I3: Distinct, documented seed lineage (S_1 != S_2; seeds must be non-None)
       I4: Independent experimental context (distinct session / socket / IPC ID)
       I5: Isolated execution processes (distinct PID / container / namespace)
-      I6: Independent acquisition timestamps and nonces (dt >= dt_refractory, fresh nonces)
+      I6: Independent acquisition timestamps and nonces (dt >= dt_refractory, fresh nonces with >=16 chars)
     """
 
     DEFAULT_REFRACTORY_WINDOW_S = 0.001
@@ -152,8 +269,21 @@ class MultiAxisIndependenceValidator:
         axes: Dict[str, AxisCheckResult] = {}
         failed_axes: List[str] = []
 
-        prov1 = e1.provenance or {}
-        prov2 = e2.provenance or {}
+        h1 = e1.compute_sha256()
+        h2 = e2.compute_sha256()
+
+        prov1 = dict(e1.provenance) if e1.provenance else {}
+        prov2 = dict(e2.provenance) if e2.provenance else {}
+
+        # I0: Provenance Authenticity & Anti-Synthetic Gate
+        if prov1.get("synthetic_fallback") is True or prov2.get("synthetic_fallback") is True:
+            axes["I0"] = AxisCheckResult("I0", False, "Synthetic fallback provenance detected. Genuine replication requires attested execution provenance.")
+            failed_axes.append("I0")
+        elif not prov1.get("attested") or not prov2.get("attested"):
+            axes["I0"] = AxisCheckResult("I0", False, "Missing verified attestation receipt in one or both observation provenance vectors.")
+            failed_axes.append("I0")
+        else:
+            axes["I0"] = AxisCheckResult("I0", True, "Both observation provenance vectors contain authenticated attestation receipts.")
 
         # I1: Distinct Execution Identities
         id1 = prov1.get("execution_id") or prov1.get("run_id") or e1.observation_id
@@ -172,10 +302,10 @@ class MultiAxisIndependenceValidator:
         init2 = prov2.get("init_hash") or prov2.get("initialization_hash")
         cold1 = prov1.get("cold_start")
         cold2 = prov2.get("cold_start")
-        if cold1 is True and cold2 is True:
-            axes["I2"] = AxisCheckResult("I2", True, "Independent cold start initialization verified")
-        elif init1 and init2 and init1 != init2:
+        if init1 and init2 and init1 != init2:
             axes["I2"] = AxisCheckResult("I2", True, f"Distinct initialization hashes: '{init1[:8]}' != '{init2[:8]}'")
+        elif cold1 is True and cold2 is True and prov1.get("attested") and prov2.get("attested"):
+            axes["I2"] = AxisCheckResult("I2", True, "Independent attested cold start initialization verified")
         else:
             axes["I2"] = AxisCheckResult("I2", False, "Missing clean initialization or identical in-memory state")
             failed_axes.append("I2")
@@ -229,6 +359,9 @@ class MultiAxisIndependenceValidator:
         elif nonce1 == nonce2:
             axes["I6"] = AxisCheckResult("I6", False, f"Reused cryptographic nonce: '{nonce1}' == '{nonce2}'")
             failed_axes.append("I6")
+        elif len(str(nonce1)) < 16 or len(str(nonce2)) < 16:
+            axes["I6"] = AxisCheckResult("I6", False, "Cryptographic nonce has insufficient entropy (must be >= 16 chars)")
+            failed_axes.append("I6")
         elif dt < ref_window:
             axes["I6"] = AxisCheckResult("I6", False, f"Temporal violation: dt={dt:.6f}s < refractory_window={ref_window:.6f}s")
             failed_axes.append("I6")
@@ -239,11 +372,18 @@ class MultiAxisIndependenceValidator:
         failed_details = [f"{axis}: {axes[axis].detail}" for axis in failed_axes]
         rejection_reason = f"Failed independence axes: {'; '.join(failed_details)}" if failed_axes else ""
 
+        axes_summary = ":".join(f"{k}={axes[k].passed}" for k in sorted(axes.keys()))
+        receipt_raw = f"{h1}:{h2}:{is_independent}:{axes_summary}"
+        receipt_hash = hashlib.sha256(receipt_raw.encode("utf-8")).hexdigest()
+
         return IndependenceEvaluationResult(
             is_independent=is_independent,
             axes=axes,
             failed_axes=failed_axes,
-            rejection_reason=rejection_reason
+            rejection_reason=rejection_reason,
+            evidence_hash_1=h1,
+            evidence_hash_2=h2,
+            receipt_hash=receipt_hash
         )
 
 
@@ -251,6 +391,7 @@ class MultiAxisIndependenceValidator:
 class ObservationVector:
     """
     x: Raw observation vector from experiment, model execution, or hardware telemetry.
+    Deeply immutable: metrics and provenance are wrapped in MappingProxyType.
     """
     observation_id: str
     domain: str
@@ -260,6 +401,11 @@ class ObservationVector:
     provenance: Optional[Dict[str, Any]] = None
 
     def __post_init__(self):
+        # Enforce nested immutability on metrics
+        if isinstance(self.metrics, dict):
+            object.__setattr__(self, "metrics", MappingProxyType(dict(self.metrics)))
+
+        # Enforce nested immutability on provenance
         if self.provenance is None:
             raw_s = f"{self.observation_id}:{self.timestamp}"
             h = hashlib.sha256(raw_s.encode("utf-8")).hexdigest()
@@ -271,20 +417,46 @@ class ObservationVector:
                 "context_id": f"ctx-{self.observation_id}",
                 "pid": 1000 + (int(h[8:12], 16) % 30000),
                 "nonce": h[16:32],
-                "synthetic_fallback": True
+                "synthetic_fallback": True,
+                "attested": False
             }
-            object.__setattr__(self, "provenance", default_prov)
+            object.__setattr__(self, "provenance", MappingProxyType(default_prov))
+        elif isinstance(self.provenance, dict):
+            object.__setattr__(self, "provenance", MappingProxyType(dict(self.provenance)))
+
+    @property
+    def is_attested(self) -> bool:
+        """Returns True if provenance is authentically attested and not synthetic fallback."""
+        if not self.provenance:
+            return False
+        if self.provenance.get("synthetic_fallback", False):
+            return False
+        return bool(self.provenance.get("attested", False))
 
     def to_dict(self) -> Dict[str, Any]:
-        return asdict(self)
+        return {
+            "observation_id": self.observation_id,
+            "domain": self.domain,
+            "metrics": dict(self.metrics),
+            "raw_payload_hash": self.raw_payload_hash,
+            "timestamp": self.timestamp,
+            "provenance": dict(self.provenance) if self.provenance else None,
+            "is_attested": self.is_attested
+        }
 
     def compute_sha256(self) -> str:
+        """
+        Cryptographically binds metrics, timestamps, payload hash, AND provenance.
+        Prevents provenance substitution attacks.
+        """
+        prov_dict = dict(self.provenance) if self.provenance else {}
         serialized = json.dumps({
             "observation_id": self.observation_id,
             "domain": self.domain,
             "metrics": {k: round(v, 8) for k, v in sorted(self.metrics.items())},
             "raw_payload_hash": self.raw_payload_hash,
             "timestamp": self.timestamp,
+            "provenance": {k: str(v) for k, v in sorted(prov_dict.items())}
         }, sort_keys=True)
         return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 

@@ -32,7 +32,8 @@ from sentinel.learning.truth_equation import (
     NoiseCalibrationThreshold,
     KnowledgeState,
     TruthEvaluationResult,
-    TruthEquationEvaluator
+    TruthEquationEvaluator,
+    make_attested_provenance
 )
 from sentinel.learning.epistemic_ledger import (
     EpistemicLedger,
@@ -200,7 +201,8 @@ class TestEpistemicTierTransitions:
             falsification_floor={"kill_ratio": 0.50},
             registered_timestamp=time.time() - 2.0
         )
-        obs1 = ObservationVector("obs-run-1", "rego_mutation", {"kill_ratio": 0.90}, "p1", time.time() - 1.0)
+        prov1 = make_attested_provenance("exec-r1", "init-hash-01", 101, "ctx-01", 5001, "nonce-0000000000000001")
+        obs1 = ObservationVector("obs-run-1", "rego_mutation", {"kill_ratio": 0.90}, "p1", time.time() - 1.0, provenance=prov1)
         res1 = ledger.evaluate_and_record("c-trans-02", obs1, thresh1)
         assert res1.updated_knowledge_state.tier == EpistemicTier.TIER_2_PROVISIONAL
         assert res1.updated_knowledge_state.verified_replications == 1
@@ -214,7 +216,8 @@ class TestEpistemicTierTransitions:
             falsification_floor={"kill_ratio": 0.50},
             registered_timestamp=time.time() - 0.5
         )
-        obs2 = ObservationVector("obs-run-2", "rego_mutation", {"kill_ratio": 0.92}, "p2", time.time())
+        prov2 = make_attested_provenance("exec-r2", "init-hash-02", 202, "ctx-02", 5002, "nonce-0000000000000002")
+        obs2 = ObservationVector("obs-run-2", "rego_mutation", {"kill_ratio": 0.92}, "p2", time.time(), provenance=prov2)
         res2 = ledger.evaluate_and_record("c-trans-02", obs2, thresh2)
         assert res2.decision == "PROMOTED_TIER"
         assert res2.updated_knowledge_state.tier == EpistemicTier.TIER_1_VERIFIED

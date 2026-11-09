@@ -167,6 +167,9 @@ class ExperimentSandbox:
         fresh_nonce = hashlib.sha256(f"{exec_id}:{time.time()}:{os.getpid()}".encode()).hexdigest()[:16]
         seed = int(hashlib.sha256(exec_id.encode()).hexdigest()[:8], 16)
 
+        raw_attest = f"{exec_id}:{fresh_nonce}:{os.getpid()}"
+        attest_receipt = hashlib.sha256(raw_attest.encode()).hexdigest()
+
         authoritative_provenance = {
             "execution_id": exec_id,
             "proposal_id": proposal.proposal_id,
@@ -179,6 +182,9 @@ class ExperimentSandbox:
             "container_id": f"qial-sandbox-{exec_id}",
             "pid": os.getpid(),
             "nonce": fresh_nonce,
+            "attested": True,
+            "attestation_receipt": attest_receipt,
+            "synthetic_fallback": False,
             "model_discarded_claim": strip_authority_claims(proposal.model_predicted_metrics)
         }
 
