@@ -1,15 +1,15 @@
 {
-  "composite_digest": "286516db675425d5402bcbcc7f35d9d8574ae79da0b91adb12822cf753e7954a",
-  "created_at": 1794199809.7216105,
+  "composite_digest": "88ed8d30258e94bb3a111ac67b58c5dc58a9ef011ba77dc79214845cc907d290",
+  "created_at": 1794200022.1709154,
   "h_config": "45c7a0c397b556d4c4d457f8f3046aa272211f99fd95b576acb017639e1798cc",
   "h_env": "0bd1b8cae977cbaf001549829a399ed814c45a214414d0fee9e993341b324b35",
   "h_lockfile": "d85e15f5e2ba88e764ff6dea5acfc97d068995cc169ce398c35db98e5644619e",
   "h_runtime": "28fe6fc7c56575b1e9df578cfbe1bca221e40537caf40fd54a62c3a154d2cc64",
   "h_source": "723ffd5be5ecf5406a4c333ade8691f357a2ea89a3febbea708fbe3360435442",
-  "h_testsuite": "cf5b8fbc9355bb1bb4d641026d21970218627ed95c5faed5b53559b7bcf044e4",
+  "h_testsuite": "3a13006febf41f3ba8232e13f660c1318e407c473553c657d0804dcda2a97638",
   "key_id": "release-a5-ed25519-v1",
   "manifest_version": "1.0.0",
   "operator_id": "quantumflex-truth-evaluator-v1",
   "public_key_pin": "release/release_signing_key.pub",
-  "signature_b64": "1OrFy7DQsHwJbXvJzi+rlEGbrZxZtPT1tD3nogHvL1Wxcgd6pfqe2gE0wQUaIjXX5hkhCVbSHCho9UbVIEBmAA=="
+  "signature_b64": "4seQHw5NtgNN/k3CYUiPc0LTVCbGYtppJzp6766jy6zTf0N0tn4DztweUNqMWHFN6hvd/kXejGkCpcimrVWtCQ=="
 }

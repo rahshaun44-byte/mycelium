@@ -109,7 +109,6 @@ class LedgerCheckpointManager:
     ):
         self.ledger = ledger
         self.hardware_anchor_adapter = hardware_anchor_adapter or TPMCheckpointAnchor()
-        self.hardware_anchor_adapter = hardware_anchor_adapter
         if export_dir is None:
             self.export_dir = Path(ledger.db_path).parent / "checkpoints"
         else:
@@ -228,12 +227,6 @@ class LedgerCheckpointManager:
 
     def verify_checkpoint(
         self,
-        checkpoint: LedgerCheckpoint,
-        public_key: Optional[Union[ed25519.Ed25519PublicKey, Path, str]] = None,
-        require_hardware_anchor: bool = False,
-        live_nv_override: Optional[str] = None,
-        live_pcr_override: Optional[str] = None
-    ) -> Tuple[bool, str]:
         checkpoint: LedgerCheckpoint,
         public_key: Optional[Union[ed25519.Ed25519PublicKey, Path, str]] = None,
         require_hardware_anchor: bool = False,
