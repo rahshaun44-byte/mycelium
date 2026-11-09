@@ -278,3 +278,4 @@ def test_10_repeated_checkpoint_monotony(test_ledger, tmp_path, virtual_tpm):
 
     valid, _ = mgr.verify_checkpoint(chk2)
     assert valid is True
+

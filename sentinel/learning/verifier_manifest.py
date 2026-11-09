@@ -36,6 +36,7 @@ OPERATOR_SOURCE_FILES: List[str] = [
     "sentinel/learning/experiment_engine.py",
     "sentinel/learning/ledger_checkpoint.py",
     "sentinel/learning/verifier_manifest.py",
+    "sentinel/hardware/tpm_anchor.py",
 ]
 
 CONFIG_FILES: List[str] = [
@@ -44,6 +45,7 @@ CONFIG_FILES: List[str] = [
 
 TESTSUITE_FILES: List[str] = [
     "tests/test_milestone7_governance_gates.py",
+    "tests/test_hardware_anchor.py",
 ]
 
 

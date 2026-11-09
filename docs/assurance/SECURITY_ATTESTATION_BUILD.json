@@ -1,9 +1,9 @@
 {
   "$schema": "https://quantumflex.org/schemas/security-attestation-build-v1.json",
-  "attestation_timestamp": "2026-11-09T04:16:02.019770+00:00",
+  "attestation_timestamp": "2026-11-09T04:51:16.128988+00:00",
   "build_status": "APPROVED",
   "git": {
-    "commit": "a50e5d1d914ef3885e5cba79ba11d3a8a1eb010d",
+    "commit": "d6cd9dd841b82d99a13f62ca9ab0864bee057897",
     "branch": "feature/sentinel-hardware-ai-v0.4.0"
   },
   "environment": {
@@ -25,7 +25,7 @@
   },
   "verification_results": {
     "test_suite_exit_code": 0,
-    "test_summary": "133 passed in 51.39s",
+    "test_summary": "143 passed in 51.34s",
     "mutation_baseline_integrity": "PASS"
   },
   "manifest_hashes": {
@@ -41,6 +41,6 @@
     "signer_authority": "QuantumFlex Primary Verification Authority (Yoga 7)",
     "algorithm": "Ed25519",
     "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
-    "signature_hex": "50061a12550f058df10f64700b2d04c4fd745e2ff0bcd259d617001075c4a7633db78519c3ce890009302040af845686c95a167dc0d0e210de52e2916d5d4301"
+    "signature_hex": "a1e2aab931385eb72b1ea88388fb57f0535c694c1453d340a8ebb363e4dce3b432847225adccb97d6d5ae5b6ae7dc108a1cc2273f661252914e605cb9da7400b"
   }
 }
