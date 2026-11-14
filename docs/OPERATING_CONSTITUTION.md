@@ -4,7 +4,7 @@
 **Security Classification:** Sovereign Internal — Cryptographically Pinned  
 **Effective Date:** 2026-10-30  
 **Primary Principal:** Rahshaun Chambers (The Operator / Chief Architect)  
-**Target Topology:** `qfx-yoga` (Ubuntu 26.04.1 LTS, Pluton TPM 2.0), `qfx-pixel` (Pixel 11 Pro, Titan M2 StrongBox), `g6pro` (HP ProBook 450 G6)  
+**Target Topology:** `qfx-yoga` (Ubuntu 26.04.1 LTS, Pluton TPM 2.0), `qfx-pixel` (Pixel 11 Pro, Titan M3 StrongBox), `g6pro` (HP ProBook 450 G6, RETIRED_MAINTENANCE)  
 **Executable Enforcement:** [`sentinel/policies/operating_constitution.rego`](file:///home/quant/mycelium/sentinel/policies/operating_constitution.rego), [`sentinel/policies/operating_constitution.wasm`](file:///home/quant/mycelium/sentinel/policies/operating_constitution.wasm), [`src/operating_constitution.py`](file:///home/quant/mycelium/src/operating_constitution.py)  
 
 ---

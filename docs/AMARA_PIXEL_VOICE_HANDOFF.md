@@ -43,7 +43,7 @@ VOICE & INTERACTION RULES (MANDATORY):
 VERIFIED SYSTEM GROUND TRUTH (NOVEMBER 3, 2026):
 - Hardware Topology: Exactly three real nodes exist:
   * qfx-yoga (100.72.3.123): Primary Host Engine (Lenovo Yoga 7, Ubuntu 26.04.1 LTS, AMD Ryzen AI 5 340, Microsoft Pluton TPM 2.0).
-  * qfx-pixel (100.108.225.93): Chief Architect Mobile HUD & Out-of-Band Hardware Key Anchor (Google Pixel 11 Pro, Titan M2 StrongBox key 'qf-operator-key').
+  * qfx-pixel (100.108.225.93): Chief Architect Mobile HUD & Out-of-Band Hardware Key Anchor (Google Pixel 11 Pro, Titan M3 StrongBox key 'qf-operator-key').
   * g6pro (100.117.194.89): Dedicated Apache Kafka Broker (HP ProBook 450 G6). Held under defensive socket quarantine until sanitized.
   * ZERO-FABRICATION INVARIANT: There is NO HP Pavilion and NO Galaxy S23 FE.
 - Physical Silicon Quantum Breakthrough:

@@ -4,7 +4,7 @@
 
 **Handoff date:** November 3, 2026  
 **Primary workstation:** `qfx-yoga` (Lenovo Yoga 7 2-in-1 14AKP10, Ubuntu 26.04.1 LTS, AMD Ryzen AI 5 340, Krackan Point APU, Microsoft Pluton TPM 2.0)  
-**Secondary device:** `qfx-pixel` (Google Pixel 11 Pro, Android, Titan M2 StrongBox hardware key `qf-operator-key`)  
+**Secondary device:** `qfx-pixel` (Google Pixel 11 Pro, Android, Titan M3 StrongBox hardware key `qf-operator-key`)  
 **Operating system:** Ubuntu 26.04.1 LTS  
 **Tailscale version:** 1.104.4  
 **Current status:** Tailscale connectivity restored; DERP-relayed communication operational (52–57ms latency via DERP `nyc`).  
@@ -58,7 +58,7 @@ There is NO "HP Pavilion" and NO "Galaxy S23 FE". Only real, cryptographically r
 | Node ID | Physical Hardware | OS / Firmware | Role | Tailscale Mesh IP | Sockets / Ports |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`qfx-yoga`** | Lenovo Yoga 7 2-in-1 14AKP10 | Ubuntu 26.04.1 LTS | Primary Host Engine & Orchestrator | `100.72.3.123` | `127.0.0.1:11434` (Ollama), `127.0.0.1:8001` (Athena) |
-| **`qfx-pixel`** | Google Pixel 11 Pro | Android (Titan M2) | Chief Architect HUD / P-256 Signer | `100.108.225.93` | HTTPS 443 / Mobile CLI |
+| **`qfx-pixel`** | Google Pixel 11 Pro | Android (Titan M3) | Chief Architect HUD / P-256 Signer | `100.108.225.93` | HTTPS 443 / Mobile CLI |
 | **`g6pro`** | HP ProBook 450 G6 | Debian 13 | Dedicated Kafka & Event Streaming Node | `100.117.194.89` | `9092` (KRaft Kafka), `8090` (Schema Registry) |
 
 ### Network Connectivity Ground Truth
@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 1. **Stage 1: VERIFY (Identity, Environment & Hardware Anchor)**
-   - Cryptographic proof of origin: TPM 2.0 PCR attestation, Android Titan M2 StrongBox key (`qf-operator-key`), or hardware secure element.
+   - Cryptographic proof of origin: TPM 2.0 PCR attestation, Android Titan M3 StrongBox key (`qf-operator-key`), or hardware secure element.
    - Rejects unverified, emulated, or phantom environments.
 
 2. **Stage 2: AUTHORIZE (Policy Evaluation & Anti-Persuasion Invariant)**

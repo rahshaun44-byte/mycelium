@@ -69,7 +69,7 @@ When completing the online intake form, answer the underwriting questions with t
 ## IV. Post-Procurement Execution Checklist
 
 1. **Download Certificate of Insurance (COI):**
-   - Save PDF to `C:\Users\quant\QuantumFlex_Master_Vault\legal\FinallyFungus_COI_1M.pdf`.
+   - Save PDF to `/home/quant/QuantumFlex_Master_Vault/legal/QuantumFlex_Sovereign_COI_1M.pdf`.
 2. **Add Client as Certificate Holder:**
    - Once a defense subcontractor signs the MSA, generate a custom COI listing their company name as the *Certificate Holder* in your carrier portal (takes <60 seconds).
 3. **Attach to MSA Appendix B:**

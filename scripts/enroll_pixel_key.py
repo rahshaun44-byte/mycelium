@@ -28,8 +28,9 @@ from pathlib import Path
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
-PACKAGE = "com.quantumflex.cockpit"
-ACTIVITY = f"{PACKAGE}/.MainActivity"
+SENTINEL_PACKAGE = "com.quantumflex.sentinel"
+COCKPIT_PACKAGE = "com.quantumflex.cockpit"
+PACKAGE = SENTINEL_PACKAGE
 KEY_DESCRIPTION_OID = x509.ObjectIdentifier("1.3.6.1.4.1.11129.2.1.17")
 GOOGLE_ROOTS_URL = "https://android.googleapis.com/attestation/root"
 STRONGBOX = 2
@@ -37,6 +38,18 @@ STRONGBOX = 2
 
 def adb(serial, *args, capture=True):
     return subprocess.run(["adb", "-s", serial, *args], capture_output=capture, check=True)
+
+
+def resolve_target_package(serial: str, requested: str) -> str:
+    if requested != "auto":
+        return requested
+    res = adb(serial, "shell", "pm", "list", "packages")
+    pkgs = res.stdout.decode("utf-8", errors="replace")
+    if f"package:{SENTINEL_PACKAGE}" in pkgs:
+        return SENTINEL_PACKAGE
+    if f"package:{COCKPIT_PACKAGE}" in pkgs:
+        return COCKPIT_PACKAGE
+    sys.exit("Neither com.quantumflex.sentinel nor com.quantumflex.cockpit is installed on the device.")
 
 
 def der_elements(data):
@@ -81,6 +94,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--serial", required=True, help="USB serial of the Pixel (not a host:port wireless target)")
     ap.add_argument("--device-id", default="pixel-11-pro")
+    ap.add_argument(
+        "--package",
+        default="auto",
+        choices=["auto", SENTINEL_PACKAGE, COCKPIT_PACKAGE],
+        help="Target Android package to enroll (auto prefers com.quantumflex.sentinel)",
+    )
     ap.add_argument("--keys-dir", default=os.environ.get(
         "QF_DEVICE_KEYS_DIR", str(Path.home() / ".config" / "quantumflex" / "devices")))
     args = ap.parse_args()
@@ -88,15 +107,19 @@ def main():
     if ":" in args.serial:
         sys.exit("Refusing a network ADB target; enrollment must run over USB.")
 
+    package = resolve_target_package(args.serial, args.package)
+    activity = f"{package}/.MainActivity"
+    print(f"Enrolling StrongBox key from package: {package}")
+
     challenge = secrets.token_bytes(32)
-    adb(args.serial, "shell", "run-as", PACKAGE, "rm", "-f", "files/qf_enroll.json")
-    adb(args.serial, "shell", "am", "force-stop", PACKAGE)
-    adb(args.serial, "shell", "am", "start", "-n", ACTIVITY, "--es", "qf_enroll_challenge", challenge.hex())
+    adb(args.serial, "shell", "run-as", package, "rm", "-f", "files/qf_enroll.json")
+    adb(args.serial, "shell", "am", "force-stop", package)
+    adb(args.serial, "shell", "am", "start", "-n", activity, "--es", "qf_enroll_challenge", challenge.hex())
 
     raw = None
     for _ in range(30):
         time.sleep(1)
-        p = subprocess.run(["adb", "-s", args.serial, "exec-out", "run-as", PACKAGE, "cat", "files/qf_enroll.json"],
+        p = subprocess.run(["adb", "-s", args.serial, "exec-out", "run-as", package, "cat", "files/qf_enroll.json"],
                            capture_output=True)
         if p.returncode == 0 and p.stdout.strip().startswith(b"{"):
             raw = json.loads(p.stdout)
@@ -128,9 +151,9 @@ def main():
     out.write_bytes(chain[0].public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     os.chmod(out, 0o600)
-    adb(args.serial, "shell", "run-as", PACKAGE, "rm", "-f", "files/qf_enroll.json")
+    adb(args.serial, "shell", "run-as", package, "rm", "-f", "files/qf_enroll.json")
 
-    print(f"Enrolled {args.device_id}: StrongBox key, attestation v{desc['attestation_version']}, "
+    print(f"Enrolled {args.device_id} ({package}): StrongBox key, attestation v{desc['attestation_version']}, "
           f"chain of {len(chain)} to Google root -> {out}")
 
 

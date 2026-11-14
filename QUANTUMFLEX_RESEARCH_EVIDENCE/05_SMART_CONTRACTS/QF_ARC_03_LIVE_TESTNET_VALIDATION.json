@@ -1,0 +1,165 @@
+{
+  "milestone": "QF-ARC-03",
+  "title": "Live Circle Arc Testnet Settlement & Defense-in-Depth Validation Dossier",
+  "timestamp_utc": "2026-11-11T23:27:00Z",
+  "status": "VERIFIED_AND_SEALED",
+  "network": {
+    "name": "Circle Arc Testnet",
+    "chain_id": 5042002,
+    "rpc_url": "https://rpc.testnet.arc.io",
+    "usdc_token": "0x3600000000000000000000000000000000000000"
+  },
+  "deployment": {
+    "contract_address": "0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847",
+    "deployer_owner": "0xE48871A3431c9C8545291f3E94A9548d064e88E5",
+    "treasury": "0xE48871A3431c9C8545291f3E94A9548d064e88E5",
+    "recipient": "0x1205fF17B537Cb4e46A233Ce433263eAF372829c",
+    "solc_version": "0.8.24",
+    "evm_target": "paris"
+  },
+  "attestation_fixture": {
+    "backend": "ibm_kingston",
+    "processor": "IBM Heron r2 (156-qubit heavy-hex)",
+    "job_id": "dblq0mhkbkrc73co7dqg",
+    "shots": 6144,
+    "ghz_fidelity_pct": 94.38,
+    "correlation_bps": 9438,
+    "witness_ucb_bps": -4357,
+    "block_hash": "0xefe391592c3e2f4b61f0218edb6d1a5f0609dd1e00f8ab30593de2813dabf812",
+    "eip712_digest": "0xe7a05b532e60cc66c138d579410e8527982da9b598d4f13df6c8c138b2a7fd0b",
+    "attester_qx": "0x3d82ae13fc5caa335f2c25699fd2cba77dfeeb9210a0e28ade318f39c3094810",
+    "attester_qy": "0x3d98263dd268a69ebe6af1e1b7340902cb4768c8c7aeb028849488defb0d1c82",
+    "sig_r": "0x63152fbdb2d4f94b2a773ca4e4cab7799b0f4de51c8b49e59a1aa001471e8043",
+    "sig_s": "0x5e06a55093b4d39dc912705bed61afaf3a44574bfb5acb0d69accb286b4ada3c"
+  },
+  "live_onchain_transactions": [
+    {
+      "step": 1,
+      "action": "setMaxPayout(1_000_000)",
+      "tx_hash": "0xf5e4f274c6e2fbb7d5fdd37f3390f70f74ed724bc86279d69d4d8bf79c652917",
+      "gas_used": 46849,
+      "status": "SUCCESS"
+    },
+    {
+      "step": 2,
+      "action": "setProtocolFee(200 bps, treasury)",
+      "tx_hash": "0x7f2ae2d70d3a2f72c15aa7d6f4316aa5d67a9f4a35062c0014228540ceb8f9ca",
+      "gas_used": 49983,
+      "status": "SUCCESS"
+    },
+    {
+      "step": 3,
+      "action": "setAttester(QX, QY)",
+      "tx_hash": "0x8e1c91237ba49d8499c29c346507da785ec0e41f635ba334e8fe14982460f3bc",
+      "gas_used": 70395,
+      "status": "SUCCESS"
+    },
+    {
+      "step": "4a",
+      "action": "approve(settler, 2_000_000 USDC)",
+      "tx_hash": "0xf3e5ab4f14a2b413ee60e9cbdaf25aeb203e9c0820623db0e2eb6848ffb6e96a",
+      "gas_used": 55438,
+      "status": "SUCCESS"
+    },
+    {
+      "step": "4b",
+      "action": "depositEscrow(2_000_000 USDC)",
+      "tx_hash": "0x70733092914f1912a6bdc4bb101b2bc4ef11b355cb9e70b61704dcb1d8ee6f0f",
+      "gas_used": 56854,
+      "status": "SUCCESS"
+    },
+    {
+      "step": 5,
+      "action": "executeMicroSettlement(1_000_000 USDC)",
+      "tx_hash": "0x5829e5be7aa202c30a1c9bc6ff62041086076eda3401b54bbab299ecfa95993e",
+      "gas_used": 153697,
+      "status": "SUCCESS",
+      "idempotency_key": "0x1aea72a6a642555f336ca177417f779b82b08895c85900f026e7304a4db50a87",
+      "payout_accounting": {
+        "gross_amount_usdc_units": 1000000,
+        "fee_bps": 200,
+        "fee_collected_units": 20000,
+        "net_recipient_units": 980000
+      }
+    },
+    {
+      "step": "10a",
+      "action": "pause()",
+      "tx_hash": "0x50d5f70b1cab69794c68340b433e69607a90f47c9dc6ec5280d3ffd8ae072cb6",
+      "gas_used": 46849,
+      "status": "SUCCESS"
+    },
+    {
+      "step": 11,
+      "action": "emergencyWithdraw(remaining escrow 1_000_000 USDC)",
+      "tx_hash": "0x5be24ac702c9bd4cb9490b49b34d4151cbacccc3df2e210909b7e087c5a6b35c",
+      "gas_used": 58745,
+      "status": "SUCCESS"
+    },
+    {
+      "step": "12a",
+      "action": "revokeAttester()",
+      "tx_hash": "0x8204ac1a58ae3e4096651a652bada2b8f0a6d81d0c83c4d7fbb7ac77b014a0b9",
+      "gas_used": 27840,
+      "status": "SUCCESS"
+    },
+    {
+      "step": "12b",
+      "action": "setMaxPayout(0)",
+      "tx_hash": "0x1053ce98c8413d352ada07b33913b6790b8a7daa80c973dabfb909702584e85b",
+      "gas_used": 24913,
+      "status": "SUCCESS"
+    }
+  ],
+  "adversarial_rejection_evaluations": [
+    {
+      "test": "Tampered P-256 Signature (corrupted r)",
+      "expected_error": "InvalidAttestation",
+      "selector": "0xbd8ba84d",
+      "result": "PASSED_FAIL_CLOSED"
+    },
+    {
+      "test": "Noisy Hardware Proof (50.97% correlation, positive witness UCB)",
+      "expected_error": "FidelityBelowThreshold(5097, 385)",
+      "selector": "0x2225f727",
+      "result": "PASSED_FAIL_CLOSED"
+    },
+    {
+      "test": "Payout Exceeding Cap (2.00 USDC requested, 1.00 USDC cap)",
+      "expected_error": "AmountExceedsCap(2000000, 1000000)",
+      "selector": "0xcd0f2fa9",
+      "result": "PASSED_FAIL_CLOSED"
+    },
+    {
+      "test": "Replay Attack (identical blockHash settlement executed twice)",
+      "expected_error": "ProofAlreadyExecuted",
+      "selector": "0xb2e6752b",
+      "result": "PASSED_FAIL_CLOSED"
+    },
+    {
+      "test": "Settlement Attempt While Paused",
+      "expected_error": "EnforcedPause",
+      "selector": "0xd93c0665",
+      "result": "PASSED_FAIL_CLOSED"
+    }
+  ],
+  "balance_conservation_audit": {
+    "initial_owner_usdc": 19.958810,
+    "escrow_deposited": 2.000000,
+    "settlement_disbursed": 0.980000,
+    "treasury_fee_retained": 0.020000,
+    "emergency_withdrawn_to_owner": 1.000000,
+    "final_recipient_usdc": 0.980000,
+    "final_escrow_usdc": 0.000000,
+    "final_owner_usdc": 18.966177,
+    "escrow_solvent_exposure_usd": 0.00
+  },
+  "final_contract_posture": {
+    "paused": true,
+    "attester_qx": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "attester_qy": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "max_payout_usdc": 0,
+    "escrow_balance": 0,
+    "fail_closed_state": "ACTIVE_AND_SEALED"
+  }
+}

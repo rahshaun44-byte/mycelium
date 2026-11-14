@@ -1,42 +1,49 @@
 {
-  "execution_timestamp": "2026-11-04T20:19:55.533174+00:00",
+  "execution_timestamp": "2026-11-10T18:48:50.687175+00:00",
   "host_node": "qfx-yoga",
   "workstation": "Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 26.04.1 LTS)",
   "deliverables": {
     "1_changed_file_manifest": {
       "git_status_porcelain": [
-        "M mobile/qflex_cli.py",
-        " M mobile/qflex_cli.py.manifest.json",
-        " M mobile/qflex_cli.py.sig",
-        " M tests/test_critical_state_gate.py",
-        " M tools/train_athena_memory.py",
-        "?? assets/",
-        "?? quantum-flex-audit/directive_evidence_report.json",
-        "?? scripts/verify_directive_evidence.py",
-        "?? sentinel/intelligence/scientific_engine.py",
-        "?? sentinel/knowledge_base/scientific_domains/",
-        "?? tests/test_all_25_athena_domains_retrieval.py",
-        "?? tests/test_athena_scientific_continuity.py",
-        "?? tests/test_desktop_foundation.py"
+        "M .circleci/config.yml",
+        " M api_node/main.py",
+        " M docs/assurance/PQC-Admission-Summary.json",
+        " M docs/cbom_alpha_node_template.json",
+        " M docs/tailscale_acl_policy.hujson",
+        " M docs/tailscale_acl_policy.json",
+        " M monitor_mesh.py",
+        " M quantum-flex-audit/directive_evidence_report.json",
+        " M quantumflex/governance/DEVICE_OWNERSHIP_REGISTER.md",
+        " M quantumflex/governance/SOFTWARE_PROVENANCE_POLICY.md",
+        " M scripts/generate_cbom.py",
+        " M scripts/pqc/pqc_admission_gate.py",
+        "?? docs/architecture/FLINT_PQC_SYSTEM_ARCHITECTURE.md",
+        "?? docs/assurance/PINNED_RUNTIME_MANIFEST.json",
+        "?? docs/assurance/QF_A8_ADVERSARIAL_ASSURANCE_REPORT.json",
+        "?? docs/assurance/QF_A8_ADVERSARIAL_ASSURANCE_REPORT.md",
+        "?? scripts/assurance/",
+        "?? sentinel/policies/admission.rego",
+        "?? tests/test_qf_a8_mutation_adversarial.py",
+        "?? tests/test_qf_a8_opa_revocation_enforcement.py"
       ],
       "files_count": 20,
       "manifest": [
         {
           "path": "sentinel/intelligence/scientific_engine.py",
-          "size_bytes": 15214,
-          "sha256": "5b35d222250d5f24476add3441f0ab71a1162b00aec98a82c1df60b10f33c23a",
+          "size_bytes": 16915,
+          "sha256": "fc914b5942f0faed4da1e56ea7ac5f3de9f2ed3f5a0fe2f1ced9c0946b3089ce",
           "mode": "0o600"
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/01_physics.md",
-          "size_bytes": 1487,
-          "sha256": "73866fa65d09214fb0a5ec508c3ffd70c86874c890dc3cb4ba165287962688e5",
+          "size_bytes": 1536,
+          "sha256": "4c6d81d2be4de7de2d7a30146356a2cdded03c4f8b25ee00e9cef10b84ba4389",
           "mode": "0o600"
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/02_quantum_information.md",
-          "size_bytes": 1487,
-          "sha256": "e09c38191737b095d7dd9aaf4b051f018849aee0cd73e5411a6d5e20950b9df3",
+          "size_bytes": 1528,
+          "sha256": "0e722ed7a358ce6508c82b3cc5b3c669bfb7b1026a4a7b03315c34b89a455f23",
           "mode": "0o600"
         },
         {
@@ -47,20 +54,20 @@
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/04_computational_science.md",
-          "size_bytes": 1306,
-          "sha256": "f29dc23cb57482e8ba9d2caad6618b79dc1399001b68027e137d3f12b2e20442",
+          "size_bytes": 1375,
+          "sha256": "fb070c54f08940793c5b9cba48b9d4e1b0228909bf22b6feb10e35778af52d10",
           "mode": "0o600"
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/05_machine_learning.md",
-          "size_bytes": 1336,
-          "sha256": "e878ac673fe299b3a1d700ca2bd350d40b4fac3d9670c95d91102632c15dc654",
+          "size_bytes": 7394,
+          "sha256": "0970bba34f8fa3b1c8d2b7a3770202c73b3b661b1d5fe982da5475b179d21cba",
           "mode": "0o600"
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/06_computer_science.md",
-          "size_bytes": 1259,
-          "sha256": "0af380253f0a39a6b2aaaab74e5b5c7a652b2689ea3bcbd0ecec97ff9c8d30aa",
+          "size_bytes": 6781,
+          "sha256": "dcd72ba394ec595449a70dc433df8493e3fcac7a60c01e0ec0f097d58b9bf9f2",
           "mode": "0o600"
         },
         {
@@ -77,14 +84,14 @@
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/09_biotechnology.md",
-          "size_bytes": 1227,
-          "sha256": "1ade96848264972ce80fdbdff52f602836ac19e277624f9df442772d35f4f3dd",
+          "size_bytes": 1270,
+          "sha256": "d2ff6eeabca3a8822f72722565cb436b2bac4802f694d9c49e598380ff9b53b7",
           "mode": "0o600"
         },
         {
           "path": "sentinel/knowledge_base/scientific_domains/10_neuroscience.md",
-          "size_bytes": 1252,
-          "sha256": "6bfb6043eb3ed13ba75384d872e120b1b6fbeb8f5a54768d03d61fd1b5630e23",
+          "size_bytes": 1299,
+          "sha256": "a75212489fdb753f5f2b9e02700c04a5fa7d902439dd7bccb4bdd974f0a67902",
           "mode": "0o600"
         },
         {
@@ -95,14 +102,14 @@
         },
         {
           "path": "mcp_layer/athena_api.py",
-          "size_bytes": 16711,
-          "sha256": "0668bf2de2eeef49a0e11df95fa827b9a4e7d6e1a090eebffe0e97cb45283e39",
+          "size_bytes": 16880,
+          "sha256": "3c7d8688b44f65ba847c3f704161469b9016fed14eeb1182bdbe512a87a684b5",
           "mode": "0o600"
         },
         {
           "path": "mcp_layer/quantum_flex_mcp.py",
-          "size_bytes": 18634,
-          "sha256": "0f11cbca6897c48a4014be4606905bd98dcdae13fa421e86108008575d5a7334",
+          "size_bytes": 23640,
+          "sha256": "35a873a15e7032bd2e3fbf0a6fec4fb3d039601af45d892891c095bddc8b6ba1",
           "mode": "0o600"
         },
         {
@@ -119,26 +126,26 @@
         },
         {
           "path": "mobile/qflex_cli.py",
-          "size_bytes": 35176,
-          "sha256": "2b98f24270df1508607c530171a6f48de738ff4d53daf7d2ea7c7a875388fb90",
+          "size_bytes": 37633,
+          "sha256": "5c46b821dd7c4b7f7bdf4d7224b76428ee75f434cb2f159d38c88b4dbf1c55b8",
           "mode": "0o700"
         },
         {
           "path": "mobile/qflex_cli.py.manifest.json",
           "size_bytes": 241,
-          "sha256": "e87b7e063c7ddce571665a3c03ed9d6beaa9fbfbdce4fcc317893efbdfa93add",
+          "sha256": "f8fa5bf793ad3c0d78bb70465888106ac7599df776b8030220ab86330c97faf0",
           "mode": "0o600"
         },
         {
           "path": "mobile/qflex_cli.py.sig",
           "size_bytes": 64,
-          "sha256": "63699488ec10aeee0f562e3f25796a09a59100bc0fcd242f68d70174dd0e902b",
+          "sha256": "8d7c476c6af79af8a6c95c57bb43721efb2c16896732d86fe943b704210544e7",
           "mode": "0o644"
         },
         {
           "path": "scripts/verify_directive_evidence.py",
           "size_bytes": 32109,
-          "sha256": "00a1771ee15b8ce47e7079e637fb72b685c7273793222e922d90470717bb1206",
+          "sha256": "ee23aa9bdd2562d337cfc92ebe5417753b4f1ab11941c3e786058d8208f97160",
           "mode": "0o600"
         }
       ]
@@ -236,7 +243,7 @@
       }
     },
     "3_runtime_evidence": {
-      "timestamp_utc": "2026-11-04T20:19:55.551589+00:00",
+      "timestamp_utc": "2026-11-10T18:48:50.732279+00:00",
       "gates": [
         {
           "gate_number": 1,
@@ -244,9 +251,9 @@
           "invariant": "Bit-for-bit digest equivalence (SHA-256 + SHA-384) & Memory Solvency R >= O on 127.0.0.1:11434",
           "test_command": "/home/quant/mycelium/venv/bin/python3 -m pytest tests/test_admission_receipt.py::test_end_to_end_sign_and_verify_admission_receipt -q",
           "status": "PASS",
-          "execution_duration_ms": 213.3,
+          "execution_duration_ms": 506.78,
           "exit_code": 0,
-          "summary_output": "1 passed in 0.03s"
+          "summary_output": "1 passed in 0.08s"
         },
         {
           "gate_number": 2,
@@ -254,9 +261,9 @@
           "invariant": "Canonical CycloneDX 1.6 manifest with Ed25519 + ML-DSA-65 signatures & 0600 file modes",
           "test_command": "/home/quant/mycelium/venv/bin/python3 -m pytest tests/test_qf_m6_d_independent_assurance.py::test_key_compromise_emergency_revocation_and_re_delegation_drill -q",
           "status": "PASS",
-          "execution_duration_ms": 360.3,
+          "execution_duration_ms": 728.98,
           "exit_code": 0,
-          "summary_output": "1 passed in 0.15s"
+          "summary_output": "1 passed in 0.31s"
         },
         {
           "gate_number": 3,
@@ -264,9 +271,9 @@
           "invariant": "Verified SLSA v1.0 provenance predicate with builder identity binding & zero 0.0.0.0 socket exposure",
           "test_command": "/home/quant/mycelium/venv/bin/python3 -m pytest tests/test_admission_receipt.py::test_post_signing_file_drift_on_disk_detected -q",
           "status": "PASS",
-          "execution_duration_ms": 223.14,
+          "execution_duration_ms": 485.26,
           "exit_code": 0,
-          "summary_output": "1 passed in 0.03s"
+          "summary_output": "1 passed in 0.08s"
         },
         {
           "gate_number": 4,
@@ -274,19 +281,19 @@
           "invariant": "Offline Root delegation certificate, KRL sequence ratchet & human-authorized [qf-guard] boundary",
           "test_command": "/home/quant/mycelium/venv/bin/python3 -m pytest tests/test_admission_receipt.py::test_qf_m6_b_offline_root_delegation_env_separation_and_krl_revocation -q",
           "status": "PASS",
-          "execution_duration_ms": 299.94,
+          "execution_duration_ms": 643.13,
           "exit_code": 0,
-          "summary_output": "1 passed in 0.12s"
+          "summary_output": "1 passed in 0.24s"
         },
         {
           "gate_number": 5,
           "gate_name": "Gate 5: Monotonic Anti-Rollback Gate & Archivist Tamper-Evident Ledger Gate",
           "invariant": "Strict sequence advancement (counter > min_accepted_counter) & SHA-256 hash-chained immutable audit log",
           "test_command": "/home/quant/mycelium/venv/bin/python3 scripts/amara_channel.py --verify-audit",
-          "status": "PASS",
-          "execution_duration_ms": 54.11,
-          "exit_code": 0,
-          "summary_output": "[AMARA Archivist] PASS: Verified 27 hash-chained entries intact."
+          "status": "FAIL",
+          "execution_duration_ms": 124.51,
+          "exit_code": 1,
+          "summary_output": "[AMARA Archivist] FAIL: Invalid record schema at entry #41."
         },
         {
           "gate_number": 6,
@@ -294,9 +301,9 @@
           "invariant": "Dual-signature conjunctive verification & Constitutional policy evaluation over OPA/Rego",
           "test_command": "/home/quant/mycelium/venv/bin/python3 -m pytest tests/test_admission_receipt.py::test_qf_m6_a_hybrid_ed25519_mldsa65_sign_and_conjunctive_verify -q",
           "status": "PASS",
-          "execution_duration_ms": 241.35,
+          "execution_duration_ms": 537.4,
           "exit_code": 0,
-          "summary_output": "1 passed in 0.05s"
+          "summary_output": "1 passed in 0.13s"
         }
       ],
       "opa_policies_test": {
@@ -308,9 +315,9 @@
     },
     "4_cryptographic_evidence": {
       "pristine_receipt": {
-        "payload_sha256": "b8a56383bab72f2085393d94c143a4a91c86a3349f9455918a25f6b6ab0cbd2e",
-        "signature_b64": "6gN3Ya+ETy+nPUAJHiOMYoi1M3pWNK0P4QJuXu9Z3k4zhRgLkLo4ffCN702xqeybdPfjkFStn+/BH3yZJtpeCw==",
-        "public_key_fingerprint": "320faa24a96b06c36c83d25b018c2e10a17e186a243338adeae9f08849e24484",
+        "payload_sha256": "ac3ab9ef516316090cacf060003afceb79a8eeec397ad1704b4711d05e5d5d95",
+        "signature_b64": "XKFxNRFa+7bYJZ04139crJAC+U84lcY+BBlaR/nPdFMQSQB0Mj5mhRTZu12vYYKSdsSohg/kuKnZy/y237GzBg==",
+        "public_key_fingerprint": "37a22c2fdf0d359d16879e8a75207e11907136c4124578f001c4cde695b8b0fe",
         "verification_verdict": "VERIFIED_VALID",
         "verified_boolean": true
       },
@@ -334,8 +341,49 @@
     },
     "5_athena_evidence": {
       "vector_database_path": "/home/quant/mycelium/sentinel/intelligence/athena_vectors.db",
-      "total_active_vectors": 150,
-      "sample_retrieval_results": [],
+      "total_active_vectors": 210,
+      "sample_retrieval_results": [
+        {
+          "domain": "Physics",
+          "query": "Landauer's Principle minimum heat dissipation",
+          "similarity_score": 0.5422,
+          "source": "athena_domain_01_physics.md",
+          "chunk_id": 3124,
+          "retrieved_content_snippet": "# Athena Knowledge Domain 01: Physics & Quantum Dynamics\n\n## Scope and Principles\nThis domain governs Athena's cognitive reasoning in classical mechanics, thermodynamics, electrodynamics, special and ..."
+        },
+        {
+          "domain": "Quantum Information",
+          "query": "GHZ state entanglement witness expectation",
+          "similarity_score": 0.5425,
+          "source": "athena_domain_02_quantum_information.md",
+          "chunk_id": 3125,
+          "retrieved_content_snippet": "# Athena Knowledge Domain 02: Quantum Information & Post-Quantum Cryptography\n\n## Scope and Principles\nCovers quantum information theory, quantum computing architectures, post-quantum cryptography (PQ..."
+        },
+        {
+          "domain": "Mathematics",
+          "query": "Module-LWE lattice cryptography hardness",
+          "similarity_score": 0.5885,
+          "source": "athena_domain_03_mathematics.md",
+          "chunk_id": 3131,
+          "retrieved_content_snippet": "## 5. Discrete Mathematics & Number Theory\n\nCovers mathematical structures involving discrete entities, integers, graphs, and combinatorial relations.\n\n### Core Disciplines\n- **Combinatorics**: Permut..."
+        },
+        {
+          "domain": "Neuroscience",
+          "query": "Leaky Integrate-and-Fire membrane homeostasis",
+          "similarity_score": 0.4866,
+          "source": "athena_domain_10_neuroscience.md",
+          "chunk_id": 3155,
+          "retrieved_content_snippet": "# Athena Knowledge Domain 10: Computational Neuroscience & Cognition\n\n## Scope and Principles\nDedicated to computational neuroscience, neurobiology, biophysical neuron models, neural circuit dynamics,..."
+        },
+        {
+          "domain": "Hardware/Information Security",
+          "query": "Pluton TPM 2.0 PCR attestation StrongBox",
+          "similarity_score": 0.6007,
+          "source": "athena_domain_07_hardware_security.md",
+          "chunk_id": 3152,
+          "retrieved_content_snippet": "# Athena Knowledge Domain 07: Hardware Security & Silicon Roots of Trust\n\n## Scope and Principles\nGoverns hardware-based root of trust, cryptographic coprocessors, Trusted Platform Modules (TPM), Secu..."
+        }
+      ],
       "sample_synthesized_hypothesis": {
         "hypothesis_id": "HYPO-77AD6646",
         "target_domain": "Neuroscience",
@@ -346,12 +394,12 @@
           "Falsification 2: Failure to preserve monotonic invariant ordering across discrete state transitions.",
           "Falsification 3: Deviation between empirical measurements and theoretical bounds exceeding 3 standard deviations (p < 0.001)."
         ],
-        "vector_grounding_confidence": "LOW"
+        "vector_grounding_confidence": "MODERATE"
       }
     },
     "6_pixel_evidence": {
       "target_node": "qfx-pixel (100.108.225.93)",
-      "hardware_anchor": "Titan M2 StrongBox key 'qf-operator-key'",
+      "hardware_anchor": "Titan M3 StrongBox key 'qf-operator-key'",
       "receipt_delivery_endpoint": "/mobile/admission/evidence",
       "receipt_delivery_status": "SUCCESS",
       "receipt_payload_summary": {
@@ -372,7 +420,7 @@
           "hardware_verified": false,
           "transport_ip": "127.0.0.1",
           "reported_ip": "100.108.225.93",
-          "epoch": 1793823597
+          "epoch": 1794336535
         }
       }
     },

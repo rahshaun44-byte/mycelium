@@ -1,0 +1,232 @@
+{
+  "harness": "QuantumFlex D26-A NIST SP 800-90B Verification Harness",
+  "job_id": "dbm39ot8mdtc73d765l0",
+  "backend": "ibm_fez",
+  "provenance_verified": true,
+  "bitstream_sha256": "c97143e1e49b54c089bc66bda5ccb3e1811f1c06c24672507652671ca7d5374d",
+  "nist_report": {
+    "status": "VALIDATED",
+    "source_label": "IBM_Quantum_ibm_fez_dbm39ot8mdtc73d765l0",
+    "sample_size_bits": 4096,
+    "raw_bitstream_sha256": "c97143e1e49b54c089bc66bda5ccb3e1811f1c06c24672507652671ca7d5374d",
+    "ordered_sequence_head": "01101010010001110101100010001001",
+    "basic_statistics": {
+      "zeros_count": 1992,
+      "ones_count": 2104,
+      "p0": 0.48633,
+      "p1": 0.51367,
+      "bias": 0.01367,
+      "chi_square_stat": 3.0625,
+      "p_value_chi2": 0.08012,
+      "z_score": 1.75
+    },
+    "health_tests": {
+      "repetition_count_test": {
+        "test": "Repetition Count Test (RCT)",
+        "passed": true,
+        "cutoff_threshold": 23,
+        "max_observed_run": 11,
+        "failure_count": 0,
+        "failures": [],
+        "assessed_min_entropy": 0.95,
+        "alpha": 9.5367431640625e-07
+      },
+      "adaptive_proportion_test": {
+        "test": "Adaptive Proportion Test (APT)",
+        "passed": true,
+        "window_size": 1024,
+        "num_windows_evaluated": 4,
+        "cutoff_threshold": 606,
+        "max_observed_count": 529,
+        "failure_count": 0,
+        "failures": [],
+        "alpha": 9.5367431640625e-07
+      },
+      "overall_health_passed": true
+    },
+    "autocorrelation_analysis": {
+      "test": "Serial Autocorrelation Analysis",
+      "sample_size": 4096,
+      "max_lag": 16,
+      "ci_95_bound": 0.03062,
+      "ci_99_bound": 0.04025,
+      "lag_1_autocorrelation": -0.01614,
+      "lags": [
+        {
+          "lag": 1,
+          "autocorrelation": -0.01614,
+          "z_score": -1.033,
+          "p_value": 0.30148,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 2,
+          "autocorrelation": -0.00074,
+          "z_score": -0.047,
+          "p_value": 0.96245,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 3,
+          "autocorrelation": -0.0039,
+          "z_score": -0.25,
+          "p_value": 0.80284,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 4,
+          "autocorrelation": -0.02275,
+          "z_score": -1.456,
+          "p_value": 0.14545,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 5,
+          "autocorrelation": 0.00489,
+          "z_score": 0.313,
+          "p_value": 0.75433,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 6,
+          "autocorrelation": 0.00514,
+          "z_score": 0.329,
+          "p_value": 0.74241,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 7,
+          "autocorrelation": 0.02155,
+          "z_score": 1.379,
+          "p_value": 0.16788,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 8,
+          "autocorrelation": 0.00515,
+          "z_score": 0.33,
+          "p_value": 0.74166,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 9,
+          "autocorrelation": -0.01713,
+          "z_score": -1.096,
+          "p_value": 0.27293,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 10,
+          "autocorrelation": 0.01398,
+          "z_score": 0.895,
+          "p_value": 0.37082,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 11,
+          "autocorrelation": 0.01325,
+          "z_score": 0.848,
+          "p_value": 0.39637,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 12,
+          "autocorrelation": -0.01053,
+          "z_score": -0.674,
+          "p_value": 0.50046,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 13,
+          "autocorrelation": -0.00832,
+          "z_score": -0.533,
+          "p_value": 0.5942,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 14,
+          "autocorrelation": 0.02232,
+          "z_score": 1.428,
+          "p_value": 0.15318,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 15,
+          "autocorrelation": -0.01078,
+          "z_score": -0.69,
+          "p_value": 0.4902,
+          "exceeds_95_ci": false,
+          "exceeds_99_ci": false
+        },
+        {
+          "lag": 16,
+          "autocorrelation": -0.03064,
+          "z_score": -1.961,
+          "p_value": 0.0499,
+          "exceeds_95_ci": true,
+          "exceeds_99_ci": false
+        }
+      ],
+      "outliers_at_95_count": 1,
+      "outliers_at_99_count": 0,
+      "passed_iid_independence": true
+    },
+    "min_entropy_ensemble": {
+      "mcv_estimator": {
+        "estimator": "Most Common Value (MCV)",
+        "p_hat": 0.51367,
+        "p_upper_bound_99": 0.53379,
+        "min_entropy_per_bit": 0.9057,
+        "total_min_entropy": 3709.56,
+        "most_common_symbol": 1,
+        "counts": {
+          "0": 1992,
+          "1": 2104
+        }
+      },
+      "markov_estimator": {
+        "estimator": "Markov First-Order",
+        "transition_matrix": {
+          "P(0|0)": 0.4779,
+          "P(1|0)": 0.5221,
+          "P(0|1)": 0.4938,
+          "P(1|1)": 0.5057
+        },
+        "max_transition_prob": 0.5221,
+        "min_entropy_per_bit": 0.9376
+      },
+      "collision_estimator": {
+        "estimator": "Collision Test",
+        "mean_collision_time": 2.525,
+        "collisions_evaluated": 1622,
+        "min_entropy_per_bit": 0.6085
+      },
+      "conservative_min_entropy_per_bit": 0.6085,
+      "total_source_entropy_bits": 2492.42
+    },
+    "conditioning_recommendation": {
+      "method": "NIST SP 800-90B Leftover Hash Lemma (HMAC-SHA-256)",
+      "security_parameter_epsilon": "2^-64",
+      "entropy_reserve_penalty_bits": 128,
+      "max_extractable_uniform_bits": 2364,
+      "sufficient_for_256bit_key": true
+    }
+  },
+  "ledger_entry_index": 47,
+  "ledger_entry_hash": "2f0c7252aee096776e28d65f01d57cc245ad91fbaf7abf21100addaf414cc799",
+  "generated_utc": "2026-11-05T08:20:44.791616+00:00"
+}

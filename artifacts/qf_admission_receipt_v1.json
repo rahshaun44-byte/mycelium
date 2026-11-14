@@ -1,20 +1,27 @@
 {
   "cryptographic_seal": {
     "algorithm": "Ed25519",
-    "payload_sha256": "013a1646a2eca4e2295263a5401eb2bbc3b5a1bdb5791cfab6183914132c849d",
+    "payload_sha256": "7d4dfc978f8b18e4e2dbcb7d3cb185fd442a2e56414133a7bb267a5a76dbcbb5",
     "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25",
     "public_key_raw_b64": "MhRxknn31uTl6l9FdaiT9y4lvcA7fvpQIX+jv1/Oy98=",
-    "signature_b64": "i4fFU4rSvWCq/TzlGSOXgG6rTWOUsCOn/o2ELMznV9lrkG3Q7My4n31qkcovC7IdVFd57/ozj0TWtIOeBy8pDQ=="
+    "signature_b64": "KElAnf2KPTUPGWXJ6xAw1u2RPsac/8Mdq+Yx6cYR0HO+mNzRYUk5llpLWgp+nBghFEXsYdNVQlVjlZIpO2nBBQ=="
   },
   "payload": {
     "artifact_sha256": {
+      "docs/audits/2026-10-30-notion-checklist-reconciliation.md": "92bb1c069def25bb1d34191137a00ded3966ff510f39683350452a39b3b97cef",
       "docs/fellowship/quest-log.md": "e2357035f2d9fe3dcab30e145cfdc4440e60ff3266cefd37b08fb64d19280580",
       "mcp_layer/circuit_breaker.py": "c79433210e8e11762dadbc459a01f5c9f52cae54b368316f4b3c39857e085293",
       "mcp_layer/dispatcher.py": "2987fbc9fa57006c3c799746540e771294c59702ebeb58b1a335e9b9e519050f",
       "quantum-flex-sdk/src/lib.rs": "d277bf2d8ee0507d894981384d839e4ba8bd50ccbb952be5f3d62bb817bafc66",
-      "src/db_credentials.py": "451ec4f3a324aa1c08a75c1224856b3f6108887572460a63e82e876bf3e4b459",
-      "src/jsonl_resilience.py": "852fa37ca780365a6e6724b21612fc6aac0bae3304b6aba4e74d6e81d5c0998f",
-      "src/privacy_filter.py": "a3500a2dda435366f24a3b07b14f45ca7e1611a7aed981023e360de304cc6e3c"
+      "scripts/generate_research_dossier.py": "70857cb8274d6a0549605b0359dfe4e5064f9aecf6de508fc2f12b950af3d348",
+      "scripts/reconcile_track0_reserves.py": "97105d7dbe8006071d2430514df5c620b7891fb21bf409fa6a3474850c8fd5ad",
+      "scripts/verify_dossier_independent.py": "4abd18a45187f4b19994892eec86e6b4048139dec9f1b14b957772dfdbb6642a",
+      "sentinel/policies/operating_constitution.wasm": "8e7ff0458fb499286f8bd653ca06ff147cf8d48782e91a0bb545cd5270c3be5d",
+      "src/bounty_assurance.py": "8ac277481345098129921ee058e055a173520fe7526df7b769e3126b64648abb",
+      "src/db_credentials.py": "6a5ed890dd59d0d7493b753c953f85cd0e524290d4238ea21e01865dd7aa5ce2",
+      "src/jsonl_resilience.py": "b31975017d0ad88eb778030ae5cadf6ede40c054462479d0da01e644ccb9f1bd",
+      "src/operating_constitution.py": "1cda7251d8356fdc3338e3322d7a1c6d0f64e4fde8efe19308a24d30121fdc8c",
+      "src/privacy_filter.py": "d21b2b93a219ce98c6e945e5c2cb98e51e3c7dfb1ea3011001db8b429c41812e"
     },
     "epoch": "Epoch-1-Direct-to-Active",
     "gates_closed": [
@@ -27,16 +34,26 @@
       "P1:JSONL-Fsync-Metrics-Validation",
       "P1:Storage-TornWrite-EIO-ENOSPC-Resilience"
     ],
-    "git_branch": "main",
-    "git_commit": "51f10360d2704287c8a43233727e90ecaff6a690",
+    "git_branch": "feature/sentinel-hardware-ai-v0.4.0",
+    "git_commit": "c0e9b28175ebf8a88b2209b70f837572b406f483",
     "hardware_attestation": {
       "anchor": "Microsoft Pluton TPM 2.0 (:9444)",
       "pcr15_sha256": "d03b20ee22f0fb4634b06aecad248dc68b5cd61c115926bf07d4b9e772f6e6eb",
       "pixel_strongbox_gate": "HS-PX-CLOSED-2026-10-05"
     },
-    "issued_at_unix": 1793152043,
-    "manifest_root_sha256": "c0eda87a0435e70106455d4cae48113423d5970b1cfefdbab7eb65c638d803ba",
+    "issued_at_unix": 1794368764,
+    "manifest_root_sha256": "8b920f5612f007d984340236b572c1e6a4d90cc640387d844730f24ba42caee9",
     "node_id": "qfx-yoga",
+    "qf_m5_ceremony_boundary": {
+      "ADMISSION_SIGNED": true,
+      "ALL_HARD_STOPS": true,
+      "AS-01..03": "CLOSED",
+      "HS-PX": "CLOSED",
+      "PA-LLC": "RETIRED",
+      "PERSONAL_HARD_STOPS_CLEARED": true,
+      "QF_A5_SIGNING": "PASS",
+      "TRACK_0": "CLOSED"
+    },
     "schema": "qf.admission_receipt.v1"
   }
 }

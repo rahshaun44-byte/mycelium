@@ -21,7 +21,7 @@ QuantumFlex unifies the mobile protocol and operator interface into a single, ze
 
          CUSTODY ROLE
          ────────────
-         Titan M2 StrongBox
+         Titan M3 StrongBox
          OOB signer
          share custody (#5)
          quorum state
@@ -35,7 +35,7 @@ QuantumFlex unifies the mobile protocol and operator interface into a single, ze
 | Node / Device | Hardware Role | Interface IP | Tailscale Mesh IP | MagicDNS Hostname | Authority Domain |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **qfx-yoga** (Lenovo Yoga 7 2-in-1 14AKP10, Ubuntu 26.04.1 LTS) | Control Plane & PQC Core | `192.168.0.195` (Wi-Fi) | `100.72.3.123` | `quant-yoga-7-2-in-1-14akp10` | Pluton TPM 2.0, Share 1, Admission Authority |
-| **qfx-pixel** (Google Pixel 11 Pro) | Hardware Share Anchor / OOB Signer | DHCP / USB | `100.108.225.93` | `pixel-11-pro-1` | Titan M2 StrongBox, Share 5, Quorum Signer |
+| **qfx-pixel** (Google Pixel 11 Pro) | Hardware Share Anchor / OOB Signer | DHCP / USB | `100.108.225.93` | `pixel-11-pro-1` | Titan M3 StrongBox, Share 5, Quorum Signer |
 | **g6pro** (HP ProBook 450 G6, Debian 13) | Kafka Broker (`:9092`, UI `:8090`) | `192.168.0.184` | `100.117.194.89` | `g6pro` | Share 2, event streaming |
 
 
@@ -82,7 +82,7 @@ The unified mobile CLI operates with **observational-by-default** semantics. Rea
 | `qf status` | Queries cluster health, Sentinel drive score ($D$), TPM match, and peer latencies. |
 | `qf verify` | Authoritative lens for QF-A4 artifact hashes, QF-A5 Ed25519 provenance, and QF-A6 runtime binding ($EXECUTED\_FD == VERIFIED\_FD$). |
 | `qf invariant` | Evaluates Universal Invariant ($R \ge O$), physical reserves, and obligations. |
-| `qf custody` | Displays Shamir 3-of-5 threshold state, Titan M2 shard status, and circuit-breaker status. |
+| `qf custody` | Displays Shamir 3-of-5 threshold state, Titan M3 shard status, and circuit-breaker status. |
 | `qf doctor` | System diagnostic verifying trust anchors, host handshake, and network paths. |
 | `qf drafts` | Inspects staged agent actions awaiting human operator review. |
 | `qf chat <agent> "<prompt>"` | Interrogates multi-agent swarm (`mycelia`, `sentinel`, `aria`, `athena`) backed by local Ollama neural engine. |

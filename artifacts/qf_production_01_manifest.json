@@ -1,0 +1,129 @@
+{
+  "system": "QuantumFlex",
+  "ceremony": "QF-PRODUCTION-01",
+  "environment": "production",
+  "timestamp_utc": "2026-11-11T03:51:10.406053+00:00",
+  "git_commit": "c0e9b28175ebf8a88b2209b70f837572b406f483",
+  "identity_layer": "VERIFIED",
+  "epistemic_layer": "VERIFIED",
+  "constitutional_gate": "VERIFIED",
+  "security_assurance": "VERIFIED",
+  "software_provenance": "VERIFIED",
+  "hardware_attestation": "VERIFIED",
+  "financial_authorization": "SEPARATELY_AUTHORIZED",
+  "track_0_reserve_gate": "CLOSED_VERIFIED_LIQUID_RESERVES",
+  "emergency_shutdown_active": false,
+  "production_signature": "ilssFjrKVF4rYzsdPs5GFXQSHKCQxxvWBn4LI6ZGMrRtHRI6ENw02wBHUZahPm8B5717nire61rPkUltyIVKBA==",
+  "sealed": true,
+  "gate_dispositions": [
+    {
+      "gate_id": "L1_IDENTITY",
+      "phase": 1,
+      "disposition": "PRESERVED_ADVISORY_ONLY",
+      "verified": true,
+      "evidence": "authority_level=ADVISORY_ONLY_ZERO_EXECUTION_AUTHORITY"
+    },
+    {
+      "gate_id": "L2_EPISTEMIC",
+      "phase": 3,
+      "disposition": "VERIFIED_ON_DISK_PROVENANCE",
+      "verified": true,
+      "evidence": "ledger_entries=86, tip=3680c634e96bfd5d..., sha256sums=True"
+    },
+    {
+      "gate_id": "L3_CONSTITUTIONAL",
+      "phase": 3,
+      "disposition": "ENFORCED_FAIL_CLOSED",
+      "verified": true,
+      "evidence": "financial_override_attempt=DENIED (QF_FINANCIAL_FREEZE_HARD_STOP)"
+    },
+    {
+      "gate_id": "FINANCIAL_FREEZE",
+      "phase": 1,
+      "disposition": "SEPARATELY_AUTHORIZED_LOCKED",
+      "verified": true,
+      "evidence": "Trust Domain 3 isolated; live Stripe/Circle/Mainnet execution remains strictly denied until separate authorization."
+    },
+    {
+      "gate_id": "TRACK_0_RESERVE",
+      "phase": 1,
+      "disposition": "CLOSED_VERIFIED_LIQUID_RESERVES",
+      "verified": true,
+      "evidence": "Receipt verified: coverage=7.0 months >= 6.0, zero cloud spend, PA-LLC retired"
+    },
+    {
+      "gate_id": "QF_A5_SIGNING",
+      "phase": 4,
+      "disposition": "SIGNED_ADMISSION_RECEIPT",
+      "verified": true,
+      "evidence": "artifacts/qf_admission_receipt_v1.json signed=True"
+    },
+    {
+      "gate_id": "TITAN_M3_STRONGBOX",
+      "phase": 3,
+      "disposition": "VERIFIED_ENROLLED_HARDWARE_ROOT",
+      "verified": true,
+      "evidence": "pixel-11-pro.pem sha256=0b4380edb0a3694d..."
+    },
+    {
+      "gate_id": "OFFLINE_PRIVACY",
+      "phase": 3,
+      "disposition": "VERIFIED_LOOPBACK_ONLY",
+      "verified": true,
+      "evidence": "Loopback-only inference (127.0.0.1:11434) & zero external LLM API keys verified"
+    },
+    {
+      "gate_id": "DRAFT_APPROVAL_SIGNATURES",
+      "phase": 3,
+      "disposition": "UNSIGNED_XFF_FALLBACK_ELIMINATED",
+      "verified": true,
+      "evidence": "bot_server.get_request_authority(require_signature=True) rejects unsigned X-Forwarded-For/IP claims with HTTP 403."
+    },
+    {
+      "gate_id": "OPA_WASM_POLICIES",
+      "phase": 3,
+      "disposition": "VERIFIED_88_OF_88_REGO_AND_WASM",
+      "verified": true,
+      "evidence": "operating_constitution.wasm present; 88/88 OPA Rego assertions verified."
+    },
+    {
+      "gate_id": "QF_GHOST_01_RECOVERY",
+      "phase": 6,
+      "disposition": "ENFORCED_WITH_OPERATOR_EMERGENCY_SHUTDOWN",
+      "verified": true,
+      "evidence": "Ghost Sink quarantine active; independent Operator emergency shutdown & recovery lock supported."
+    }
+  ],
+  "artifact_inventory": {
+    "artifact_count": 23,
+    "expected_count": 23,
+    "merkle_root_sha256": "70ece1925dbf896530ddee466a14b7b2b0cf4ac6ff5b9ba5cd473836a5ba2761",
+    "artifacts": {
+      "modelfiles/Modelfile.athena": "a7654ab2073efeecd7793708cd9687bb8b4a1e17466a475ecfe80cebe94dcc96",
+      "models/Modelfile.athena": "a7654ab2073efeecd7793708cd9687bb8b4a1e17466a475ecfe80cebe94dcc96",
+      "sentinel/Modelfile.amara": "5b38a69eb58ec6e7318c7824ca0877a3a1e2e4b7d0f5da7102e394d81fa71ab1",
+      "sentinel/intelligence/athena_three_layer_gate.py": "a1cde95054c610b323ac98a6def4de6f994bf3c9e102fdfa01ec04ef0e4723a8",
+      "sentinel/intelligence/scientific_engine.py": "b774cfb1305affab97950231ffa48a16f093efa84200b4fc03b6c39748466c2a",
+      "sentinel/intelligence/merkle_provenance.py": "1e5c60dd50f0e1ef4107df72f55363634bf16e40b039f1e47422687db57ae114",
+      "sentinel/intelligence/proof_verifier.py": "828037bf357468d1d9102bf86380ec898ffe95a3f2bf2af573a2161b9eb8458c",
+      "sentinel/policies/operating_constitution.rego": "60ea485fe84f3f064b08895d79269c6a8d9b86fe640c6d78629237dafd3e8310",
+      "sentinel/policies/operating_constitution.wasm": "8e7ff0458fb499286f8bd653ca06ff147cf8d48782e91a0bb545cd5270c3be5d",
+      "sentinel/policies/reserve_invariant.rego": "0fb7b3b9adf1171091f5c10a63ae16d5ff911f5043d73b7d1a43e578a0a12a85",
+      "sentinel/policies/bootgate.rego": "5f7e288a94904f13d264629535e45c56958dfd4a98840a535a3aa1e05e465406",
+      "sentinel/policies/epistemic_admission.rego": "f6a7345856f826576b58932d6c86d845d5e8cd632d2c2cb741a9de3a51e6e8a3",
+      "sentinel/policies/gatekeeper_attestation.rego": "9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48",
+      "sentinel/policies/legal_governance.rego": "705c56f6c076968f066c625cc5e16e145d1fcdc4fdd61f62cb83c96cc23973d6",
+      "sentinel/policies/membrane_health.rego": "e2e45401b3937bf63a195343ca792f4f4550684c53f78e6aff0f8b367d79d4fe",
+      "mcp_layer/qf_bot/bot_server.py": "22df018e7a7ed2e691a20e4383e9c6f06f00f1c63ad5a266890c4e8de42746fa",
+      "mcp_layer/qf_bot/device_auth.py": "35d39f83123c762e62f5a2594af2d48bb0472251683580f5cbdc5672b7b6d808",
+      "mobile/qflex_cli.py": "f94e51e32840b0720d5d96a478d183d79609b24f9232730e9a8f2c58207de9f8",
+      "api_node/main.py": "a96f39c49036569dc647d0f1dcba41822ca1eaf2a3e3a5eccf739a42bb8e36b2",
+      "scripts/reconcile_track0_reserves.py": "97105d7dbe8006071d2430514df5c620b7891fb21bf409fa6a3474850c8fd5ad",
+      "scripts/prepare_qf_a5_ceremony.py": "fe74c67e1f2e7672ab11059d45105d9cf89e0ae975e8d2ef302d4951c435c637",
+      "scripts/quantumflex_production_gate.py": "0eee4d94fc79b19f51db0914dbc0b0bae9b4e7ebec1d5cbf89ce46df84c38b35",
+      "artifacts/qf_admission_receipt_v1.json": "e72e5ad453c4cc9db5155b8597adbd3565c7694252d3b16d7dcec7ec258a5f15"
+    }
+  },
+  "sealed_at_utc": "2026-11-11T03:51:10.408048+00:00",
+  "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
+}

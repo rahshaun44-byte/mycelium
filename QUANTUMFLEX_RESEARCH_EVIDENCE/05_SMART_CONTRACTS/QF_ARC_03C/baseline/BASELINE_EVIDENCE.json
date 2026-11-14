@@ -1,0 +1,84 @@
+{
+  "milestone": "QF-ARC-03C Stage 1 Baseline",
+  "timestamp_utc": "2026-11-11T23:52:00Z",
+  "repository": {
+    "path": "/home/quant/Documents/qf",
+    "active_branch": "feat/p256-attested-settlement",
+    "git_head_commit": "5e7f062402120b601dd78e3ec01e194838d780ef",
+    "git_head_message": "ci(circleci): harden USDC settlement verification with Mermin-Bell non-locality and DIQRNG assertions"
+  },
+  "baseline_files": {
+    "contracts/QuantumFlexUSDCSettler.sol": {
+      "sha256": "11fc5352eccb6c3372d4309a8eba6e0b81738333fdad60fdcbc2f60cd27a6f89",
+      "bytes": 12177,
+      "lines": 308
+    },
+    "test/solidity/DeployQuantumFlexUSDCSettler.t.sol": {
+      "sha256": "c9528bddf013dd12230091a0e8ea5556b04ec4cc2bdb1d02d852e7a883e6c2a5"
+    },
+    "test/solidity/PoC_EscrowAndDecimalInvariants.t.sol": {
+      "sha256": "54287f601514be5a852cca1ab2c33fb50a3e587838b28fd2c4349ea5d3c56f97"
+    },
+    "test/solidity/QuantumFlexUSDCSettlerInvariant.t.sol": {
+      "sha256": "1c057337b54e948b02abce8c932b58dbce4460bee0024a06ecc65f48835317c3"
+    },
+    "test/solidity/QuantumFlexUSDCSettler.t.sol": {
+      "sha256": "f1ad65da27aa109fd85696aac319329abb1eb8aa46c984859bf7e4d9cb81f08d"
+    }
+  },
+  "build_and_toolchain": {
+    "forge_version": "1.8.5 (51a52c5 2026-10-05)",
+    "solc_version": "0.8.24",
+    "evm_version": "paris",
+    "optimizer": true,
+    "optimizer_runs": 200
+  },
+  "baseline_test_results": {
+    "total_tests": 35,
+    "passed": 35,
+    "failed": 0,
+    "skipped": 0,
+    "invariant_runs": 256,
+    "invariant_calls": 128000,
+    "invariant_reverts": 20729,
+    "invariant_failures": 0,
+    "suites": [
+      {
+        "suite": "DeployQuantumFlexUSDCSettlerTest",
+        "passed": 5,
+        "failed": 0
+      },
+      {
+        "suite": "PoC_EscrowAndDecimalInvariants",
+        "passed": 2,
+        "failed": 0
+      },
+      {
+        "suite": "QuantumFlexUSDCSettlerTest",
+        "passed": 27,
+        "failed": 0
+      },
+      {
+        "suite": "QuantumFlexUSDCSettlerInvariantTest",
+        "passed": 1,
+        "failed": 0,
+        "invariants_checked": [
+          "invariant_attesterCoordinatesValidOrRevoked",
+          "invariant_escrowConservation",
+          "invariant_executedProofsConsistent",
+          "invariant_feeSplitConservation",
+          "invariant_solvencyNonNegative"
+        ]
+      }
+    ]
+  },
+  "active_audit_findings_summary": {
+    "total_findings": 7,
+    "critical": 0,
+    "high": 0,
+    "medium": 2,
+    "low": 3,
+    "informational": 2,
+    "ids": ["SEC-01", "SEC-02", "SEC-03", "SEC-04", "SEC-05", "SEC-06", "SEC-07"]
+  }
+}

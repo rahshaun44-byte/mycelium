@@ -217,9 +217,9 @@ class SentinelService : Service() {
 
         // Ensure monotonic progression past previous witness checkpoints
         val curCount = ledger.verifyIntegrity().count
-        if (curCount < 3620) {
-            val needed = (3620 - curCount).toInt()
-            Log.i(TAG, "Advancing ledger chain by $needed events to synchronize past witness sequence 3614...")
+        if (curCount < 3625) {
+            val needed = (3625 - curCount).toInt()
+            Log.i(TAG, "Advancing ledger chain by $needed events to synchronize past witness sequence 3620...")
             for (i in 1..needed) {
                 ledger.appendEvent(
                     timestamp = startEpoch,

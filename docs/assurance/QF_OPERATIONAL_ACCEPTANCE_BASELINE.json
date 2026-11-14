@@ -1,0 +1,69 @@
+{
+  "standard": "QF-SB4-BASELINE-FREEZE",
+  "acceptance_timestamp": "2026-11-11T15:01:30Z",
+  "evaluator_verdict": "ALLOW (MASTER OPERATIONAL ACCEPTANCE PASS)",
+  "topology": {
+    "host": {
+      "node": "quant-Yoga-7-2-in-1-14AKP10",
+      "os": "Ubuntu 26.04.1 LTS",
+      "kernel": "7.0.0-43-generic",
+      "hardware_root_of_trust": "AMD Pluton TPM 2.0 (Verified Valid)"
+    },
+    "mesh": {
+      "tailscale_ip": "100.72.3.123",
+      "tailnet": "rahshaun44-byte.github",
+      "mobile_cockpit": "pixel-11-pro-1 (100.108.225.93)",
+      "remote_worker": "qfx-pavilion (100.78.1.94, isolated fail-closed)"
+    }
+  },
+  "verified_boundaries": {
+    "physical_ingress": {
+      "interface": "wlp3s0",
+      "zone": "drop",
+      "unsolicited_traffic": "DROP",
+      "mdns_avahi_port_5353": "ELIMINATED (inactive)"
+    },
+    "host_egress": {
+      "policy": "qf-egress-hard",
+      "priority": -1,
+      "target": "CONTINUE",
+      "tcp_port_445_ipv4": "DROP",
+      "tcp_port_445_ipv6": "DROP"
+    },
+    "mesh_identity": {
+      "policy_file": "docs/tailscale_acl_policy.hujson",
+      "pavilion_inbound_privileges": "NONE (Fail-Closed)",
+      "core_database_ports": "OMITTED_FAIL_CLOSED (5432, 5433, 8181, 9444)"
+    },
+    "loopback_core": {
+      "postgresql": "127.0.0.1:5432",
+      "opa": "127.0.0.1:8181",
+      "evidence_engine": "127.0.0.1:9444",
+      "ollama": "127.0.0.1:11434"
+    }
+  },
+  "assurance_records": {
+    "acceptance_report": "docs/assurance/QF_SECURITY_BASELINE_ACCEPTANCE_REPORT.md",
+    "pinned_runtime_manifest": "docs/assurance/PINNED_RUNTIME_MANIFEST.json",
+    "python_supply_chain": "requirements.txt (198 packages, 0 CVEs via pip-audit)",
+    "latest_verified_backup": {
+      "file": "/home/quant/qfx-recovery/backups/quantumflex_backup_20261111_144930Z.tar.gz",
+      "digest": "0863abf997d6cf1021bd8590f29a7e25cc27f733f7b37281e45a0cfde384f9ae",
+      "restoration_test": "PASS (SQLite tip & Postgres DDL verified)"
+    }
+  },
+  "observation_period": {
+    "phase": "QF-SB4 Sustained Operational Reliability",
+    "start_utc": "2026-11-11T15:00:00Z",
+    "end_utc": "2026-11-18T15:00:00Z",
+    "targets": {
+      "unexpected_service_failures": 0,
+      "integrity_violations": 0,
+      "missed_monitoring_cycles": 0,
+      "unauthorized_firewall_changes": 0,
+      "failed_backup_restoration_tests": 0,
+      "unexpected_network_listeners": 0,
+      "unauthorized_manifest_modifications": 0
+    }
+  }
+}

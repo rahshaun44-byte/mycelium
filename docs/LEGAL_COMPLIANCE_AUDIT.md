@@ -165,7 +165,7 @@ A Wyoming DAO LLC remains an **optional** later structure for token governance (
 
 | Priority | Action | Target Milestone | Est. Cost | Status |
 |---|---|---|---|---|
-| 🔴 **P0** | Confirm PA LLC (FinallyFungus) is the contracting entity; Wyoming DAO only if counsel recommends a successor | Before token / paying customers | Counsel | 🔲 Confirm |
+| ⚪ **RETIRED** | PA LLC (`PA-LLC` / FinallyFungus) retired as operational gate under non-corporate `QF-SOVEREIGN` researcher mode (`$0.00` corporate overhead; Safeguard A preserves individual 1099/grant tax compliance) | Retired | $0.00 | ✅ **RETIRED (`QF-SOVEREIGN`)** |
 | 🔴 **P0** | Draft Node Operator Agreement | Before 5-node alpha | ~$500 review | 🔲 Target |
 | 🔴 **P0** | Add `_optout` SSID filter to SDK | Immediate Sprint | Free | ✅ **BUILT & TESTED** (`src/privacy_filter.py`) |
 | 🔴 **P0** | Draft Privacy Policy | Before public-facing release | Template / ~$300 | 🔲 Target |

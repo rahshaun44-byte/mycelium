@@ -1,8 +1,7 @@
 // =========================================================================
 // QuantumFlex Sovereign Tailscale Access Policy (HuJSON)
 // Tailnet: rahshaun44-byte.github
-// Active Topology: Yoga 7 (100.72.3.123) & Pixel 11 Pro (100.108.225.93)
-// Topology Note: HP ProBook 450 G6 (100.117.194.89) has been officially RETIRED
+// Active Topology: Yoga 7 (100.72.3.123), Pixel 11 Pro (100.108.225.93), Pavilion (100.78.1.94)
 //
 // Paste this entire file into Tailscale Admin Console:
 // https://login.tailscale.com/admin/acls -> Edit as JSON
@@ -12,25 +11,32 @@
 	"tagOwners": {
 		"tag:host":      ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:mobile":    ["rahshaun44-byte@github", "autogroup:admin"],
+		"tag:pavilion":  ["rahshaun44-byte@github", "autogroup:admin"],
+		"tag:g6pro":     ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:exit-node": ["rahshaun44-byte@github", "autogroup:admin"],
 	},
 
 	// 2. Sovereign Node Hardware Identity Mappings
 	"hosts": {
-		"yoga":  "100.72.3.123",   // Lenovo Yoga 7 (Primary Host Engine, Local AI & DB)
-		"pixel": "100.108.225.93",  // Google Pixel 11 Pro (Mobile Cockpit HUD & StrongBox Custodian)
+		"yoga":     "100.72.3.123",   // Lenovo Yoga 7 (Primary Host Engine, Local AI & DB)
+		"pixel":    "100.108.225.93",  // Google Pixel 11 Pro (Mobile Cockpit HUD & StrongBox Custodian)
+		"pavilion": "100.78.1.94",    // HP Pavilion (Remote Compute Node / Worker)
+		"g6pro":    "100.110.134.92", // HP ProBook 450 G6 (Dedicated Kafka KRaft Broker)
 	},
 
-	// 3. Automatic route & exit-node approval (Zero-click admin approval)
+	// 3. Automatic route & exit-node approval (Zero-click admin approval for tagged & user devices)
 	"autoApprovers": {
-		"exitNode": ["tag:exit-node"],
+		"exitNode": [
+			"tag:exit-node",
+			"tag:host",
+			"autogroup:admin",
+			"rahshaun44-byte@github",
+		],
 	},
 
 	// 4. Access control rules (Least-Privilege & Fail-Closed)
 	"acls": [
-		// Pixel 11 Pro -> Yoga 7: Tactical Cockpit, Web HUD, APIs & Operator SSH
-		// Opens: Tailscale HTTPS Serve (443), Cockpit API (9001), QF-Bot (9000), Dashboard (8000), Gateway (8080), Command Center (8082), Ollama (11434), and SSH (22)
-		// FAILS CLOSED against all unlisted ports: 5432, 5433, 8181, 9444 are completely invisible
+		// Pixel 11 Pro -> Yoga 7: Tactical Cockpit & Substrate Access
 		{
 			"action": "accept",
 			"src": [
@@ -38,7 +44,6 @@
 				"tag:mobile",
 			],
 			"dst": [
-				"yoga:22",
 				"yoga:443",
 				"yoga:8000",
 				"yoga:8080",
@@ -61,12 +66,42 @@
 			],
 		},
 
-		// Exit Node Routing: Encrypts public Wi-Fi/5G traffic from mobile through Yoga 7
+		// Yoga 7 -> Pavilion: Operator SSH
+		{
+			"action": "accept",
+			"src": [
+				"yoga",
+				"tag:host",
+			],
+			"dst": [
+				"pavilion:22",
+				"tag:pavilion:22",
+			],
+		},
+
+		// Yoga 7 -> g6pro: Dedicated Kafka KRaft Telemetry Broker & SSH
+		{
+			"action": "accept",
+			"src": [
+				"yoga",
+				"tag:host",
+			],
+			"dst": [
+				"g6pro:22",
+				"g6pro:9092",
+				"tag:g6pro:22",
+				"tag:g6pro:9092",
+			],
+		},
+
+		// Mobile & Member Outbound Internet / Exit Node Routing:
+		// Resolves Android Wi-Fi deadlocks by permitting full outbound internet traversal
 		{
 			"action": "accept",
 			"src": [
 				"autogroup:member",
 				"pixel",
+				"tag:mobile",
 			],
 			"dst": [
 				"autogroup:internet:*",
@@ -74,34 +109,22 @@
 		},
 	],
 
-	// 5. Tailscale SSH policy
-	// Separates user self-SSH from tagged device SSH (autogroup:self requires autogroup:member src only)
+	// 5. Tailscale SSH policy (Yoga Host & Admin Only - Pixel has Zero SSH Privileges)
 	"ssh": [
 		{
 			"action": "accept",
 			"src": [
-				"autogroup:member",
+				"autogroup:admin",
+				"tag:host",
 			],
 			"dst": [
 				"tag:host",
-				"autogroup:self",
+				"tag:pavilion",
+				"tag:g6pro",
 			],
 			"users": [
 				"quant",
-				"autogroup:nonroot",
-				"root",
-			],
-		},
-		{
-			"action": "accept",
-			"src": [
-				"tag:mobile",
-			],
-			"dst": [
-				"tag:host",
-			],
-			"users": [
-				"quant",
+				"rocky",
 				"autogroup:nonroot",
 				"root",
 			],
@@ -113,7 +136,6 @@
 		{
 			"src": "pixel",
 			"accept": [
-				"yoga:22",
 				"yoga:443",
 				"yoga:8000",
 				"yoga:8080",
@@ -123,21 +145,57 @@
 				"yoga:11434",
 			],
 			"deny": [
+				"yoga:22",
 				"yoga:5432",
 				"yoga:5433",
 				"yoga:8181",
 				"yoga:9444",
+				"pavilion:22",
+				"g6pro:22",
+				"g6pro:9092",
 			],
 		},
+
 		{
 			"src": "yoga",
 			"accept": [
 				"pixel:5555",
+				"pavilion:22",
+				"g6pro:22",
+				"g6pro:9092",
 			],
 			"deny": [
 				"pixel:22",
 				"pixel:80",
 				"pixel:443",
+			],
+		},
+		{
+			"src": "pavilion",
+			"deny": [
+				"yoga:22",
+				"yoga:5432",
+				"yoga:5433",
+				"yoga:8181",
+				"yoga:9444",
+				"pixel:22",
+				"pixel:80",
+				"pixel:443",
+				"pixel:5555",
+			],
+		},
+		{
+			"src": "g6pro",
+			"deny": [
+				"yoga:22",
+				"yoga:5432",
+				"yoga:5433",
+				"yoga:8181",
+				"yoga:9444",
+				"pixel:22",
+				"pixel:80",
+				"pixel:443",
+				"pixel:5555",
 			],
 		},
 	],

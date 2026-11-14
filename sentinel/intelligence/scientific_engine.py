@@ -77,8 +77,8 @@ MANDATED_DOMAINS: Dict[str, Dict[str, Any]] = {
     },
     "Hardware/Information Security": {
         "file": "07_hardware_security.md",
-        "description": "Microsoft Pluton TPM 2.0 PCR attestation, Android Titan M2 StrongBox keys, and Shamir air-gap custody.",
-        "key_concepts": ["Pluton TPM 2.0", "Titan M2 StrongBox", "PCR 15", "Shamir 3-of-5 Custody", "0600 Permissions"],
+        "description": "Microsoft Pluton TPM 2.0 PCR attestation, Android Titan M3 StrongBox keys, and Shamir air-gap custody.",
+        "key_concepts": ["Pluton TPM 2.0", "Titan M3 StrongBox", "PCR 15", "Shamir 3-of-5 Custody", "0600 Permissions"],
     },
     "Communications Engineering": {
         "file": "08_communications_engineering.md",

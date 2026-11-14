@@ -1,0 +1,100 @@
+{
+  "audit_report_id": "QF-AUDIT-2026-ARC03B",
+  "title": "Independent Mock Security & Architecture Audit of QuantumFlexUSDCSettler",
+  "auditor_role": "Simulated Independent Smart Contract Auditor",
+  "timestamp_utc": "2026-11-11T23:48:00Z",
+  "target_contract": {
+    "name": "QuantumFlexUSDCSettler",
+    "deployed_address": "0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847",
+    "network": "Circle Arc Testnet (Chain ID: 5042002)",
+    "compiler": "Solidity 0.8.24 (paris)",
+    "framework": "Foundry"
+  },
+  "executive_summary": {
+    "overall_score": "STRONG_WITH_ARCHITECTURAL_RECOMMENDATIONS",
+    "verified_passing_tests": 35,
+    "fuzz_invariant_runs": 256,
+    "fuzz_invariant_calls": 128000,
+    "invariant_failures": 0,
+    "critical_severity_issues": 0,
+    "high_severity_issues": 0,
+    "medium_severity_issues": 2,
+    "low_severity_issues": 3,
+    "informational_issues": 2
+  },
+  "findings": [
+    {
+      "id": "SEC-01",
+      "title": "Centralization Risk: Escrow Drain Vector via emergencyWithdraw",
+      "severity": "MEDIUM",
+      "status": "OPEN_ARCHITECTURAL_RISK",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:298-306",
+      "description": "The contract owner can invoke pause() and immediately call emergencyWithdraw(address(usdcToken), owner, balance) to withdraw 100% of the USDC escrow. This contradicts non-custodial marketing claims and creates a total escrow rugpull risk if the owner key is compromised.",
+      "recommendation": "1) Explicitly disallow withdrawing usdcToken via emergencyWithdraw (restrict it to trapped third-party tokens only), or 2) Require a multi-day timelock and multi-sig (Gnosis Safe) for any escrow recovery, or 3) Allow depositors to reclaim only their own unspent deposits."
+    },
+    {
+      "id": "SEC-02",
+      "title": "Single Point of Failure (SPOF) on Single Attester Key",
+      "severity": "MEDIUM",
+      "status": "OPEN_ARCHITECTURAL_RISK",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:70-74, 185-188",
+      "description": "Settlement authorization relies on exactly one P-256 public key (attesterQx, attesterQy). If that key is compromised, an attacker can sign malicious payouts up to maxPayoutUSDC. If that key is lost, settlements halt entirely until owner intervention.",
+      "recommendation": "Implement an M-of-N threshold attestation scheme (e.g. 2-of-3 hardware attesters: Yoga TPM + Pixel Titan M3 + Offline anchor) before Mainnet release."
+    },
+    {
+      "id": "SEC-03",
+      "title": "Protocol Fee Integer Truncation to Zero on Micro-Settlements",
+      "severity": "LOW",
+      "status": "OPEN_DESIGN_ISSUE",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:212",
+      "description": "Fee calculation is computed as `(amountUSDC * protocolFeeBps) / 10000`. At 200 bps (2.0%), any settlement amount below 50 base units (0.000050 USDC) truncates to fee = 0 due to integer division. An actor submitting small micro-transactions can bypass protocol verification fees.",
+      "recommendation": "Add a minimum fee clamp: `if (fee == 0 && amountUSDC > 0 && protocolFeeBps > 0) fee = 1;`."
+    },
+    {
+      "id": "SEC-04",
+      "title": "Permanent Fee Stranding if Treasury Address is Zero",
+      "severity": "LOW",
+      "status": "OPEN_CODE_DEFECT",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:215-218",
+      "description": "In _payout(), fee is calculated and deducted from the recipient (`amountUSDC - fee`). However, fee is only transferred if `treasury != address(0)`. If treasury is zero, the fee is deducted from the recipient but never sent to the treasury, stranding the tokens in the contract forever.",
+      "recommendation": "Enforce `require(newTreasury != address(0), 'Zero treasury')` in constructor and setProtocolFee()."
+    },
+    {
+      "id": "SEC-05",
+      "title": "Replay Mapping Keyed Exclusively to blockHash",
+      "severity": "LOW",
+      "status": "OPEN_DESIGN_ISSUE",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:175, 194",
+      "description": "executedProofs is keyed solely by `s.blockHash = sha256(canonicalPayload)`. If two legitimate executions produce identical JSON outputs across different job runs, the second settlement is rejected with ProofAlreadyExecuted.",
+      "recommendation": "Key executedProofs on `keccak256(abi.encode(s.blockHash, s.jobId))` or include a sequential nonce."
+    },
+    {
+      "id": "SEC-06",
+      "title": "Off-Chain Trust of Settlement Fidelity Struct",
+      "severity": "INFORMATIONAL",
+      "status": "ACKNOWLEDGED_BY_DESIGN",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:180-188",
+      "description": "The contract verifies sha256(canonicalPayload) == s.blockHash, but does not parse the JSON payload on-chain. It relies entirely on the attester signature to verify that correlationBps and witnessUcbBps in the struct accurately represent the payload.",
+      "recommendation": "Document this boundary clearly in architectural specifications: the attester key is an Oracle responsible for semantic translation between off-chain IBM JSON and on-chain struct."
+    },
+    {
+      "id": "SEC-07",
+      "title": "Immutable Physical Threshold Constants",
+      "severity": "INFORMATIONAL",
+      "status": "ACKNOWLEDGED_BY_DESIGN",
+      "location": "contracts/QuantumFlexUSDCSettler.sol:45",
+      "description": "CORRELATION_THRESHOLD_BPS is fixed at 8500 (85.00%). Different quantum algorithms or noisy physical backends may require adaptable thresholds.",
+      "recommendation": "Make correlation threshold an owner-configurable parameter bounded by a strict minimum (e.g. >= 7000 bps) to allow algorithmic adaptation."
+    }
+  ],
+  "verification_status": {
+    "solidity_syntax_version": "0.8.24 (paris)",
+    "safe_erc20_usage": "VERIFIED (SafeERC20 used for all token transfers)",
+    "reentrancy_protection": "VERIFIED (ReentrancyGuard on executeMicroSettlement and depositEscrow)",
+    "check_effects_interactions": "VERIFIED (executedProofs[s.blockHash] = true set before _payout)",
+    "signature_malleability": "VERIFIED (P256.verify strictly enforces low-s s <= N/2)",
+    "domain_separation": "VERIFIED (EIP-712 binds chainId and verifyingContract)",
+    "fuzz_invariants": "5/5 HELD ACROSS 128,000 CALLS"
+  },
+  "readiness_verdict": "TECHNICALLY_SOUND_FOR_TESTNET_STAGING__REMEDIATION_REQUIRED_PRIOR_TO_MAINNET_DEPLOYMENT"
+}

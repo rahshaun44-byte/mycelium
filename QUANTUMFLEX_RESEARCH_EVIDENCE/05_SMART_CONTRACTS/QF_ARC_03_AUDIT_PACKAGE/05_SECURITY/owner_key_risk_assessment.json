@@ -1,0 +1,52 @@
+{
+  "assessment_title": "QF-ARC-03A Administrative Owner Key Threat & Control Assessment",
+  "timestamp_utc": "2026-11-11T23:42:57+00:00",
+  "contract": {
+    "address": "0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847",
+    "network": "Circle Arc Testnet (5042002)",
+    "governance_model": "Ownable2Step (OpenZeppelin 5.1)"
+  },
+  "compromised_owner_identity": {
+    "address": "0xE48871A3431c9C8545291f3E94A9548d064e88E5",
+    "keystore_alias": "qf_live_owner",
+    "classification": "RETIRED_TESTNET_FIXTURE_DO_NOT_REUSE"
+  },
+  "administrative_attack_surface": {
+    "unpause": {
+      "severity": "LOW (MITIGATED)",
+      "impact": "Could unpause contract; however maxPayoutUSDC is 0 and attester is 0x0, so settlements remain impossible."
+    },
+    "setAttester": {
+      "severity": "HIGH (MITIGATED)",
+      "impact": "Could register a rogue P-256 key; however contract is paused and escrow is 0."
+    },
+    "setMaxPayout": {
+      "severity": "LOW (MITIGATED)",
+      "impact": "Could raise settlement cap; however contract is paused and escrow is 0."
+    },
+    "emergencyWithdraw": {
+      "severity": "NEGLIGIBLE",
+      "impact": "Owner can withdraw trapped tokens while paused; escrow balance is 0.00 USDC, zero solvent exposure."
+    },
+    "transferOwnership": {
+      "severity": "MODERATE",
+      "impact": "Ownable2Step requires two-step handshake. Pending owner is currently 0x0."
+    },
+    "renounceOwnership": {
+      "severity": "AVAILABLE_FOR_POST_FREEZE",
+      "impact": "Calling renounceOwnership() permanently locks contract to 0x0. Must be done after QF-SB4 freeze."
+    }
+  },
+  "current_containment_invariants": {
+    "escrow_balance_usdc": 0,
+    "contract_paused": true,
+    "attester_revoked": true,
+    "max_payout_usdc": 0,
+    "financial_risk_usd": 0.0
+  },
+  "remediation_decision_log": {
+    "immediate_action": "HOLD_IN_QUARANTINE",
+    "rationale": "Preserves forensic evidence and honors QF-SB4 7-day configuration freeze (Nov 11 - Nov 18). State is already fail-closed. Attempting an on-chain ownership transfer now would violate zero-mutation rules.",
+    "post_freeze_resolution": "Execute formal ownership renunciation ceremony post-freeze or deploy clean Mainnet contract with multi-sig/hardware custody."
+  }
+}

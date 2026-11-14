@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#060911">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>QuantumFlex | Pixel 11 Pro Operator Cockpit</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-wrapper">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand-section">
+        <div class="brand-signal-dot" aria-hidden="true"></div>
+        <div class="brand-title">
+          <h1 class="brand-name">QUANTUMFLEX</h1>
+          <span class="brand-tag">PIXEL 11 PRO</span>
+        </div>
+      </div>
+      <div class="top-actions" style="display:flex; align-items:center; gap:8px;">
+        <div id="streamStatusBadge" class="operator-badge" role="status" aria-live="polite" style="font-size:0.65rem; padding:3px 6px;">
+          <span id="streamDot" style="color:var(--status-green); font-size:0.7rem;" aria-hidden="true">●</span>
+          <span id="streamStatusText">LIVE</span>
+        </div>
+        <span class="operator-badge">CHIEF ARCHITECT</span>
+        <button type="button" id="btnPwaInstall" class="btn-pwa-install" onclick="installPWA()" style="display:none;" aria-label="Install QuantumFlex app">
+          <span aria-hidden="true">📲</span> Install
+        </button>
+      </div>
+    </header>
+
+    <!-- Security Isolation Banner (Active only for non-Pixel observer devices) -->
+    <div id="securityBanner" class="security-isolation-banner" role="status" aria-live="polite" style="display:none;">
+      <span aria-hidden="true">🔒</span>
+      <span id="securityBannerText">SECURITY OBSERVATION MODE — SUBSTRATE MUTATIONS LOCKED TO PIXEL 11 PRO</span>
+    </div>
+
+    <!-- Content Viewport (Swipeable Views) -->
+    <main class="views-container" id="viewsContainer" aria-label="Operator Views">
+
+      <!-- 1. CHAT & SWARM TERMINAL -->
+      <section class="view-pane active" id="view-chat" aria-label="Swarm Chat">
+        <!-- Agent Selector Strip -->
+        <div class="agent-selector-strip" id="agentSelector" role="group" aria-label="Select Agent">
+          <button type="button" class="agent-pill active" data-bot="" aria-pressed="true" onclick="selectAgent('', this)">
+            <span class="agent-avatar" aria-hidden="true">⬡</span>
+            <span>Swarm</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="antigravity" aria-pressed="false" onclick="selectAgent('antigravity', this)">
+            <span class="agent-avatar" aria-hidden="true">🚀</span>
+            <span>ANTIGRAVITY</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="partner" aria-pressed="false" onclick="selectAgent('partner', this)">
+            <span class="agent-avatar" aria-hidden="true">🧠</span>
+            <span>PARTNER</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="tutor" aria-pressed="false" onclick="selectAgent('tutor', this)">
+            <span class="agent-avatar" aria-hidden="true">🎓</span>
+            <span>CS 320 TUTOR</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="sentinel" aria-pressed="false" onclick="selectAgent('sentinel', this)">
+            <span class="agent-avatar" aria-hidden="true">▲</span>
+            <span>SENTINEL</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="aria" aria-pressed="false" onclick="selectAgent('aria', this)">
+            <span class="agent-avatar" aria-hidden="true">◈</span>
+            <span>ARIA</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="mycelia" aria-pressed="false" onclick="selectAgent('mycelia', this)">
+            <span class="agent-avatar" aria-hidden="true">🍄</span>
+            <span>MYCELIA</span>
+          </button>
+          <button type="button" class="agent-pill" data-bot="athena" aria-pressed="false" onclick="selectAgent('athena', this)">
+            <span class="agent-avatar" aria-hidden="true">📚</span>
+            <span>ATHENA</span>
+          </button>
+        </div>
+
+        <!-- Chat Feed -->
+        <div class="chat-feed" id="chatFeed" role="log" aria-live="polite" aria-relevant="additions" aria-label="Swarm Conversation Log">
+          <div class="msg-bubble bot">
+            <div class="msg-header">
+              <span>▲ SENTINEL // PERIMETER GATEKEEPER</span>
+            </div>
+            <p><strong>Perimeter online.</strong> Substrate controls unlock only for a device whose enrolled hardware key signs its requests; all others observe read-only.</p>
+          </div>
+        </div>
+
+        <!-- Prompt Chips Row -->
+        <div class="prompt-chips-row">
+          <button type="button" class="chip-btn hardstop" onclick="sendPrompt('/hardstop')">⛔ /hardstop</button>
+          <button type="button" class="chip-btn" onclick="sendPrompt('Mesh status')">🌐 Mesh Status</button>
+          <button type="button" class="chip-btn" onclick="sendPrompt('Verify TPM anchor')">▲ Verify TPM</button>
+          <button type="button" class="chip-btn" onclick="sendPrompt('Check invariant')">🛡️ Invariant Check</button>
+          <button type="button" class="chip-btn" onclick="sendPrompt('SITREP')">📋 SITREP</button>
+        </div>
+
+        <!-- Fixed Input Dock -->
+        <div class="fixed-input-dock">
+          <form id="chatForm" class="input-form-row">
+            <textarea id="chatInput" class="dock-textarea" rows="1" aria-label="Tactical directive input" placeholder="Tactical directive or /hardstop..."></textarea>
+            <button type="submit" class="btn-send" id="btnSend" aria-label="Send directive">➤</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 2. SERVICES CONTROL DECK -->
+      <section class="view-pane" id="view-services" aria-label="Substrate Services">
+        <div class="section-title">
+          <h2 class="section-heading">SUBSTRATE SERVICES</h2>
+          <button type="button" class="btn-refresh-link" onclick="loadServices()">🔄 Refresh</button>
+        </div>
+
+        <!-- Quick Stack Bulk Operations -->
+        <div id="bulkServiceActions" style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" class="btn-interactive" onclick="bulkStackAction('restart')">🔄 Restart Stack</button>
+          <button type="button" class="btn-interactive btn-secondary" onclick="loadServices()">⚡ Check Status</button>
+        </div>
+
+        <div class="services-grid" id="servicesContainer">
+          <div style="font-family:var(--font-mono); font-size:0.8rem; color:var(--text-muted);">Polling services...</div>
+        </div>
+      </section>
+
+      <!-- 3. SENTINEL & INVARIANTS (SECURITY DECK) -->
+      <section class="view-pane" id="view-security" aria-label="Defense and Invariants">
+        <div class="section-title">
+          <h2 class="section-heading">UNIVERSAL INVARIANT GATE</h2>
+          <span id="invLiveVerdict" role="status" aria-live="polite" style="color:var(--status-green); font-weight:bold;">ADMIT (R &ge; O)</span>
+        </div>
+
+        <!-- Invariant Card -->
+        <div class="invariant-card" id="meshInvariantCard">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <strong style="color:var(--teal-signal); font-size:0.88rem;">INVARIANT AUDIT (R &ge; O)</strong>
+            <button type="button" class="btn-interactive" id="btnRunInvariant" onclick="runInvariantAudit()"><span aria-hidden="true">⚡</span> Run Audit</button>
+          </div>
+          <div class="inv-row">
+            <span style="color:var(--text-muted);">Digital Host Memory</span>
+            <span style="color:var(--teal-signal);" id="invMemVal">15,127 MB &ge; 11,509 MB</span>
+          </div>
+          <div class="inv-row">
+            <span style="color:var(--text-muted);">Pluton TPM NVRAM</span>
+            <span style="color:var(--status-green);" id="invTpmVal">0x1c00010 MATCHED (Valid)</span>
+          </div>
+          <div class="inv-row">
+            <span style="color:var(--text-muted);">FinallyFungus Reservoir</span>
+            <span style="color:var(--status-green);" id="invWaterVal">500 gal &ge; 350 gal</span>
+          </div>
+        </div>
+
+        <!-- Defense & Vitals Banner -->
+        <div class="section-title" style="margin-top:16px;">
+          <h2 class="section-heading">SUBSTRATE DEFENSE VITALS</h2>
+          <span style="color:var(--status-green);" id="driveStatusVal" role="status" aria-live="polite">EQUILIBRIUM</span>
+        </div>
+
+        <div class="alert-banner-box">
+          <div class="alert-item-row">
+            <span style="color:var(--text-muted);">Homeostatic Drive Score</span>
+            <span style="color:var(--teal-signal); font-weight:bold;" id="driveScoreVal">D = 480.5 / 1500.0</span>
+          </div>
+          <div class="alert-item-row">
+            <span style="color:var(--text-muted);">Post-Quantum KEM Tunnel</span>
+            <span style="color:var(--teal-signal);">ML-KEM-768 (FIPS 203)</span>
+          </div>
+          <div class="alert-item-row">
+            <span style="color:var(--text-muted);">Hardware Trust Authority</span>
+            <span style="color:var(--status-green);">Titan M3 HSM (Pixel 11 Pro)</span>
+          </div>
+          <div class="alert-item-row">
+            <span style="color:var(--text-muted);">Evil Maid Tripwire</span>
+            <span style="color:var(--status-green);">SEALED (Immutable Chain)</span>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <button type="button" class="btn-interactive btn-danger" style="width:100%; justify-content:center; padding:12px;" onclick="sendPrompt('/hardstop')">
+            <span aria-hidden="true">⛔</span> TRIGGER EMERGENCY HARDSTOP
+          </button>
+        </div>
+      </section>
+
+      <!-- 4. ATHENA COGNITIVE VAULT -->
+      <section class="view-pane" id="view-athena" aria-label="Athena Cognitive Vault">
+        <div class="section-title">
+          <h2 class="section-heading">ATHENA COGNITIVE VAULT</h2>
+          <span style="color:var(--teal-signal);">7,397+ VECTORS</span>
+        </div>
+
+        <div class="athena-box">
+          <div id="athenaQueryHelp" style="font-size:0.82rem; color:var(--text-muted);">
+            Query Athena RAG directly against QuantumFlex blueprints, ledgers, and cognitive memory:
+          </div>
+          <div class="athena-input-row">
+            <input type="text" id="athenaQueryInput" class="athena-input" aria-label="Athena query" aria-describedby="athenaQueryHelp" placeholder="e.g. Universal invariant formula, TPM root..." onkeydown="if(event.key==='Enter') queryAthena();" />
+            <button type="button" class="btn-interactive" onclick="queryAthena()">Ask</button>
+          </div>
+
+          <div role="group" aria-label="Suggested Athena queries" style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="chip-btn" onclick="document.getElementById('athenaQueryInput').value='What is the Universal Invariant?'; queryAthena();">Invariant</button>
+            <button type="button" class="chip-btn" onclick="document.getElementById('athenaQueryInput').value='Explain Pluton TPM 2.0 index 0x1c00010'; queryAthena();">TPM Index</button>
+            <button type="button" class="chip-btn" onclick="document.getElementById('athenaQueryInput').value='How does Ghost Sink shock absorber work?'; queryAthena();">Ghost Sink</button>
+          </div>
+
+          <div class="athena-response" id="athenaResponseCard" aria-live="polite">
+            <div id="athenaAnswerText"></div>
+            <div class="athena-meta" id="athenaMetaText"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. TACTICAL CLI TERMINAL -->
+      <section class="view-pane" id="view-terminal" aria-label="Tactical Operator Shell">
+        <div class="section-title">
+          <h2 class="section-heading">TACTICAL OPERATOR SHELL</h2>
+          <button type="button" class="btn-refresh-link" style="color:var(--text-muted);" onclick="clearTerminal()" aria-label="Clear terminal output">Clear</button>
+        </div>
+
+        <!-- Quick Command Chips -->
+        <div class="prompt-chips-row" role="group" aria-label="Quick commands">
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('qflex status')">qflex status</button>
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('qflex invariant')">qflex invariant</button>
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('qflex mesh')">qflex mesh</button>
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('qflex admission')">qflex admission</button>
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('python3 mobile/qflex_cli.py status')">mobile status</button>
+          <button type="button" class="chip-btn" onclick="runTerminalCommand('tailscale status')">tailscale status</button>
+        </div>
+
+        <div class="terminal-card">
+          <div class="terminal-header" aria-hidden="true">
+            <span>PIXEL 11 PRO TACTICAL CONSOLE</span>
+            <span>BASH SUBSTRATE</span>
+          </div>
+          <pre class="terminal-out" id="termOutput" role="log" aria-live="polite" aria-label="Terminal output" tabindex="0">QUANTUMFLEX TACTICAL SHELL // OPERATOR: CHIEF ARCHITECT
+Ready for input.
+────────────────────────────────────</pre>
+          <form class="terminal-form" onsubmit="event.preventDefault(); runTerminalCommand();">
+            <input type="text" id="termInput" class="terminal-input" aria-label="Terminal command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type command (e.g. qflex status)..." />
+            <button type="submit" class="btn-interactive" id="btnRunCmd">Run</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 6. SWARM APPROVALS (TWO-MAN GATE) -->
+      <section class="view-pane" id="view-swarm" aria-label="Action Authorization">
+        <div class="section-title">
+          <h2 class="section-heading">ACTION AUTHORIZATION DRAFTS</h2>
+          <button type="button" class="btn-refresh-link" onclick="loadSwarmData()" aria-label="Refresh authorization drafts"><span aria-hidden="true">🔄</span> Refresh</button>
+        </div>
+        <div id="draftsList" aria-live="polite">
+          <!-- Loaded dynamically -->
+        </div>
+
+        <div class="section-title" style="margin-top: 20px;">
+          <h2 class="section-heading">OBSERVATION LEDGER</h2>
+          <span style="color:var(--status-amber);">READ-ONLY HANDOFFS</span>
+        </div>
+        <div class="obs-list" id="obsList">
+          <!-- Loaded dynamically -->
+        </div>
+      </section>
+
+      <!-- 7. SOVEREIGN MESH MATRIX -->
+      <section class="view-pane" id="view-mesh" aria-label="Sovereign Mesh Matrix">
+        <div class="section-title">
+          <h2 class="section-heading">SOVEREIGN MESH MATRIX</h2>
+          <button type="button" class="btn-refresh-link" onclick="loadMeshNodes()" aria-label="Ping mesh matrix"><span aria-hidden="true">🔄</span> Ping Matrix</button>
+        </div>
+        <div class="node-cards-grid" id="nodeCardsGrid" aria-live="polite">
+          <!-- Loaded dynamically -->
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Dock -->
+    <nav class="bottom-nav" aria-label="Primary Views">
+      <button type="button" class="nav-tab active" aria-current="page" data-tab="view-chat" onclick="switchView('view-chat', this)">
+        <span class="tab-icon" aria-hidden="true">💬</span>
+        <span>Swarm</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-services" onclick="switchView('view-services', this)">
+        <span class="tab-icon" aria-hidden="true">⚙️</span>
+        <span>Control</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-security" onclick="switchView('view-security', this)">
+        <span class="tab-icon" aria-hidden="true">🛡️</span>
+        <span>Defense</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-athena" onclick="switchView('view-athena', this)">
+        <span class="tab-icon" aria-hidden="true">🧠</span>
+        <span>Athena</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-terminal" onclick="switchView('view-terminal', this)">
+        <span class="tab-icon" aria-hidden="true">💻</span>
+        <span>Terminal</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-swarm" onclick="switchView('view-swarm', this)">
+        <span class="tab-icon" aria-hidden="true">⚡</span>
+        <span>Approvals</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="view-mesh" onclick="switchView('view-mesh', this)">
+        <span class="tab-icon" aria-hidden="true">🌐</span>
+        <span>Mesh</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QuantumFlex / FinallyFungus LLC — Comprehensive Verification & Benchmark Suite.
+"""QuantumFlex Sovereign — Comprehensive Verification & Benchmark Suite.
 
 Verifies:
 1. Acknowledgment-before-inference: Immediate HTTP 202 receipt delivery (<50ms) before inference begins.

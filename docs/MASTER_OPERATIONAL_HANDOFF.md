@@ -16,7 +16,7 @@ The Quantum Flex platform operates as a high-integrity, zero-trust mobile-witnes
 | **Witness API Gateway** | 🟢 **ACTIVE** | `100.72.3.123:8080` / `127.0.0.1:8080` | `api_node/main.py` systemd service; StrongBox checkpoint & PQC admission endpoints |
 | **Mobile Sentinel Engine** | 🟢 **ACTIVE** | Pixel 11 Pro (`65290DLKX002JD`) | `app-release.apk` (v2 signed, 37MB) + `libqflex_edge.so` native Rust engine |
 | **PQC Agility & Admission** | 🟢 **ACTIVE** | FIPS 203 (`ML-KEM-768/1024`) / FIPS 204 (`ML-DSA-65/87`) | Differential testing against OpenSSL 3.5.5 (138/138 PASS; RustCrypto, Noble, Libcrux admitted) |
-| **Hardware Attestation** | 🟢 **ACTIVE** | Titan M2 StrongBox + Pluton TPM 2.0 | Hardware-backed ECDSA-P256 checkpoint signatures verified by independent witness |
+| **Hardware Attestation** | 🟢 **ACTIVE** | Titan M3 StrongBox + Pluton TPM 2.0 | Hardware-backed ECDSA-P256 checkpoint signatures verified by independent witness |
 | **Physical Quantum Anchor** | 🟢 **CERTIFIED** | IBM Heron r2 (`ibm_kingston`, Job `dbl33e56p51s73cnltvg`) | Stabilizer witness $\langle \mathcal{W} \rangle = -0.4355 < 0$ ($UCB_{95} = -0.4174 < 0$); NIST SP 800-90B fail-closed |
 | **Athena RAG Memory** | 🟢 **ACTIVE** | `127.0.0.1:8001` | Cognitive memory vault and semantic retrieval engine |
 | **Local LLM Engine** | 🟢 **ACTIVE** | Pixel G6 NPU & Yoga 7 (`127.0.0.1:11434`) | LiteRT-LM FunctionGemma 270M (74.86 tok/s decode, 148ms TTFT) |

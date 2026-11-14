@@ -44,8 +44,10 @@ def generate_cbom(output_path: str = "docs/cbom_alpha_node_template.json"):
     # Policy and config hashes
     rego_path = os.path.join(workspace_dir, "pqc-immune-daemon", "membrane_health.rego")
     conf_path = os.path.join(workspace_dir, "mcp_layer", "crypto_provider.conf")
+    pqc_cert_path = os.path.join(workspace_dir, "docs", "assurance", "PQC-Admission-Summary.json")
     rego_hash = compute_sha256(rego_path)
     conf_hash = compute_sha256(conf_path)
+    pqc_cert_hash = compute_sha256(pqc_cert_path)
 
     openssl_ver = get_openssl_version()
     iso_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -81,7 +83,9 @@ def generate_cbom(output_path: str = "docs/cbom_alpha_node_template.json"):
                     {"name": "qfx:stratum", "value": "Stratum 0 / Stratum 1"},
                     {"name": "qfx:role", "value": "Mobile Sentinel & Cryptographic Control Plane"},
                     {"name": "qfx:standards_alignment", "value": "G7/CISA 3 Sep 2026 Guidance; NIST FIPS 203/204/205"},
-                    {"name": "qfx:openssl_version", "value": openssl_ver}
+                    {"name": "qfx:openssl_version", "value": openssl_ver},
+                    {"name": "qfx:pqc_admission_certificate_hash", "value": pqc_cert_hash or "NOT_FOUND"},
+                    {"name": "qfx:pqc_admission_certificate_path", "value": "docs/assurance/PQC-Admission-Summary.json"}
                 ]
             }
         },

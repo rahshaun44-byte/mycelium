@@ -34,11 +34,13 @@ The QuantumFlex topology establishes explicit hardware roles and security bounda
 | :--- | :--- | :--- | :--- |
 | **qfx-yoga** | Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 26.04.1 LTS, AMD Ryzen AI, Pluton TPM 2.0 `0x1c00010`) | Primary Command Station | Local AI inference, Athena RAG vault, AMARA monitoring, primary orchestration, cryptographic admission |
 | **qfx-pixel** | Google Pixel 11 Pro (Android, Titan M2/M3 StrongBox key `qf-operator-key`) | Tactical Mobile Cockpit | Hardware-backed key custody, Operator authentication, biometric gating, mobile HUD |
-| **g6pro** | HP ProBook 450 G6 (Linux) | Auxiliary Node | Standby compute, isolated Kafka streaming broker (ports 9092, 8090), disaster recovery |
+| **qfx-pavilion** | HP Pavilion Aero 13 (Ubuntu 24.04.4 LTS, AMD Ryzen 5 5625U, Microsoft Pluton TPM 2.0) | Quarantined Worker & Attestation Judge | Isolated in `tag:quarantine` (zero inbound access to Yoga/Pixel); independent verifier for `qfx-yoga` Pluton TPM 2.0 quotes (QF-A8.3) |
+| **g6pro** | HP ProBook 450 G6 (Linux) | Auxiliary Node | Standby compute, isolated Kafka streaming broker (ports 9092, 8090), disaster recovery (`RETIRED_MAINTENANCE`) |
 
 ### Node Invariants
 - **Primary Workstation (qfx-yoga)**: Hosts the local model runtimes, vector database, and AMARA Reflex Engine.
 - **Mobile Command Interface (qfx-pixel)**: Retains hardware-backed private key custody. Biometric and Titan StrongBox authentication are verified against live device configuration, not assumed from device names. Replay protection and session expiration are enforced.
+- **Quarantined Worker & Independent Judge (qfx-pavilion)**: Enforces strict asymmetric quarantine (`QF-A8.5` & `QF-SB1`) with zero private governance keys and zero inbound privileges to `qfx-yoga` or `qfx-pixel`, while independently verifying `qfx-yoga` hardware TPM quotes (`QF-A8.3`).
 - **Auxiliary Node (g6pro)**: Remains an independently managed auxiliary system. It never automatically acquires primary execution authority simply because the primary workstation disconnects.
 - **Zero-Fabrication Invariant**: No phantom hardware, mock hostnames, or simulated devices. All telemetry reflects verified Tailscale WireGuard and ADB connections.
 
@@ -165,3 +167,23 @@ $$\boxed{ \text{Intelligence} + \text{Verification} + \text{Constitutional Gover
 - **The Operator authorizes.**
 
 The objective of QuantumFlex is not to build an artificial intelligence that escapes human supervision, but to build an increasingly capable cognitive partner whose scientific progress, operational authority, and security boundaries remain mathematically provable and independently verifiable.
+
+---
+
+## 8. Complex Adaptive Systems (CAS) & Scientific Epistemic Alignment (2026-11-11)
+
+### 8.1 Unifying Scientific Discipline
+The Chief Architect's interdisciplinary work across mycology (*Physarum* adaptive conductance routing $\frac{d D_{ij}}{dt} = f(|Q_{ij}|) - \gamma D_{ij}$ and septal Woronin-body compartmentalization), genetics/PCR (selective signal amplification under noise), artificial immune systems (Negative Selection & Matzinger's Danger Theory), neuromorphic LIF damping, and quantum information converges on **Complex Adaptive Systems (CAS)** and **Decentralized Self-Organizing Networks**:
+> *How do decentralized networks of simple nodes process information, route resources, adapt to threats, and maintain global stability without a central controller?*
+
+### 8.2 Four-Tier Epistemic Separation
+All scientific reasoning in Athena and AMARA strictly separates four categories:
+1. **Established Science**: Peer-reviewed physical laws, mathematical theorems, and standard literature.
+2. **Plausible Hypotheses**: Testable mathematical conjectures grounded in established mechanisms ($H_0$ vs. $H_1$).
+3. **Speculative Ideas / Metaphors**: Conceptual analogies that have not yet been formalized or tested.
+4. **Empirically Demonstrated Results**: Claims backed by reproducible code, physical hardware telemetry, or SHA-256 receipts on disk.
+
+### 8.3 Mathematical Foundations & Engineering Restraint (QF-SB4)
+- **Mathematical Formalisms**: Translate conceptual ideas into **Graph Laplacians** ($L = D - A$, algebraic connectivity $\lambda_2$), **Lyapunov Stability** ($V(x) > 0, \dot{V}(x) \le 0$), **Hilbert Space Operator Theory**, and **Shannon Information Theory**.
+- **QF-SB4 Configuration Freeze**: During the 7-day sustained operational reliability observation window (`2026-11-11` to `2026-11-18`), maintain strict engineering restraint—do not add unnecessary background services or unverified architectural sprawl.
+

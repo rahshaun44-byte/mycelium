@@ -1,0 +1,172 @@
+{
+  "timestamp": "2026-11-10T19:30:30.659765+00:00",
+  "verdict": "DENIED",
+  "passed_gates": 8,
+  "blocked_gates": 6,
+  "total_gates": 14,
+  "mandatory_blockers": [
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Merchant Identity Proofing (KYC)",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Government Photo ID is Past Due on acct_1URvipGo9iaS5wiD; disbursements frozen",
+      "evidence_ref": "stripe:compliance_id"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Webhook Public Ingress",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Command center listening on loopback (127.0.0.1:8082) with zero public HTTPS route",
+      "evidence_ref": "network:command_center_ingress"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Webhook Runtime Commissioning",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: STRIPE_WEBHOOK_SECRET missing or STRIPE_LIVE_FULFILLMENT_APPROVED != true",
+      "evidence_ref": "env:STRIPE_LIVE_FULFILLMENT_APPROVED"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "USDC Settlement Contract Deployment",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: QuantumFlexUSDCSettler.sol deployed only on Arc Testnet (5042002) & Base Sepolia; Base Mainnet deployment pending",
+      "evidence_ref": "evm:contracts/QuantumFlexUSDCSettler.sol"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Circle Live SDK Transport & Hardware Signer",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: api_node/circle_usdc_settlement.py raises NotImplementedError (fail-closed dry run)",
+      "evidence_ref": "code:api_node/circle_usdc_settlement.py:217"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Contract Ownership Multisig Custody",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Contract deployer key not yet migrated to 2-of-3 Gnosis Safe (Yoga + Pixel StrongBox)",
+      "evidence_ref": "governance:gnosis_safe_custody"
+    }
+  ],
+  "all_gates": [
+    {
+      "domain": "Trust Domain 1: Local Intelligence",
+      "subsystem": "Ollama Neural Runtime",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "Ollama daemon listening on 127.0.0.1:11434",
+      "evidence_ref": "loopback:11434"
+    },
+    {
+      "domain": "Trust Domain 1: Local Intelligence",
+      "subsystem": "Neural Model Roster (Amara & Athena)",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "Amara & Athena cognitive models present on disk in local storage",
+      "evidence_ref": "ollama:list"
+    },
+    {
+      "domain": "Trust Domain 1: Local Intelligence",
+      "subsystem": "Open Policy Agent (OPA v1.2.0)",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "OPA REST policy daemon active on 127.0.0.1:8181",
+      "evidence_ref": "loopback:8181"
+    },
+    {
+      "domain": "Trust Domain 1: Local Intelligence",
+      "subsystem": "Financial Execution Isolation Boundary",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "Enforced: AI models lack financial signing credentials and cannot disburse funds directly",
+      "evidence_ref": "architecture:zero_ai_signing_privilege"
+    },
+    {
+      "domain": "Trust Domain 2: Cryptographic Authority",
+      "subsystem": "Post-Quantum Admission Gate",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "Certificate PQC-ADM-2026-cba8387-20261110185617 verified (FIPS 203/204 ACVP + Dudect passed)",
+      "evidence_ref": "/home/quant/mycelium/docs/assurance/PQC-Admission-Summary.json"
+    },
+    {
+      "domain": "Trust Domain 2: Cryptographic Authority",
+      "subsystem": "Immutable Cognitive Ledger Integrity",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "Sequential SHA-256 hash chain intact across all ledger entries",
+      "evidence_ref": "/home/quant/mycelium/verify_amara_ledger.py"
+    },
+    {
+      "domain": "Trust Domain 2: Cryptographic Authority",
+      "subsystem": "Dual PostgreSQL Engine (telemetry)",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "PostgreSQL 16 daemon active on port 5432 with dual service roles (sentinel_service & ghostnode)",
+      "evidence_ref": "loopback:5432"
+    },
+    {
+      "domain": "Trust Domain 2: Cryptographic Authority",
+      "subsystem": "Secret Storage & Permission Hygiene",
+      "status": "PASS",
+      "mandatory": true,
+      "details": "All secret files locked to 0600 permissions",
+      "evidence_ref": "filesystem:permissions"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Merchant Identity Proofing (KYC)",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Government Photo ID is Past Due on acct_1URvipGo9iaS5wiD; disbursements frozen",
+      "evidence_ref": "stripe:compliance_id"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Webhook Public Ingress",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Command center listening on loopback (127.0.0.1:8082) with zero public HTTPS route",
+      "evidence_ref": "network:command_center_ingress"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Stripe Webhook Runtime Commissioning",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: STRIPE_WEBHOOK_SECRET missing or STRIPE_LIVE_FULFILLMENT_APPROVED != true",
+      "evidence_ref": "env:STRIPE_LIVE_FULFILLMENT_APPROVED"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "USDC Settlement Contract Deployment",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: QuantumFlexUSDCSettler.sol deployed only on Arc Testnet (5042002) & Base Sepolia; Base Mainnet deployment pending",
+      "evidence_ref": "evm:contracts/QuantumFlexUSDCSettler.sol"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Circle Live SDK Transport & Hardware Signer",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: api_node/circle_usdc_settlement.py raises NotImplementedError (fail-closed dry run)",
+      "evidence_ref": "code:api_node/circle_usdc_settlement.py:217"
+    },
+    {
+      "domain": "Trust Domain 3: Financial Execution",
+      "subsystem": "Contract Ownership Multisig Custody",
+      "status": "BLOCKED",
+      "mandatory": true,
+      "details": "BLOCKED: Contract deployer key not yet migrated to 2-of-3 Gnosis Safe (Yoga + Pixel StrongBox)",
+      "evidence_ref": "governance:gnosis_safe_custody"
+    }
+  ],
+  "audit_fingerprint": "a0157792d8b5f5144138d0cfb13fe66d94329d3198a4a17a67052b9614053d01"
+}

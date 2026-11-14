@@ -1,0 +1,138 @@
+{
+  "milestone": "QF-ARC-02",
+  "title": "Operational Research & Settlement Validation Dossier (Track A + Track B)",
+  "timestamp_utc": "2026-11-11T00:08:22Z",
+  "status": "VERIFIED_AND_SEALED",
+  "financial_freeze_status": {
+    "mainnet_base_8453": "FROZEN_AT_0_USD",
+    "mainnet_arc_5042": "FROZEN_AT_0_USD",
+    "stripe_live_mode": "DISABLED",
+    "circle_live_payouts": "DISABLED",
+    "cloud_capital_spend_usd": 0.0
+  },
+  "sub_milestones": {
+    "QF-02.1_quantum_experiment_execution": {
+      "status": "PASSED",
+      "primary_settled_fixture": {
+        "backend": "ibm_kingston",
+        "processor": "IBM Heron r2 (156-qubit heavy-hex)",
+        "job_id": "dblq0mhkbkrc73co7dqg",
+        "run_index": 43,
+        "shots": 6144,
+        "ghz_fidelity_pct": 94.38,
+        "correlation_bps": 9438,
+        "entanglement_witness_ucb95": -0.4357,
+        "witness_ucb_bps": -4357,
+        "zero_entropy_flag": 0,
+        "canonical_payload": "{\"backend\":\"ibm_kingston\",\"correlation_bps\":9438,\"job_id\":\"dblq0mhkbkrc73co7dqg\",\"shots\":6144,\"witness_ucb_bps\":-4357,\"zero_entropy\":0}",
+        "block_hash_sha256": "0xefe391592c3e2f4b61f0218edb6d1a5f0609dd1e00f8ab30593de2813dabf812"
+      },
+      "mermin_3_bell_inequality_fixture": {
+        "backend": "ibm_kingston",
+        "job_id": "dbl33e56p51s73cnltvg",
+        "shots_per_basis": 4096,
+        "total_shots": 16384,
+        "mermin_m3_mean": 3.7032,
+        "mermin_m3_std_err": 0.0472,
+        "conditional_min_entropy_bits_per_shot": 0.5374
+      },
+      "nist_sp800_90b_health_fixture": {
+        "backend": "ibm_fez",
+        "job_id": "dbm39ot8mdtc73d765l0",
+        "rct_status": "PASS",
+        "apt_status": "PASS",
+        "toeplitz_seeded_extractor": "PASS"
+      }
+    },
+    "QF-02.2_classical_baseline_and_fail_closed_comparison": {
+      "status": "PASSED",
+      "classical_lhv_bound": 2.0,
+      "svetlichny_bipartite_bound": 2.828427,
+      "quantum_tsirelson_max": 4.0,
+      "observed_lhv_violation_sigma": 36.08,
+      "observed_svetlichny_violation_sigma": 18.53,
+      "adversarial_noisy_hardware_fixture": {
+        "job_id": "db8nsvob3g5c73egl760",
+        "ghz_fidelity_pct": 50.97,
+        "correlation_bps": 5097,
+        "entanglement_witness_ucb95": 0.0385,
+        "witness_ucb_bps": 385,
+        "gate_decision": "REJECT_FAIL_CLOSED",
+        "solidity_revert_errors": [
+          "CorrelationBelowThreshold(5097, 8500)",
+          "WitnessNotNegative(385)"
+        ]
+      }
+    },
+    "QF-02.3_p256_attestation_integration": {
+      "status": "PASSED",
+      "curve": "secp256r1 (NIST P-256 / prime256v1)",
+      "precompile": "RIP-7212 (0x0000000000000000000000000000000000000100)",
+      "malleability_guard": "s <= P256_HALF_N (0x7fffffff800000007fffffffffffffffde737d56d38bcf4279dce5617e3192a8)",
+      "local_research_attester_key": {
+        "key_path": "/home/quant/.local/share/quantum-flex-mycelium/attester_p256.key",
+        "permissions": "0600",
+        "qx": "0x3d82ae13fc5caa335f2c25699fd2cba77dfeeb9210a0e28ade318f39c3094810",
+        "qy": "0x3d98263dd268a69ebe6af1e1b7340902cb4768c8c7aeb028849488defb0d1c82"
+      },
+      "hardware_strongbox_attester_key": {
+        "device": "Pixel 11 Pro (Titan M3 StrongBox)",
+        "cert_path": "/home/quant/.config/quantumflex/devices/pixel-11-pro.pem",
+        "qx": "0xc0787f251a71fe5b70f3942cf787e1c94dfb483be14096686fcea06fed15e3a6",
+        "qy": "0x15fb6ac66e984e3fa47250d66a8a9d4b8f904e5bb81d831095b2a32335d332b8"
+      },
+      "eip712_attestation_vectors": {
+        "live_arc_settler_0x651DdaF9": {
+          "verifying_contract": "0x651DdaF94a96A794Db2cEc70Bce482f175E7d6ba",
+          "chain_id": 5042002,
+          "eip712_digest": "0x979925dc31168e0a8766adcc439161418dd14fe3e8bf3c367c7531674c7ca769",
+          "sig_r": "0xcc974bc55af65f48659e0b05fd478f0aaaeca13d6eb81ada60cb997aff9bd06e",
+          "sig_s": "0x73b12415e15194e6393a646058503b0d6b4d535af1b8c4664cb96501c490ba44",
+          "onchain_digest_parity": "EXACT_MATCH"
+        },
+        "v2_keystore_deterministic_settler_0x55d63fd7": {
+          "verifying_contract": "0x55d63fd78ba27F391fa1e4C3A7DB72629A17dbf9",
+          "chain_id": 5042002,
+          "eip712_digest": "0xb411ea78459c63561683a0d7e26cba432d613cd72a7e5575e227e09353256dbd",
+          "sig_r": "0x40f62136a0bed1cb4452246db72dd9294c088a4a051b7f49e8eec1d6512f29e6",
+          "sig_s": "0x6c7e5257dbc876ae87db28f6fcbdf09a63da96e5eb668a8d8ef8a51f07f1d4c8"
+        }
+      }
+    },
+    "QF-02.4_testnet_settlement_validation": {
+      "status": "PASSED",
+      "foundry_unit_and_fuzz_suite": {
+        "command": "forge test --root /home/quant/Documents/qf -vvv",
+        "test_suites": 4,
+        "tests_passed": 35,
+        "tests_failed": 0
+      },
+      "live_arc_testnet_fork_execution": {
+        "script": "/home/quant/Documents/qf/script/VerifyLiveArcSettlement.s.sol",
+        "rpc_url": "https://rpc.testnet.arc.io",
+        "chain_id": 5042002,
+        "fork_block_number": 71789953,
+        "live_settler_contract": "0x651DdaF94a96A794Db2cEc70Bce482f175E7d6ba",
+        "live_owner": "0x79684FA8c191748f63969988BF68e0368a1287D5",
+        "recipient_v2_keystore": "0x1205fF17B537Cb4e46A233Ce433263eAF372829c",
+        "owner_usdc_balance_pre": 19946990,
+        "owner_usdc_balance_post": 18946990,
+        "escrow_deposit_usdc_units": 1000000,
+        "settlement_payout_usdc_units": 1000000,
+        "recipient_usdc_balance_pre": 0,
+        "recipient_usdc_balance_post": 1000000,
+        "idempotency_key": "0x1aea72a6a642555f336ca177417f779b82b08895c85900f026e7304a4db50a87",
+        "executed_proof_flag": true,
+        "replay_protection_check": "VERIFIED (ProofAlreadyExecuted reverted cleanly)"
+      },
+      "arc_l1_native_usdc_precompile_finding": {
+        "usdc_proxy": "0x3600000000000000000000000000000000000000",
+        "usdc_implementation": "0xC6AD664ac6679F4Ce74e10E91449C93Ec1ae3cA6",
+        "native_transfer_precompile": "0x1800000000000000000000000000000000000000",
+        "blocklist_precompile": "0x1800000000000000000000000000000000000001",
+        "sentinel_bytecode": "0x01",
+        "revm_compatibility_note": "Circle Arc L1 implements native USDC ERC-20 transfers via custom validator precompiles at 0x1800...0000 and 0x1800...0001 containing 0x01 sentinel bytecode. Local REVM fork scripts require ArcNativePrecompileShim + vm.allowCheatcodes(0x1800...0000), and live broadcasts of transferFrom/depositEscrow require --skip-simulation or cast send."
+      }
+    }
+  }
+}

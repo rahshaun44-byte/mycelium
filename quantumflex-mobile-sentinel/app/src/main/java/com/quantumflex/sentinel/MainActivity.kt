@@ -1,50 +1,474 @@
 package com.quantumflex.sentinel
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets
 
 class MainActivity : Activity() {
 
+    private lateinit var cockpitWebView: WebView
+    private lateinit var sentinelPanel: ScrollView
     private lateinit var statusTextView: TextView
+    private lateinit var tabCockpitBtn: Button
+    private lateinit var tabSentinelBtn: Button
+    private lateinit var enrollBannerView: TextView
 
+    private var pendingAudioPermissionRequest: PermissionRequest? = null
+
+    @Volatile
+    private var trustedOriginLoaded: Boolean = false
+
+    companion object {
+        private const val REQ_POST_NOTIFICATIONS = 1001
+        private const val REQ_RECORD_AUDIO = 1002
+        private const val LOCAL_COCKPIT_ORIGIN = "https://localhost/index.html"
+        private const val ENROLL_EXTRA = "qf_enroll_challenge"
+        private val ALLOWED_HOSTS = setOf(
+            "localhost",
+            "127.0.0.1",
+            "100.72.3.123",
+            "quant-yoga-7-2-in-1-14akp10.tailad5805.ts.net"
+        )
+    }
+
+    private fun dp(value: Int): Int {
+        return TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.parseColor("#060911")
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.parseColor("#060911")
 
-        // Start native foreground service
-        val serviceIntent = Intent(this, SentinelService::class.java)
-        startForegroundService(serviceIntent)
-
-        val scrollView = ScrollView(this)
-        val layout = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 64, 48, 64)
+            setBackgroundColor(Color.parseColor("#060911"))
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            fitsSystemWindows = true
         }
+
+        // Top mode switcher bar with >= 48dp accessible touch targets
+        val topTabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.parseColor("#090E19"))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        tabCockpitBtn = Button(this).apply {
+            text = "COMMAND COCKPIT"
+            textSize = 12f
+            isAllCaps = true
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setBackgroundColor(Color.parseColor("#00F5D4"))
+            setTextColor(Color.parseColor("#060911"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(4)
+            }
+            setOnClickListener { showCockpitTab() }
+        }
+
+        tabSentinelBtn = Button(this).apply {
+            text = "SENTINEL CORE"
+            textSize = 12f
+            isAllCaps = true
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setBackgroundColor(Color.parseColor("#0D1422"))
+            setTextColor(Color.parseColor("#94A3B8"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4)
+            }
+            setOnClickListener {
+                showSentinelTab()
+                Thread { displayLedgerStatus() }.start()
+            }
+        }
+
+        topTabs.addView(tabCockpitBtn)
+        topTabs.addView(tabSentinelBtn)
+        root.addView(topTabs)
+
+        enrollBannerView = TextView(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.parseColor("#112633"))
+            setTextColor(Color.parseColor("#00F5D4"))
+            textSize = 12f
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        root.addView(enrollBannerView)
+
+        val contentFrame = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        }
+
+        cockpitWebView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(Color.parseColor("#060911"))
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            }
+            addJavascriptInterface(SentinelKeyBridge(), "QFSentinelKey")
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    trustedOriginLoaded = isTrustedUrl(url)
+                }
+
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url?.toString()
+                    return !isTrustedUrl(url)
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val uri = request?.url ?: return super.shouldInterceptRequest(view, request)
+                    if (uri.scheme == "https" && uri.host == "localhost") {
+                        return serveLocalCockpitAsset(uri)
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onPermissionRequest(request: PermissionRequest?) {
+                    if (request == null) return
+                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (!wantsAudio) {
+                        request.deny()
+                        return
+                    }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingAudioPermissionRequest?.deny()
+                        pendingAudioPermissionRequest = request
+                        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_RECORD_AUDIO)
+                    }
+                }
+            }
+        }
+
+        sentinelPanel = ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val sentinelLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(24))
+        }
+
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(12))
+        }
+
+        val refreshBtn = Button(this).apply {
+            text = "Refresh Telemetry"
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setBackgroundColor(Color.parseColor("#0D2430"))
+            setTextColor(Color.parseColor("#00F5D4"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(6)
+            }
+            setOnClickListener { Thread { displayLedgerStatus() }.start() }
+        }
+
+        val restartServiceBtn = Button(this).apply {
+            text = "Re-Run Sentinel Gate"
+            minHeight = dp(48)
+            minimumHeight = dp(48)
+            setBackgroundColor(Color.parseColor("#11261E"))
+            setTextColor(Color.parseColor("#00FF88"))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(6)
+            }
+            setOnClickListener {
+                startForegroundService(Intent(this@MainActivity, SentinelService::class.java))
+                Thread {
+                    Thread.sleep(1600)
+                    displayLedgerStatus()
+                }.start()
+            }
+        }
+
+        actionRow.addView(refreshBtn)
+        actionRow.addView(restartServiceBtn)
+        sentinelLayout.addView(actionRow)
 
         val title = TextView(this).apply {
             text = "QuantumFlex Mobile Sentinel v0.4.0"
-            textSize = 20f
-            setPadding(0, 0, 0, 16)
+            textSize = 18f
+            setTextColor(Color.parseColor("#00F5D4"))
+            setPadding(0, 0, 0, dp(10))
         }
-        layout.addView(title)
+        sentinelLayout.addView(title)
 
         statusTextView = TextView(this).apply {
-            text = "Verifying Durable SQLite WAL Audit & Security Hardening..."
+            text = "Initializing Durable SQLite WAL Audit & StrongBox Core..."
             textSize = 13.5f
-            setLineSpacing(5f, 1f)
+            setTextColor(Color.parseColor("#E2E8F0"))
+            setLineSpacing(dp(4).toFloat(), 1f)
+            gravity = Gravity.START
         }
-        layout.addView(statusTextView)
-        scrollView.addView(layout)
-        setContentView(scrollView)
+        sentinelLayout.addView(statusTextView)
+        sentinelPanel.addView(sentinelLayout)
 
-        // Query durable SQLite WAL ledger in background and update UI
+        contentFrame.addView(cockpitWebView)
+        contentFrame.addView(sentinelPanel)
+        root.addView(contentFrame)
+        setContentView(root)
+
+        showCockpitTab()
+        requestNotificationPermissionIfNeeded()
+
+        val hasEnrollChallenge = intent?.hasExtra(ENROLL_EXTRA) == true
+        if (hasEnrollChallenge) {
+            handleEnrollAndBoot(intent)
+        } else {
+            startForegroundService(Intent(this, SentinelService::class.java))
+            cockpitWebView.loadUrl(LOCAL_COCKPIT_ORIGIN)
+            Thread {
+                Thread.sleep(1500)
+                displayLedgerStatus()
+            }.start()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.hasExtra(ENROLL_EXTRA)) {
+            handleEnrollAndBoot(intent)
+        }
+    }
+
+    private fun handleEnrollAndBoot(intent: Intent?) {
+        val challengeHex = intent?.getStringExtra(ENROLL_EXTRA) ?: return
+        intent.removeExtra(ENROLL_EXTRA)
+        enrollBannerView.visibility = View.VISIBLE
+        enrollBannerView.text = "Attesting Titan M3 StrongBox key (qflex_edge_identity)..."
+
         Thread {
-            Thread.sleep(1500) // Allow service suite to execute
+            val enrollJson = HardwareAdapter.enrollWithChallenge(this, challengeHex)
+            val err = enrollJson.optString("error", "")
+            startForegroundService(Intent(this, SentinelService::class.java))
+            runOnUiThread {
+                if (err.isNotEmpty()) {
+                    enrollBannerView.text = "Enrollment error: $err"
+                } else {
+                    enrollBannerView.text = "StrongBox attestation ready (files/qf_enroll.json). Loading Cockpit..."
+                    cockpitWebView.loadUrl(LOCAL_COCKPIT_ORIGIN)
+                }
+            }
+            Thread.sleep(1500)
             displayLedgerStatus()
         }.start()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_POST_NOTIFICATIONS)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_RECORD_AUDIO) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val req = pendingAudioPermissionRequest
+            pendingAudioPermissionRequest = null
+            if (req != null) {
+                if (granted) {
+                    req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    req.deny()
+                }
+            }
+        }
+    }
+
+    private fun isTrustedUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val uri = Uri.parse(url)
+        return (uri.scheme == "https" || uri.scheme == "http") && (uri.host in ALLOWED_HOSTS)
+    }
+
+    private fun serveLocalCockpitAsset(uri: Uri): WebResourceResponse {
+        val rawPath = uri.path.orEmpty().trimStart('/').ifEmpty { "index.html" }
+        val safePath = when {
+            rawPath == "index.html" || rawPath.isEmpty() -> "cockpit/index.html"
+            rawPath == "style.css" || rawPath == "cockpit/style.css" || rawPath == "ui/style.css" -> "cockpit/style.css"
+            rawPath == "app.js" || rawPath == "cockpit/app.js" || rawPath == "ui/app.js" -> "cockpit/app.js"
+            rawPath == "icon.svg" || rawPath == "cockpit/icon.svg" -> "cockpit/icon.svg"
+            rawPath == "manifest_cockpit.json" || rawPath == "manifest.json" -> "cockpit/manifest_cockpit.json"
+            rawPath == "sw_cockpit.js" || rawPath == "sw.js" || rawPath == "ui/sw.js" -> "cockpit/sw_cockpit.js"
+            else -> {
+                val candidate = if (rawPath.startsWith("cockpit/")) rawPath else "cockpit/$rawPath"
+                try {
+                    assets.open(candidate).close()
+                    candidate
+                } catch (_: Exception) {
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        404,
+                        "Not Found",
+                        emptyMap(),
+                        ByteArrayInputStream("Not Found: $rawPath".toByteArray(StandardCharsets.UTF_8))
+                    )
+                }
+            }
+        }
+        val mime = when {
+            safePath.endsWith(".html") -> "text/html"
+            safePath.endsWith(".css") -> "text/css"
+            safePath.endsWith(".js") -> "application/javascript"
+            safePath.endsWith(".json") -> "application/manifest+json"
+            safePath.endsWith(".svg") -> "image/svg+xml"
+            else -> "application/octet-stream"
+        }
+        return try {
+            val stream = assets.open(safePath)
+            WebResourceResponse(mime, "utf-8", stream)
+        } catch (e: Exception) {
+            WebResourceResponse(
+                "text/plain",
+                "utf-8",
+                404,
+                "Asset Missing",
+                emptyMap(),
+                ByteArrayInputStream((e.message ?: "Missing asset").toByteArray(StandardCharsets.UTF_8))
+            )
+        }
+    }
+
+    private fun showCockpitTab() {
+        cockpitWebView.visibility = View.VISIBLE
+        sentinelPanel.visibility = View.GONE
+        tabCockpitBtn.setBackgroundColor(Color.parseColor("#00F5D4"))
+        tabCockpitBtn.setTextColor(Color.parseColor("#060911"))
+        tabSentinelBtn.setBackgroundColor(Color.parseColor("#0D1422"))
+        tabSentinelBtn.setTextColor(Color.parseColor("#94A3B8"))
+    }
+
+    private fun showSentinelTab() {
+        cockpitWebView.visibility = View.GONE
+        sentinelPanel.visibility = View.VISIBLE
+        tabSentinelBtn.setBackgroundColor(Color.parseColor("#00F5D4"))
+        tabSentinelBtn.setTextColor(Color.parseColor("#060911"))
+        tabCockpitBtn.setBackgroundColor(Color.parseColor("#0D1422"))
+        tabCockpitBtn.setTextColor(Color.parseColor("#94A3B8"))
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() {
+        if (cockpitWebView.visibility == View.VISIBLE && cockpitWebView.canGoBack()) {
+            cockpitWebView.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    inner class SentinelKeyBridge {
+        @JavascriptInterface
+        fun status(): String {
+            val obj = JSONObject()
+            obj.put("deviceId", "pixel-11-pro")
+            obj.put("keyAlias", HardwareAdapter.KEY_ALIAS)
+            obj.put("enrolled", HardwareAdapter.isKeyEnrolled())
+            obj.put("strongBox", HardwareAdapter.hasStrongBox(this@MainActivity))
+            obj.put("fingerprint", HardwareAdapter.getPublicKeyFingerprintSha256())
+            return obj.toString()
+        }
+
+        @JavascriptInterface
+        fun sign(message: String): String {
+            val obj = JSONObject()
+            if (!trustedOriginLoaded) {
+                obj.put("error", "untrusted WebView origin")
+                return obj.toString()
+            }
+            if (!HardwareAdapter.isKeyEnrolled()) {
+                obj.put("error", "operator key not enrolled")
+                return obj.toString()
+            }
+            return try {
+                val sig = HardwareAdapter.signMessageBase64(message)
+                obj.put("deviceId", "pixel-11-pro")
+                obj.put("keyAlias", HardwareAdapter.KEY_ALIAS)
+                obj.put("signature", sig)
+                obj.toString()
+            } catch (e: Exception) {
+                obj.put("error", "signing failed: ${e.message}")
+                obj.toString()
+            }
+        }
     }
 
     private fun displayLedgerStatus() {
@@ -53,42 +477,37 @@ class MainActivity : Activity() {
         val ledger = DurableAuditLedger.getInstance(this)
         val report = ledger.verifyIntegrity()
         val aiReport = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(this)
+        val keyEnrolled = HardwareAdapter.isKeyEnrolled()
+        val keyFp = HardwareAdapter.getPublicKeyFingerprintSha256().ifEmpty { "NONE (Run enroll_pixel_key.py over USB)" }
 
         val textReport = """
             • Core Version: $version
-            • Subsystems: Policy | Identity | Mesh | SQLite WAL Audit | QIAL
+            • Unified Shell: Command Cockpit + Native Sentinel Core
             
+            [HARDWARE ROOT OF TRUST]
+            • Hardware Signer: ${HardwareAdapter.getStrongBoxModel()} StrongBox (ECDSA P-256)
+            • KeyStore Alias: ${HardwareAdapter.KEY_ALIAS} (${if (keyEnrolled) "PRESENT" else "MISSING"})
+            • Key SPKI SHA-256: $keyFp
+
             [PHASE 6.1: DURABLE AUDIT & SECURITY HARDENING]
             • SQLite WAL Database: sentinel_audit.db (Active)
             • Cryptographic SHA-256 Hash Chain: ${if (report.valid) "VERIFIED" else "CORRUPT"}
             • Total Hash-Chained Events: ${report.count}
             • Hash Chain Genesis: ${DurableAuditLedger.GENESIS_HASH.take(16)}...
             • Hash Chain Head: ${report.headHash.take(16)}...
-            • Monotonic Clock Deadline Gate: PASS (DENY on Skew)
-            • Operation-Binding Gate: PASS (DENY on Mismatch)
-            • Node-Identity Gate: PASS (DENY on Rogue Node)
-            
+            • Monotonic / Op-Binding / Node-ID Gates: ACTIVE
+
             [PHASE 6.2: INTELLIGENCE ASSURANCE LAYER (QIAL)]
             • Active Accelerator: ${aiReport.activeBackend}
             • CPU Baseline (ARMv9 NEON): ${if (aiReport.cpuSupported) "READY" else "UNAVAILABLE"}
             • GPU Compute (Vulkan): ${if (aiReport.gpuSupported) "SUPPORTED" else "UNSUPPORTED"}
             • Tachyon NPU (Edge TPU): ${if (aiReport.npuSupported) "ONLINE (Tachyon AiCore Ready)" else "OFFLINE"}
             • Free RAM / Thermal: ${aiReport.freeRamMb} MB / ${aiReport.thermalStatus}
-            • Evidence Verification Gate: PASS (R_auth >= O_est Gated)
-            • Hallucination Intercept: PASS (AI claims overridden by OS state)
-            • Adversarial Prompt Injection: PASS (DENY on unauthorized ops)
-            • Malformed Proposal Schema: PASS (UNKNOWN Fail-Closed)
-            • Stale Telemetry Gate: PASS (UNKNOWN Fail-Closed)
-            
+
             [STAGE 6.4: EXTERNAL TRUST ANCHORING (QETA)]
             • Witness Anchor: Yoga 7 (Tailscale Mesh 100.72.3.123:8080)
-            • Hardware Signer: ${HardwareAdapter.getStrongBoxModel()} StrongBox (ECDSA P-256)
-            • Out-of-Band Anchor Status: SYNCHRONIZED
-            • External Rollback Gate: PASS (409 Conflict Fail-Closed)
-            • Hash-Chain Fork Gate: PASS (409 Conflict Fail-Closed)
-            
+            • Cockpit Command HUD: https://quant-yoga-7-2-in-1-14akp10.tailad5805.ts.net
             • Persistence Guarantee: Survives am force-stop & Reboot
-            • Operational Model: Deterministic Core with Replaceable AI
         """.trimIndent()
 
         runOnUiThread {

@@ -5,7 +5,7 @@
   "serialNumber": "urn:uuid:42a1b976-qfx-alpha-node-cbom-template-20260911",
   "version": 3,
   "metadata": {
-    "timestamp": "2026-11-07T08:11:43Z",
+    "timestamp": "2026-11-12T23:58:45Z",
     "tools": [
       {
         "vendor": "QuantumFlex Security",
@@ -46,6 +46,14 @@
         {
           "name": "qfx:openssl_version",
           "value": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)"
+        },
+        {
+          "name": "qfx:pqc_admission_certificate_hash",
+          "value": "f08821ffc55a91cc0ecca2094a093efc2169c1e2e1f16e282c7de8ac9f91c078"
+        },
+        {
+          "name": "qfx:pqc_admission_certificate_path",
+          "value": "docs/assurance/PQC-Admission-Summary.json"
         }
       ]
     }
@@ -180,7 +188,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1582c5ccf2a9d2cbeaff03d174e983b54d82609c6c0d6fbb9c6b680292a1e337"
+          "content": "e2e45401b3937bf63a195343ca792f4f4550684c53f78e6aff0f8b367d79d4fe"
         }
       ]
     },

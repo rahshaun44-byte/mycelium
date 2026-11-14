@@ -3,7 +3,7 @@
 **Document ID:** QF-RECON-2026-10-30  
 **Effective Date:** 2026-10-30  
 **Host Architecture:** `qfx-yoga` (Ubuntu 26.04.1 LTS, AMD Ryzen AI 5 340, Microsoft Pluton TPM 2.0)  
-**Cluster Nodes:** `qfx-yoga` (Primary), `qfx-pixel` (Pixel 11 Pro, Titan M2), `g6pro` (HP ProBook 450 G6)  
+**Cluster Nodes:** `qfx-yoga` (Primary), `qfx-pixel` (Pixel 11 Pro, Titan M3), `g6pro` (HP ProBook 450 G6)  
 **Operating Philosophy:** Single-operator, local-first, fail-closed, $R \ge O \times 6\text{ months}$  
 **Purpose:** Cryptographically and empirically reconciles the **2026-10-18 Notion Open Action Checklist** against ground truth in the `mycelium` Git repository, distinguishing **LOCAL PASS** from **EXTERNALLY GATED**.
 
@@ -48,7 +48,7 @@
 | **Admission Receipt** | `signed: false` | Verified | **PASS (HONEST)**| [`tests/test_admission_receipt.py`](file:///home/quant/mycelium/tests/test_admission_receipt.py) (6/6 pass; holds `signed: false` fail-closed) |
 | **Tailscale SSH (Tailworm)**   | Unpatched 1.104.2 | Closed | **PATCHED** | Upgraded to Tailscale `1.104.4` on host `qfx-yoga` |
 | **QF-A5 Signed Provenance**    | Gated | Gated | **GATED** | Requires offline release key signing ceremony |
-| **QF-A6 Hardware Root of Trust**| Gated | Gated | **GATED** | Requires Pluton TPM + Titan M2 runtime binding |
+| **QF-A6 Hardware Root of Trust**| Gated | Gated | **GATED** | Requires Pluton TPM + Titan M3 runtime binding |
 | **HS-PX (Pixel Bulletin)**     | Open | Closed | **CLOSED (OPERATOR)** | Pixel 11 Pro (`qfx-pixel`) verified at patch `2026-10-05` (`Android 17`, build `CD1A.261005.003`; [`quest-log.md`](file:///home/quant/mycelium/docs/fellowship/quest-log.md#L39)) |
 | **Account Security Alerts**    | Open | Closed | **CLOSED (OPERATOR)** | CircleCI OAuth (09-24), 2× TP-Link resets (09-23/24), and Uber sign-in (09-23) confirmed legitimate by Operator ([`quest-log.md`](file:///home/quant/mycelium/docs/fellowship/quest-log.md#L40)) |
 | **PA LLC Standing**            | Open | Retired | **RETIRED (`QF-SOVEREIGN`)** | Non-corporate operating mode (`Safeguard A` preserves individual 1099/grant tax & program compliance) |

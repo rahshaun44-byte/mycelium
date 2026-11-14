@@ -17,25 +17,6 @@ import os
 import sys
 import json
 import time
-import socket#!/usr/bin/env python3
-"""
-QuantumFlex Unified Mobile Operator CLI (qf)
-=============================================
-Unified, zero-dependency mobile command plane for QuantumFlex:
-- Role-aware execution:
-    * Google Pixel 11 Pro  (grizzly)       -> CUSTODY ROLE (Titan M2, Shamir shard, OOB signer)
-    * HP ProBook 450 G6 (g6pro)             -> EVENT STREAMING & KAFKA BROKER ROLE
-    * Unknown Device                        -> OBSERVER ROLE (Read-only, Privileged Actions DENIED)
-- Authenticated host handshake over Tailscale / LAN
-- Observational lens for QF-A5 provenance & QF-A6 runtime admission evidence
-- Universal Invariant (R >= O) telemetry monitor
-- Direct teammate swarm dispatch (Mycelia, Sentinel, Aria, Athena)
-"""
-
-import os
-import sys
-import json
-import time
 import socket
 import platform
 import subprocess

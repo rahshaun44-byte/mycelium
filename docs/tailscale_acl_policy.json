@@ -8,6 +8,14 @@
       "rahshaun44-byte@github",
       "autogroup:admin"
     ],
+    "tag:pavilion": [
+      "rahshaun44-byte@github",
+      "autogroup:admin"
+    ],
+    "tag:g6pro": [
+      "rahshaun44-byte@github",
+      "autogroup:admin"
+    ],
     "tag:exit-node": [
       "rahshaun44-byte@github",
       "autogroup:admin"
@@ -15,11 +23,16 @@
   },
   "hosts": {
     "yoga": "100.72.3.123",
-    "pixel": "100.108.225.93"
+    "pixel": "100.108.225.93",
+    "pavilion": "100.78.1.94",
+    "g6pro": "100.110.134.92"
   },
   "autoApprovers": {
     "exitNode": [
-      "tag:exit-node"
+      "tag:exit-node",
+      "tag:host",
+      "autogroup:admin",
+      "rahshaun44-byte@github"
     ]
   },
   "acls": [
@@ -30,7 +43,6 @@
         "tag:mobile"
       ],
       "dst": [
-        "yoga:22",
         "yoga:443",
         "yoga:8000",
         "yoga:8080",
@@ -53,8 +65,33 @@
     {
       "action": "accept",
       "src": [
+        "yoga",
+        "tag:host"
+      ],
+      "dst": [
+        "pavilion:22",
+        "tag:pavilion:22"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
+        "yoga",
+        "tag:host"
+      ],
+      "dst": [
+        "g6pro:22",
+        "g6pro:9092",
+        "tag:g6pro:22",
+        "tag:g6pro:9092"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": [
         "autogroup:member",
-        "pixel"
+        "pixel",
+        "tag:mobile"
       ],
       "dst": [
         "autogroup:internet:*"
@@ -65,28 +102,17 @@
     {
       "action": "accept",
       "src": [
-        "autogroup:member"
+        "autogroup:admin",
+        "tag:host"
       ],
       "dst": [
         "tag:host",
-        "autogroup:self"
+        "tag:pavilion",
+        "tag:g6pro"
       ],
       "users": [
         "quant",
-        "autogroup:nonroot",
-        "root"
-      ]
-    },
-    {
-      "action": "accept",
-      "src": [
-        "tag:mobile"
-      ],
-      "dst": [
-        "tag:host"
-      ],
-      "users": [
-        "quant",
+        "rocky",
         "autogroup:nonroot",
         "root"
       ]
@@ -96,7 +122,6 @@
     {
       "src": "pixel",
       "accept": [
-        "yoga:22",
         "yoga:443",
         "yoga:8000",
         "yoga:8080",
@@ -106,21 +131,57 @@
         "yoga:11434"
       ],
       "deny": [
+        "yoga:22",
         "yoga:5432",
         "yoga:5433",
         "yoga:8181",
-        "yoga:9444"
+        "yoga:9444",
+        "pavilion:22",
+        "g6pro:22",
+        "g6pro:9092"
       ]
     },
+
     {
       "src": "yoga",
       "accept": [
-        "pixel:5555"
+        "pixel:5555",
+        "pavilion:22",
+        "g6pro:22",
+        "g6pro:9092"
       ],
       "deny": [
         "pixel:22",
         "pixel:80",
         "pixel:443"
+      ]
+    },
+    {
+      "src": "pavilion",
+      "deny": [
+        "yoga:22",
+        "yoga:5432",
+        "yoga:5433",
+        "yoga:8181",
+        "yoga:9444",
+        "pixel:22",
+        "pixel:80",
+        "pixel:443",
+        "pixel:5555"
+      ]
+    },
+    {
+      "src": "g6pro",
+      "deny": [
+        "yoga:22",
+        "yoga:5432",
+        "yoga:5433",
+        "yoga:8181",
+        "yoga:9444",
+        "pixel:22",
+        "pixel:80",
+        "pixel:443",
+        "pixel:5555"
       ]
     }
   ],

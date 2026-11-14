@@ -20,18 +20,39 @@ This Register establishes the formal legal ownership, operational controllership
 
 ---
 
-## 2. Authorized Device Inventory
+## 2. Cluster Trust Invariant (QF-TRUST-INVARIANT-001)
 
-| Node Identifier | Physical Device Model | Serial / Identity Reference | Hardware Trust Anchor | Designated Owner & Operator | Legal Status | Permitted Purpose & Operational Scope |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`qfx-yoga`** | Lenovo Yoga 7 2-in-1 14AKP10 | Host Machine (Ubuntu 26.04.1 LTS) | Microsoft Pluton TPM 2.0 (PCR Quotes) | Rocky (`rocky@qfx-yoga`) | `AUTHORIZED` | Primary Host Engine, Local Ollama AI Orchestrator, Invariant Gatekeeper, Smart Contract Settlement. |
-| **`qfx-pixel`** | Google Pixel 11 Pro (`grizzly`) | Attached USB / Tailnet Mesh (`65290DLKX002JD`) | Google Titan-M3 StrongBox HSM | Rocky (`rocky@qfx-pixel`) | `AUTHORIZED` | Tactical HUD, Mobile Sentinel, Out-of-Band (OOB) Quorum Signing, Telemetry Beaconing. |
-| **`g6pro`** | HP ProBook 450 G6 | Tailnet Peer (`100.117.194.89`) | Unattested (Pending OS Reinstall) | Rocky (`rocky@g6pro`) | `SUSPENDED` | Standby Isolation. All Kafka & Compute duties reallocated to `qfx-yoga` and `qfx-pixel`. Zero active permissions. |
-| **`qflex`** | HP Host (External Auxiliary) | Tailnet Peer (Pending) | Pending Remote Attestation | Rocky (`rocky@qflex`) | `PENDING` | Auxiliary compute awaiting formal operator identity binding and hardware attestation. |
+```text
+QF-TRUST-INVARIANT-001
+Hardware capability does not confer epistemic authority.
+Every node is independently admitted according to its
+hardware capabilities, software integrity, cryptographic
+identity, and assigned operational role.
+Nodes lacking hardware-rooted attestation may participate
+in restricted compute operations under compensating controls.
+No compute worker may independently establish release
+provenance, issue governance ratifications, or modify
+the cluster trust anchors.
+The primary trust authority remains responsible for
+admission policy and trust-anchor governance.
+All trust decisions remain independently verifiable.
+```
 
 ---
 
-## 3. Node Lifecycle & Authorization States
+## 3. Authorized Device Inventory
+
+| Node Identifier | Physical Device Model | Serial / Identity Reference | Hardware Trust Anchor | Designated Owner & Operator | Legal Status | Permitted Purpose & Operational Scope |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`qfx-yoga`** | Lenovo Yoga 7 2-in-1 14AKP10 | Host Machine (`100.72.3.123`) | Microsoft Pluton TPM 2.0 (PCR Quotes) | Rocky (`quant@qfx-yoga`) | `PRIMARY_AUTHORITY` | Primary Host Engine, Pluton Trust Anchor, Truth Equation Gatekeeper, Release Manifest Signer, OPA Policy Engine. |
+| **`qfx-pixel`** | Google Pixel 11 Pro (`grizzly`) | Mobile Device (`100.108.225.93`) | Google Titan-M3 StrongBox HSM | Rocky (`rocky@qfx-pixel`) | `AUTHORIZED` | Tactical HUD, Mobile Sentinel, Out-of-Band (OOB) Quorum Signing, Cockpit Access, Telemetry Beaconing. |
+| **`qfx-pavilion`** | HP Pavilion Aero 13 | Tailnet Peer (`100.78.1.94`) | Microsoft Pluton TPM 2.0 (QF-A8.3 / QF-A8.5) | Rocky (`rocky@qfx-pavilion`) | `QUARANTINED_WORKER` | Quarantined Remote Compute Worker & Independent Pluton TPM 2.0 Attestation Judge. Strictly isolated in tag:quarantine with zero inbound privileges to Yoga or Pixel. |
+| **`g6pro`** | HP ProBook 450 G6 | Tailnet Peer (`100.117.194.89`) | Unattested (Decommissioned / Standby) | Rocky (`rocky@g6pro`) | `SUSPENDED` | Standby Isolation. All streaming duties transferred locally to Yoga. Zero active network permissions. |
+
+
+---
+
+## 4. Node Lifecycle & Authorization States
 
 Every node recorded in the `qf_device_authorization` database table must occupy exactly one of the following enumerated states:
 
@@ -43,15 +64,16 @@ Every node recorded in the `qf_device_authorization` database table must occupy 
 
 ---
 
-## 4. Hardware Attestation Integrity
+## 5. Hardware Attestation Integrity
 
-- **Lenovo Yoga 7 (`qfx-yoga`):** Anchored to Microsoft Pluton TPM 2.0. Attestation validates kernel integrity and binary FD pinning via `qf-runtime-admit`.
-- **Pixel 11 Pro (`qfx-pixel`):** Anchored to Google Titan-M3 StrongBox. Real-hardware property query (`ro.strongbox.model = Titan-M3`, `ro.soc.model = Tensor G6`) verified. Attestation must not fabricate or mock hardware identifiers.
+- **Lenovo Yoga 7 (`qfx-yoga`):** Anchored to Microsoft Pluton TPM 2.0 (`MSFT:Plut`, revision 1.59, PCR quotes for PCR 0/7/12, NVRAM index `0x1c00010`). Primary epistemic authority.
+- **Pixel 11 Pro (`qfx-pixel`):** Anchored to Google Titan-M3 StrongBox HSM (`ro.strongbox.model = Titan-M3`, `ro.soc.model = Tensor G6`). Independent custodian for out-of-band quorum authorization.
+- **HP Pavilion p7-1010t (`qfx-pavilion`):** Classified under `LEGACY_SOFTWARE_TRUST`. Intel Celeron 450 on Foxconn 2A8C with AMI 6.07 Legacy BIOS. Definitively NO TPM, NO UEFI, and NO Secure Boot. Restricted strictly to software-attested stream processing and Kafka KRaft message bus buffering (`127.0.0.1:9092`). Never permitted to ratify release provenance or administer substrate credentials.
 - **HP ProBook (`g6pro`):** Operating system corrupted/missing. Placed in `SUSPENDED` state until physical reinstallation, kernel configuration, and cryptographic re-admission ceremony occur.
 
 ---
 
-## 5. Audit & Modification Requirements
+## 6. Audit & Modification Requirements
 
 Any modification to device ownership, authorization status, or operational scope requires:
 1. Verification of Chief Architect authority via hardware-backed signature.

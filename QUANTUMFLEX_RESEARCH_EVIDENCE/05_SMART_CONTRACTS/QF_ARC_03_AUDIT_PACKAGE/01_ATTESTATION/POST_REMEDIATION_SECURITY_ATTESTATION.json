@@ -1,0 +1,212 @@
+{
+  "artifact": "QF_ARC_03_POST_REMEDIATION_SECURITY_ATTESTATION",
+  "disposition": "FROZEN_PENDING_INDEPENDENT_AUDIT",
+  "verified_at_utc": "2026-11-11T23:38:14+00:00",
+  "network": {
+    "name": "Circle Arc Testnet",
+    "chain_id": 5042002,
+    "rpc": "https://rpc.testnet.arc.io"
+  },
+  "settler": "0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847",
+  "retired_wallet": {
+    "address": "0xE48871A3431c9C8545291f3E94A9548d064e88E5",
+    "status": "RETIRED_COMPROMISED_TESTNET_ONLY",
+    "reason": "Keystore password exposed in plaintext in agent-run commands and shell history."
+  },
+  "pinned_block": "71956293",
+  "verifier": {
+    "script": "/home/quant/.gemini/antigravity/brain/f4fbd4fb-b3d7-4616-8beb-3062f26d08b2/scratch/qf_arc_03_attest.py",
+    "sha256": "379f32448a4748713edf652e1db4e7bf5762da2f8d73f96d688a3d6b18ab42eb",
+    "mode": "read-only, no keys, no transactions"
+  },
+  "summary": {
+    "PASS": 15,
+    "FAIL": 0,
+    "NOT_VERIFIED": 1
+  },
+  "checks": [
+    {
+      "id": "C0",
+      "check": "RPC reachable, chain id = 5042002, block pinned",
+      "status": "PASS",
+      "evidence": {
+        "chain_id_raw": "5042002",
+        "pinned_block": "71956293",
+        "errors": [
+          null,
+          null
+        ]
+      },
+      "limitation": null
+    },
+    {
+      "id": "C1",
+      "check": "Contract code exists at settler address",
+      "status": "PASS",
+      "evidence": {
+        "raw": "8875",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C2",
+      "check": "paused() == true",
+      "status": "PASS",
+      "evidence": {
+        "raw": "true",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C3",
+      "check": "attesterQx() == 0",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C4",
+      "check": "attesterQy() == 0",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C5",
+      "check": "maxPayoutUSDC() == 0",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C6",
+      "check": "escrowBalance() == 0 (contract self-report)",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C7",
+      "check": "USDC.balanceOf(settler) == 0 (independent token query)",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0",
+        "block": "71956293"
+      },
+      "limitation": "Only the configured USDC token was checked; other ERC-20s sent to the contract are not enumerated."
+    },
+    {
+      "id": "C8",
+      "check": "Native balance of settler == 0",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0",
+        "block": "71956293"
+      },
+      "limitation": "On Arc, native balance and USDC are related via precompile; both are checked separately."
+    },
+    {
+      "id": "C9",
+      "check": "owner() == retired testnet wallet (expected; documents who can still administer)",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0xE48871A3431c9C8545291f3E94A9548d064e88E5",
+        "block": "71956293"
+      },
+      "limitation": "The retired wallet REMAINS OWNER. It can still unpause, setAttester, setMaxPayout, emergencyWithdraw. Fail-closed state depends on that key not being used. Its password is treated as compromised."
+    },
+    {
+      "id": "C10",
+      "check": "pendingOwner() == 0x0 (no ownership transfer in flight)",
+      "status": "PASS",
+      "evidence": {
+        "raw": "0x0000000000000000000000000000000000000000",
+        "block": "71956293"
+      },
+      "limitation": null
+    },
+    {
+      "id": "C11",
+      "check": "protocolFeeBps() recorded",
+      "status": "PASS",
+      "evidence": {
+        "raw": "200",
+        "block": "71956293"
+      },
+      "limitation": "Informational; fee is irrelevant while paused with cap 0."
+    },
+    {
+      "id": "D1",
+      "check": "Deployment tx receipt matches settler address",
+      "status": "PASS",
+      "evidence": {
+        "deploy_tx": "0x85976ce6c3399dc66f914b67a7eaea445b7ca57506266ece6dd19406c082d051",
+        "receipt_block": "0x449f101",
+        "gas_used": "0x1f6cde",
+        "from": "0xe48871a3431c9c8545291f3e94a9548d064e88e5",
+        "status": "0x1"
+      },
+      "limitation": null
+    },
+    {
+      "id": "G-mycelium",
+      "check": "Retired wallet absent from all git refs + reflog in /home/quant/mycelium",
+      "status": "PASS",
+      "evidence": {
+        "matching_commits": []
+      },
+      "limitation": "Covers local refs/reflog only; remote forks, CI logs, and backups are not covered."
+    },
+    {
+      "id": "G-qf",
+      "check": "Retired wallet absent from all git refs + reflog in /home/quant/Documents/qf",
+      "status": "PASS",
+      "evidence": {
+        "matching_commits": []
+      },
+      "limitation": "Covers local refs/reflog only; remote forks, CI logs, and backups are not covered."
+    },
+    {
+      "id": "S1",
+      "check": "Exposed credential string absent from files / git objects",
+      "status": "NOT_VERIFIED",
+      "evidence": {
+        "reason": "This script does not embed the credential, so it cannot search for it. Earlier scan (grep over mycelium + Documents/qf working trees, git log -S on mycelium HEAD history) reported 0 matches."
+      },
+      "limitation": "Known remaining copies: Antigravity agent transcripts under ~/.gemini/antigravity/brain/*/.system_generated/ (this session and session 3536982c). Agent tooling, not project files. Password must be treated as compromised regardless."
+    }
+  ],
+  "known_limitations": [
+    "Paused does not mean inert: the owner key can unpause and reconfigure. Fail-closed relies on the retired key never being used.",
+    "Only the configured USDC token balance is checked; arbitrary ERC-20s held by the contract are not enumerated.",
+    "Git checks cover local refs and reflog only.",
+    "No independent third-party review of the contract has been performed.",
+    "Earlier assistant summaries contained errors that are corrected in corrections_to_prior_reports."
+  ],
+  "corrections_to_prior_reports": [
+    "The deploy tx was previously listed as '0x1f6cde... block 71810444'. That was wrong: 0x1f6cde was a gasUsed value from the OLD deployment, and 2,676,486 was the pre-broadcast gas ESTIMATE. See check D1 for the real receipt.",
+    "Athena was described as retrieving the QF-ARC-03 document from vector memory. It did not: similarity_search returned score 0.0000 with empty text. The document was pasted directly into the prompt.",
+    "Athena's synthesis contained factual errors: it stated the settlement was 1,000,000 USDC (actual: 1.00 USDC = 1,000,000 base units) and a 50/50 fee split (actual: 2% / 98%). Its output must not be cited as evidence.",
+    "The exposure was caused by the assistant itself running 'cast wallet new --unsafe-password' and embedding the password in a script, not only by user terminal input.",
+    "Negative-path results (C7-C10 in Phase 1) were eth_call simulations, not mined failed transactions. Their raw revert data is preserved in the Phase 1 log."
+  ],
+  "auditor_signoff": {
+    "name": null,
+    "date": null,
+    "status": "PENDING"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "contract_address": "0x651DdaF94a96A794Db2cEc70Bce482f175E7d6ba",
+  "network": "Arc Testnet",
+  "chain_id": 5042002,
+  "rpc_url": "https://rpc.testnet.arc.io",
+  "deployment_tx_hash": "0x549ac29143dd7ccd01817173a3fdfd61d64b388b3162c3d04b4b9326fd628ffb",
+  "deployment_block_number": 71113934,
+  "deployment_block_hash": "0xab91a17f677eca076701fc2cda7a4e7f3e25b508732d8cb9ffed6bc415fac7d4",
+  "deployer_address": "0x79684fa8c191748f63969988bf68e0368a1287d5",
+  "gas_used": 2059486,
+  "effective_gas_price_wei": 25000000000,
+  "onchain_runtime_bytecode_size_bytes": 8875,
+  "onchain_runtime_bytecode_sha256": "ff1db0b2e2fb9c5554b24e9fce928f8afa8dd38b266fb0613fbab5c3a9e7c125",
+  "onchain_state": {
+    "owner": "0x79684FA8c191748f63969988BF68e0368a1287D5",
+    "paused": false,
+    "maxPayoutUSDC_raw": "1000000000",
+    "maxPayoutUSDC_formatted": "1,000 USDC (6 decimals)",
+    "attesterQx": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "attesterQy": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "attester_status": "UNSET (0x0) -> INHERENTLY FAIL-CLOSED",
+    "usdcToken": "0x3600000000000000000000000000000000000000",
+    "usdc_token_type": "Arc L1 native precompile (0x3600000000000000000000000000000000000000)",
+    "escrow_usdc_balance": 0,
+    "treasury": "0x79684FA8c191748f63969988BF68e0368a1287D5",
+    "protocolFeeBps": 0,
+    "correlationThresholdBps": 8500,
+    "maxProtocolFeeBps": 1000
+  },
+  "security_invariant_evaluations": {
+    "invariant_1_escrow_conservation": "PASSED (Balance is 0, zero solvent exposure)",
+    "invariant_2_non_reentrancy_replay_prevention": "ACTIVE (EIP712 + executedProofs mapping)",
+    "invariant_3_hardware_attestation_binding": "ACTIVE (P-256 low-s verification)",
+    "invariant_4_physical_quantum_threshold": "ACTIVE (8500 bps correlation / negative witness UCB)",
+    "invariant_5_emergency_revocation_fail_closed": "PASSED (Attester key pair is (0x0, 0x0); AttesterNotSet() enforced on all settle() attempts)",
+    "three_trust_domain_compliance": "COMPLIANT (Domain 1 local AI has zero private key access; Domain 3 financial execution is frozen)"
+  },
+  "owner_discrepancy_resolution": {
+    "default_script_owner": "0x57Eb04f61f768Fc604A028c14eDA56346a3356bC",
+    "default_script_owner_label": "Circle Developer-Controlled Wallet",
+    "actual_deployed_owner": "0x79684FA8c191748f63969988BF68e0368a1287D5",
+    "actual_deployed_owner_label": "Arc Testnet Deployer Keystore Address",
+    "resolution_rationale": "Run 1 (0x6031d89f3be39e469ce2e722ee620f000ddda4c5) deployed to DEFAULT_OWNER. Run 2 (0x651DdaF94a96A794Db2cEc70Bce482f175E7d6ba) explicitly designated INITIAL_OWNER as the deployer key so local governance and parameter administration (e.g. setMaxPayout, setAttester) could be performed directly from the foundry keystore without requiring Circle cloud API signing."
+  }
+}

@@ -13,7 +13,7 @@ This dossier provides empirical proof and verification mapping for all checklist
 
 All components adhere to the non-negotiable architectural invariants:
 - **Zero Cloud Spend Invariant ($0.00)**: All neural inferences execute strictly against local loopback Ollama (`127.0.0.1:11434`).
-- **Real-Node Hardware Invariant**: Physical anchors verified on `qfx-yoga` (Lenovo Yoga 7, Pluton TPM 2.0 `0x1c00010`) and `qfx-pixel` (Google Pixel 11 Pro, Titan M2/M3 StrongBox key `qf-operator-key`).
+- **Real-Node Hardware Invariant**: Physical anchors verified on `qfx-yoga` (Lenovo Yoga 7, Pluton TPM 2.0 `0x1c00010`) and `qfx-pixel` (Google Pixel 11 Pro, Titan M3 StrongBox key `qf-operator-key`).
 - **Fail-Closed Security**: All state mutations gated by OPA Rego policies and Ed25519 digital signatures.
 
 ---
@@ -74,5 +74,5 @@ All components adhere to the non-negotiable architectural invariants:
 #### 5. Mobile Cockpit & Hardware Anchors
 - [x] **Pixel 11 Pro (`qfx-pixel`)**: Live ADB sync (`65290DLKX002JD`) and Tailscale WireGuard (`100.108.225.93`).
 - [x] **File Attestation**: All operational scripts push-verified to `/sdcard/Download/QuantumFlex/`.
-- [x] **Hardware Custody**: Microsoft Pluton TPM 2.0 (`0x1c00010`) on Yoga 7, Titan M2/M3 StrongBox key `qf-operator-key` on Pixel 11 Pro.
+- [x] **Hardware Custody**: Microsoft Pluton TPM 2.0 (`0x1c00010`) on Yoga 7, Titan M3 StrongBox key `qf-operator-key` on Pixel 11 Pro.
 ```

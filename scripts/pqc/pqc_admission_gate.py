@@ -24,9 +24,66 @@ Branch: feature/sentinel-hardware-ai-v0.4.0
 import sys
 import os
 import json
+import hashlib
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Any, List
+
+def compute_file_sha256(filepath: Path) -> str:
+    """Compute SHA-256 hex digest of a file."""
+    if not filepath.exists():
+        return "FILE_NOT_FOUND"
+    h = hashlib.sha256()
+    with open(filepath, "rb") as f:
+        while chunk := f.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+def get_git_binding(repo_path: Path) -> Dict[str, Any]:
+    """Retrieve exact git commit and working tree state."""
+    try:
+        commit_res = subprocess.run(
+            ["git", "-C", str(repo_path), "rev-parse", "HEAD"],
+            stdout=subprocess.PIPE, text=True, check=True
+        )
+        commit = commit_res.stdout.strip()
+
+        status_res = subprocess.run(
+            ["git", "-C", str(repo_path), "status", "--porcelain"],
+            stdout=subprocess.PIPE, text=True, check=True
+        )
+        is_clean = len(status_res.stdout.strip()) == 0
+
+        ts_res = subprocess.run(
+            ["git", "-C", str(repo_path), "log", "-1", "--format=%cI"],
+            stdout=subprocess.PIPE, text=True, check=True
+        )
+        commit_ts = ts_res.stdout.strip()
+
+        return {
+            "repository": "flint-pqc",
+            "commit": commit,
+            "commit_short": commit[:7],
+            "commit_timestamp": commit_ts,
+            "clean_working_tree": is_clean
+        }
+    except Exception as e:
+        return {
+            "repository": "flint-pqc",
+            "commit": "UNKNOWN",
+            "commit_short": "UNKNOWN",
+            "commit_timestamp": "UNKNOWN",
+            "clean_working_tree": False,
+            "error": str(e)
+        }
+
+def get_openssl_version() -> str:
+    try:
+        res = subprocess.run(["openssl", "version"], stdout=subprocess.PIPE, text=True, check=True)
+        return res.stdout.strip()
+    except Exception:
+        return "OpenSSL 3.5.5 (host fallback)"
 
 PQC_DIFFTEST_ROOT = Path("/home/quant/projects/pqc-difftest")
 FLINT_PQC_BIN = PQC_DIFFTEST_ROOT / "target" / "debug" / "flint-pqc"
@@ -135,31 +192,61 @@ def main():
         if not eval_result["admitted"]:
             overall_admitted = False
 
+        report_hash = compute_file_sha256(target["report_file"])
         admission_summary.append({
             "target": target["name"],
             "algorithms": target["algorithms"],
+            "report_file": str(target["report_file"].name),
+            "report_sha256": report_hash,
             "evaluation": eval_result
         })
+
+    # Retrieve source commit and environment metadata
+    git_binding = get_git_binding(PQC_DIFFTEST_ROOT)
+    lockfile_hash = compute_file_sha256(PQC_DIFFTEST_ROOT / "Cargo.lock")
+    openssl_ver = get_openssl_version()
+    iso_timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    cert_id = f"PQC-ADM-2026-{git_binding['commit_short']}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
+
+    certificate_data = {
+        "$schema": "https://quantumflex.org/schemas/pqc-admission-v2.json",
+        "certificate_id": cert_id,
+        "policy_version": "FLINT-PQC-ASSURANCE-V2.0",
+        "timestamp": iso_timestamp,
+        "author": "Rahshaun Chambers",
+        "admission_status": "APPROVED" if overall_admitted else "REJECTED",
+        "standards_evaluated": [
+            "NIST FIPS 203 (ML-KEM-768/1024)",
+            "NIST FIPS 204 (ML-DSA-65/87)"
+        ],
+        "source_binding": {
+            "repository": "rahshaun44-byte/pqc-difftest",
+            "git_commit": git_binding["commit"],
+            "git_commit_short": git_binding["commit_short"],
+            "git_commit_timestamp": git_binding["commit_timestamp"],
+            "working_tree_clean": git_binding["clean_working_tree"],
+            "cargo_lock_sha256": lockfile_hash,
+            "harness_version": "flint-pqc v0.1.0",
+            "reference_implementation": openssl_ver
+        },
+        "targets": admission_summary
+    }
+
+    # Deterministic SHA-256 digest of canonical certificate content
+    canonical_repr = json.dumps(certificate_data, sort_keys=True)
+    certificate_data["certificate_digest_sha256"] = hashlib.sha256(canonical_repr.encode("utf-8")).hexdigest()
 
     # Generate machine-readable PQC Admission Certificate
     output_path = Path("/home/quant/mycelium/docs/assurance/PQC-Admission-Summary.json")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
-        json.dump({
-            "$schema": "https://quantumflex.org/schemas/pqc-admission-v1.json",
-            "certificate_id": "PQC-ADM-2026-NIST-FIPS203-204-001",
-            "timestamp": "2026-11-07T21:20:00Z",
-            "author": "Rahshaun Chambers",
-            "admission_status": "APPROVED" if overall_admitted else "REJECTED",
-            "standards_evaluated": [
-                "NIST FIPS 203 (ML-KEM-768/1024)",
-                "NIST FIPS 204 (ML-DSA-65/87)"
-            ],
-            "targets": admission_summary
-        }, f, indent=2)
+        json.dump(certificate_data, f, indent=2)
 
     print("==================================================")
     print(f"Overall PQC Admission Status: {'ADMITTED (APPROVED)' if overall_admitted else 'REJECTED'}")
+    print(f"Source Commit Binding:        {git_binding['commit']}")
+    print(f"Certificate ID:               {cert_id}")
+    print(f"Certificate SHA-256 Digest:   {certificate_data['certificate_digest_sha256']}")
     print(f"Admission Certificate Written: {output_path}")
     print("==================================================")
 

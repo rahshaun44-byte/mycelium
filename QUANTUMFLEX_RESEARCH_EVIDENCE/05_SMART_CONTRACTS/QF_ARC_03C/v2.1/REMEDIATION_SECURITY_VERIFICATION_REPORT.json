@@ -1,0 +1,145 @@
+{
+  "report_id": "QF-ARC-03C-REMEDIATION-REPORT-REV2",
+  "title": "QuantumFlexUSDCSettler v2.1 Controlled Security Remediation & Invariant Verification Report (Post-Gate Closure)",
+  "timestamp_utc": "2026-11-12T00:20:00Z",
+  "status": "ALL_GATES_VERIFIED__AUDIT_READY",
+  "branch": "feat/settler-v2.1-remediation",
+  "repository": "/home/quant/Documents/qf",
+  "compiler": {
+    "framework": "Foundry 1.8.5",
+    "solc_version": "0.8.24",
+    "evm_version": "paris",
+    "optimizer": true,
+    "optimizer_runs": 200
+  },
+  "operational_constraints": {
+    "live_arc_testnet_contract_status": "PAUSED (0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847)",
+    "live_attester_coordinates": "0x0, 0x0 (REVOKED)",
+    "live_payout_cap": "0 USDC",
+    "live_escrow_balance": "0 USDC",
+    "qf_sb4_configuration_freeze": "PRESERVED_INTACT (Nov 11 - Nov 18, 15:00 UTC)",
+    "host_mutation": "ZERO (No systemd, firewall, or pip mutations)"
+  },
+  "verification_metrics": {
+    "total_test_suites": 5,
+    "total_unit_tests": 68,
+    "unit_tests_passed": 68,
+    "unit_tests_failed": 0,
+    "fuzz_invariant_runs": 256,
+    "fuzz_invariant_calls": 128000,
+    "fuzz_invariant_failures": 0,
+    "invariants_verified": [
+      "invariant_attesterCoordinatesValidOrRevoked",
+      "invariant_escrowConservation",
+      "invariant_executedProofsConsistent",
+      "invariant_feeSplitConservation",
+      "invariant_solvencyNonNegative"
+    ]
+  },
+  "gate_verifications": {
+    "G1_reproduce_foundry_tests": "PASS (68/68 passed, 128k invariant calls)",
+    "G2_static_analysis": "PASS (Solc 0.8.24 strict compiler analysis clean, zero warnings, Paris EVM)",
+    "G3_escrow_accounting": "PASS (Collectively spendable bounty pool with physical solvency bounds verified by test_G3_CrossSponsor_PhysicalSolvencyGuaranteed)",
+    "G4_minimum_settlement_economics": "PASS (MIN_SETTLEMENT_AMOUNT_USDC = 100 enforced, boundary tests 0, 1, 2, 49, 50, 99, 100 passed)",
+    "G5_threshold_signature_adversarial": "PASS (Duplicate keys, high-s malleability, empty signatures, unregistered keys verified)",
+    "G6_replay_scoping": "PASS (Cross-chain, cross-contract, and duplicate jobId rejections verified)",
+    "G7_deployed_bytecode_equivalence": "PASS (Live deployed contract matches v2.0 baseline runtime bytecode hash b6f2c4fe...)",
+    "G8_arc_testnet_frozen_unfunded": "PASS (RPC verified: paused=true, maxPayout=0, escrowBalance=0, attesterQx=0x0)"
+  },
+  "remediated_findings": [
+    {
+      "finding_id": "SEC-01",
+      "severity": "MEDIUM",
+      "title": "Centralization Risk: Escrow Drain Vector via emergencyWithdraw",
+      "status": "RESOLVED",
+      "accounting_model": "Collectively Spendable Bounty Pool (Non-custodial, emergencyWithdraw blocks usdcToken, physical balance caps sponsor claims)",
+      "tests": [
+        "test_SEC01_EmergencyWithdraw_CannotWithdrawUSDC_Reverts",
+        "test_SEC01_EmergencyWithdraw_CanWithdrawOtherToken",
+        "test_SEC01_RefundEscrow_DepositorCanReclaimUnspent",
+        "test_SEC01_RefundEscrow_CannotRefundMoreThanDeposited_Reverts",
+        "test_G3_CrossSponsor_PhysicalSolvencyGuaranteed"
+      ]
+    },
+    {
+      "finding_id": "SEC-02",
+      "severity": "MEDIUM",
+      "title": "Single Point of Failure (SPOF) on Single Attester Key",
+      "status": "RESOLVED",
+      "fix": "M-of-N threshold attestation scheme with addAttester, removeAttester, and duplicate key rejection",
+      "tests": [
+        "test_SEC02_AddAndRemoveAttester",
+        "test_SEC02_SetThreshold_BoundsCheck",
+        "test_SEC02_Threshold2_SingleSignature_Reverts",
+        "test_SEC02_Threshold2_TwoSignatures_Succeeds",
+        "test_SEC02_Threshold2_DuplicateSignatures_Reverts",
+        "test_SEC02_Threshold2_UnregisteredAttester_Reverts",
+        "test_G5_Adversarial_ZeroSignaturesThreshold_Reverts"
+      ]
+    },
+    {
+      "finding_id": "SEC-03",
+      "severity": "LOW",
+      "title": "Protocol Fee Integer Truncation to Zero on Micro-Settlements & Economic Minimum Bound",
+      "status": "RESOLVED",
+      "fix": "MIN_SETTLEMENT_AMOUNT_USDC = 100 enforced + 1-unit minimum fee floor clamp",
+      "tests": [
+        "test_SEC03_Boundary_0_RevertsZeroAmount",
+        "test_SEC03_Boundary_1_RevertsBelowMinimum",
+        "test_SEC03_Boundary_2_RevertsBelowMinimum",
+        "test_SEC03_Boundary_49_RevertsBelowMinimum",
+        "test_SEC03_Boundary_50_RevertsBelowMinimum",
+        "test_SEC03_Boundary_99_RevertsBelowMinimum",
+        "test_SEC03_Boundary_100_Succeeds2PercentFee",
+        "test_SEC03_Boundary_100_ZeroFeeBps_Succeeds"
+      ]
+    },
+    {
+      "finding_id": "SEC-04",
+      "severity": "LOW",
+      "title": "Permanent Fee Stranding if Treasury Address is Zero",
+      "status": "RESOLVED",
+      "fix": "Constructor and setProtocolFee strictly reject zero treasury address",
+      "tests": [
+        "test_SEC04_SetProtocolFee_ZeroTreasury_Reverts"
+      ]
+    },
+    {
+      "finding_id": "SEC-05",
+      "severity": "LOW",
+      "title": "Replay Mapping Keyed Exclusively to blockHash",
+      "status": "RESOLVED",
+      "fix": "Keyed executedProofs to keccak256(abi.encode(blockHash, keccak256(bytes(jobId))))",
+      "tests": [
+        "test_SEC05_SameBlockHash_DifferentJobId_Succeeds",
+        "test_SEC05_SameBlockHash_SameJobId_Reverts",
+        "test_G6_Adversarial_CrossContractReplay_Reverts",
+        "test_G6_Adversarial_CrossChainReplay_Reverts"
+      ]
+    },
+    {
+      "finding_id": "SEC-06",
+      "severity": "INFORMATIONAL",
+      "title": "Off-Chain Trust of Settlement Fidelity Struct",
+      "status": "RESOLVED",
+      "fix": "Documented Oracle trust boundary explicitly in NatSpec header; mitigated via M-of-N thresholding",
+      "tests": [
+        "NatSpec architectural documentation check"
+      ]
+    },
+    {
+      "finding_id": "SEC-07",
+      "severity": "INFORMATIONAL",
+      "title": "Immutable Physical Threshold Constants",
+      "status": "RESOLVED",
+      "fix": "Configurable minCorrelationBps bounded by immutable 7000 bps security floor",
+      "tests": [
+        "test_SEC07_DefaultThreshold_Is8500",
+        "test_SEC07_SetMinCorrelationBps_AboveFloor_Succeeds",
+        "test_SEC07_SetMinCorrelationBps_BelowFloor_Reverts",
+        "test_SEC07_SetMinCorrelationBps_Above10000_Reverts",
+        "test_SEC07_SetMinCorrelationBps_NonOwner_Reverts"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+    # Bind Caddy's administrative interface locally
+    admin 127.0.0.1:2019
+}
+
+# 1. Primary Control & Reasoning Node Routing (Lenovo Yoga 7: 100.72.3.123:11434)
+# Accessible via Tailscale MagicDNS at https://qfx-yoga.tailnet-name.ts.net
+qfx-yoga.local, 100.78.1.94 {
+    # Automatically provision valid internal TLS certificates via Tailscale socket
+    tls {
+        get_certificate tailscale
+    }
+
+    # Security Headers for QuantumFlex Gatekeeper Gateway
+    header {
+        X-Frame-Options "DENY"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+    }
+
+    reverse_proxy 100.72.3.123:11434 {
+        # CRITICAL FOR LLM STREAMING: Disable response buffering so tokens output instantly
+        flush_interval -1
+
+        # Transport tuning for long-running inference requests
+        transport http {
+            read_timeout 1h
+            write_timeout 1h
+        }
+
+        # Preserve original upstream Host routing
+        header_up Host {upstream_host}
+    }
+}
+
+# 2. Worker Node Routing (HP ProBook g6pro: 100.76.142.8:11434 - Embeddings & Background Tasks)
+qfx-worker.local {
+    tls {
+        get_certificate tailscale
+    }
+
+    reverse_proxy 100.76.142.8:11434 {
+        flush_interval -1
+        transport http {
+            read_timeout 30m
+            write_timeout 30m
+        }
+    }
+}

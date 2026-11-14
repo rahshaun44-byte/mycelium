@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""QuantumFlex / FinallyFungus LLC — Loopback Structured Intake Service.
+"""QuantumFlex Sovereign — Loopback Structured Intake Service.
 
 Provides a structured HTTP interface on 127.0.0.1:5680 for intake ingestion,
 immediate 202 receipt delivery, atomic worker claiming, and triage state updates.

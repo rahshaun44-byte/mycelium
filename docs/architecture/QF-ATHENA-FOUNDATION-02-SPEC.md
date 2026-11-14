@@ -5,7 +5,7 @@
 **Status**: `PROPOSED // PENDING CHIEF ARCHITECT SIGN-OFF`  
 **Predecessor**: QF-ATHENA-FOUNDATION-01 (Certified in commit `134bd11`)  
 **Primary Implementation Node**: `qfx-yoga` (Lenovo Yoga 7 2-in-1, AMD Ryzen AI, Pluton TPM 2.0 `0x1c00010`)  
-**Tactical Mobile Cockpit**: `qfx-pixel` (Google Pixel 11 Pro, Titan M2/M3 StrongBox key `qf-operator-key`)  
+**Tactical Mobile Cockpit**: `qfx-pixel` (Google Pixel 11 Pro, Titan M3 StrongBox key `qf-operator-key`)  
 **Execution Authority**: Chief Architect Rocky  
 **Author**: Antigravity IDE / DeepCoder  
 **Date**: November 4, 2026  

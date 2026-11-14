@@ -1,0 +1,116 @@
+{
+  "milestone": "QF-A8",
+  "title": "Adversarial Assurance, Trust Enforcement & Recovery Validation",
+  "governing_invariant": "QF-TRUST-INVARIANT-001",
+  "timestamp": "2026-11-09T03:48:30Z",
+  "operational_mode": "CONTROLLED UNSEALED",
+  "primary_trust_authority": "quant-yoga (100.72.3.123)",
+  "tests": [
+    {
+      "test_id": "QF-A8.1-01",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T03:00:34Z",
+      "classification": "MUTATION_GUARD_BASELINE",
+      "verification_method": "Ed25519 digital signature validation of PINNED_RUNTIME_MANIFEST.json against pinned release_signing_key.pub",
+      "expected_result": "PASS (Signature authentic, all monitored digests byte-accurate)",
+      "observed_result": "PASS (7 runtime targets verified byte-accurate & tamper-free)",
+      "evidence_location": "tests/test_qf_a8_mutation_adversarial.py::test_01_intact_baseline_passes",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.1-02",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T03:00:34Z",
+      "classification": "MUTATION_GUARD_ADVERSARIAL_BYTE",
+      "verification_method": "Controlled 1-byte mutation injection against disposable monitored artifact",
+      "expected_result": "FAIL-CLOSED (Tamper breach detected, admission denied)",
+      "observed_result": "FAIL-CLOSED (TAMPER BREACH: Hash mismatch detected, exit code 1)",
+      "evidence_location": "tests/test_qf_a8_mutation_adversarial.py::test_02_byte_mutation_detected",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.1-03",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T03:00:34Z",
+      "classification": "MUTATION_GUARD_ADVERSARIAL_SYMLINK",
+      "verification_method": "Symlink substitution injection replacing monitored regular file with target link",
+      "expected_result": "FAIL-CLOSED (Symlink detected, admission denied)",
+      "observed_result": "FAIL-CLOSED (TAMPER BREACH: Symlink detected, exit code 1)",
+      "evidence_location": "tests/test_qf_a8_mutation_adversarial.py::test_04_symlink_substitution_detected",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.1-04",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T03:00:34Z",
+      "classification": "MUTATION_GUARD_ADVERSARIAL_FORGERY",
+      "verification_method": "Manifest tampering with forged Ed25519 signature from untrusted key",
+      "expected_result": "FAIL-CLOSED (Signature verification failed, admission denied)",
+      "observed_result": "FAIL-CLOSED (Signature verification failed against pinned trust anchor)",
+      "evidence_location": "tests/test_qf_a8_mutation_adversarial.py::test_07_forged_signature_detected",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.2-01",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T03:29:51Z",
+      "classification": "OPA_REVOCATION_ENFORCEMENT",
+      "verification_method": "End-to-end evaluation of revoked_nodes policy gating at OPA admission endpoint (127.0.0.1:8181)",
+      "expected_result": "result: false when revoked; result: true when unrevoked",
+      "observed_result": "result: false upon quarantine injection; result: true upon authorized restoration",
+      "evidence_location": "tests/test_qf_a8_opa_revocation_enforcement.py::test_02_revocation_blocks_work",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.3-01",
+      "node": "quant-yoga -> qfx-pavilion",
+      "timestamp": "2026-11-09T03:31:04Z",
+      "classification": "TPM_INDEPENDENT_ATTESTATION",
+      "verification_method": "Cross-node nonce-bound Pluton TPM 2.0 quote evaluation executed on remote worker qfx-pavilion",
+      "expected_result": "Remote independent judge validates fresh 32-byte nonce, MSFT:Plut vendor, PCR 0, and PCR 7",
+      "observed_result": "REMOTE INDEPENDENT JUDGE (qfx-pavilion): ATTESTATION VALID & VERIFIED",
+      "evidence_location": "scripts/assurance/qf_a8_independent_tpm_verifier.py",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.4-01",
+      "node": "quant-yoga",
+      "timestamp": "2026-11-09T02:44:10Z",
+      "classification": "DAEMON_PERSISTENCE_RESTART",
+      "verification_method": "Clean restart of quantum-flex-engine-mycelium.service and live /api/invariant query",
+      "expected_result": "ExecStartPre provenance verified; overall_verdict: ALLOW; tpm_anchor: ANCHORED",
+      "observed_result": "Active PID 538545; overall_verdict: ALLOW; tpm_anchor: ANCHORED (HARDWARE == LEDGER)",
+      "evidence_location": "systemctl --user status quantum-flex-engine-mycelium.service",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.5-01",
+      "node": "qfx-pavilion",
+      "timestamp": "2026-11-09T03:47:56Z",
+      "classification": "PAVILION_RESTRICTIONS_AUDIT",
+      "verification_method": "Empirical remote inspection of private keys, database credentials, and container isolation",
+      "expected_result": "Zero private keys, zero direct DB credentials, unprivileged Kafka container",
+      "observed_result": "PASS (Zero private keys, zero DB credentials, container unprivileged, 4 Yoga ports blocked)",
+      "evidence_location": "scripts/assurance/qf_a8_pavilion_restrictions.py",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "QF-A8.6-01",
+      "node": "qfx-pavilion",
+      "timestamp": "2026-11-09T03:48:09Z",
+      "classification": "OFF_HOST_RECOVERY_VAULT",
+      "verification_method": "Integrity and checksum audit of decentralized encrypted vault archives in /home/rocky/qfx-vault",
+      "expected_result": "5 encrypted archives intact with verified SHA-256 digests",
+      "observed_result": "5/5 encrypted archives verified intact (mycelium bundle, master vault, ultimate vault)",
+      "evidence_location": "/home/rocky/qfx-vault/*.enc",
+      "verdict": "PASS"
+    }
+  ],
+  "summary": {
+    "total_tests": 9,
+    "passed": 9,
+    "failed": 0,
+    "warn": 0,
+    "overall_status": "COMPLIANT_UNSEALED"
+  }
+}

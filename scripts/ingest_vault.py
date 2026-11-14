@@ -95,10 +95,13 @@ def main():
         print("[!] Force clean rebuild requested. Purging vector store...")
         store.clear()
     else:
-        # Purge any deleted files that no longer exist on disk
+        # Purge any deleted knowledge_vault files that no longer exist on disk
+        # (Preserve scientific_domains/* and sentinel/* namespaces)
         on_disk_names = {p.name for p in files}
         indexed_sources = store.get_all_sources()
         for src in indexed_sources:
+            if src.startswith("scientific_domains/") or src.startswith("sentinel/"):
+                continue
             if src not in on_disk_names:
                 deleted_count = store.delete_by_source(src)
                 print(f"  [x] Pruned orphaned source: {src} ({deleted_count} chunks)")
@@ -156,12 +159,42 @@ def main():
         except Exception as e:
             print(f"  [-] Failed to ingest {p.name}: {e}")
 
+    # Ensure mandated scientific domains and Domain 16 alignment are synchronized
+    try:
+        from sentinel.intelligence.scientific_engine import AthenaScientificEngine
+        sci_engine = AthenaScientificEngine(store)
+        sci_res = sci_engine.ingest_scientific_domains(force_refresh=False)
+        domain16_path = ROOT_DIR / "sentinel" / "knowledge_base" / "scientific_domains" / "16_quantumflex_aligned.md"
+        if domain16_path.is_file():
+            d16_text = domain16_path.read_text(encoding="utf-8")
+            d16_sha = hashlib.sha256(d16_text.encode("utf-8")).hexdigest()
+            d16_src = "scientific_domains/16_quantumflex_aligned.md"
+            if force_rebuild or store.get_source_sha256(d16_src) != d16_sha:
+                store.delete_by_source(d16_src)
+                for idx, (char_offset, chunk_text) in enumerate(chunk_document(d16_text)):
+                    store.add_document(
+                        content=chunk_text,
+                        source=d16_src,
+                        metadata={
+                            "domain": "QuantumFlex Sovereign Architecture & CAS Alignment",
+                            "doc_sha256": d16_sha,
+                            "chunk_index": idx + 1,
+                            "access_role": "scientific_unrestricted",
+                        },
+                    )
+        print(
+            f"  [+] Synchronized Scientific Continuity Engine: "
+            f"{sci_res['domains_processed']} mandated domains + Domain 16 CAS Alignment."
+        )
+    except Exception as e:
+        print(f"  [!] Scientific domain sync warning: {e}")
+
     elapsed = max(time.perf_counter() - t_start, 1e-6)
     equiv_pages = total_chars / CHARS_PER_STANDARD_PAGE
     pages_per_min = (equiv_pages / elapsed) * 60.0
 
     print("-" * 80)
-    print(f"[*] Ingestion Complete: {store.count()} verified vector chunks across {len(files)} documents.")
+    print(f"[*] Ingestion Complete: {store.count()} verified vector chunks across knowledge_vault & scientific_domains.")
     if skipped_files > 0:
         print(f"[*] Delta Optimization: {skipped_files} unchanged files skipped (0 wasted CPU/RAM cycles).")
     if updated_files > 0:
@@ -176,4 +209,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 

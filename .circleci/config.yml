@@ -32,8 +32,8 @@ jobs:
           command: |
             echo "Scanning repository tree for leaked credentials and raw secrets..."
             # Optional type prefix also covers PKCS#8 ("BEGIN PRIVATE KEY") and encrypted PKCS#8 keys
-            if grep -rnE "ghp_[A-Za-z0-9_]{36}|BEGIN (RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY|VAULT_TOKEN=" . \
-               --exclude-dir={.git,.circleci,node_modules,venv,.venv,__pycache__,.pytest_cache} > /tmp/leaks.txt; then
+            if grep -rnIE "ghp_[A-Za-z0-9_]{36}|BEGIN (RSA |OPENSSH |EC |DSA |ENCRYPTED )?PRIVATE KEY|VAULT_TOKEN=" . \
+               --exclude-dir={.git,.circleci,node_modules,venv,.venv,__pycache__,.pytest_cache,target,build,dist} > /tmp/leaks.txt; then
               echo "HARD STOP: Leaked credential patterns detected!"
               cat /tmp/leaks.txt
               exit 1
@@ -128,6 +128,7 @@ jobs:
       - run:
           name: Verify Stablecoin Settlement Logic & Ledger Handoff
           command: |
+            python -m pip install --upgrade pip pytest
             python3 -c "
             # Verification of QuantumFlex Pay-Per-Proof settlement condition
             proof = {
@@ -147,6 +148,7 @@ jobs:
             print('Circle USDC Pay-Per-Proof settlement verified with Bell-certified DIQRNG entropy.')
             "
             python3 tests/test_circle_usdc_settlement.py
+            pytest -v tests/test_circle_arc_settlement.py
 
 workflows:
   quantumflex-ci-governance:

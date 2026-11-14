@@ -5,7 +5,7 @@
 **Effective Date:** 2026-10-30  
 **Governing Standard:** Truth-in-Assurance & Real-Hardware Invariant  
 **Host Architecture:** `qfx-yoga` (Lenovo Yoga 7 2-in-1, AMD Ryzen AI 5 340, 16 GB Unified LPDDR5x, Microsoft Pluton TPM 2.0)  
-**Cluster Nodes:** `qfx-yoga` (Primary), `qfx-pixel` (Pixel 11 Pro, Titan M2), `g6pro` (HP ProBook 450 G6, Dedicated Kafka Broker)  
+**Cluster Nodes:** `qfx-yoga` (Primary), `qfx-pixel` (Pixel 11 Pro, Titan M3), `g6pro` (HP ProBook 450 G6, Dedicated Kafka Broker)  
 **Zero-Cloud Spend Invariant:** \$0.00 External Cloud Inference Spend  
 
 ---
@@ -33,7 +33,7 @@ Before operationalizing intelligence or commercial projections into execution mi
 * **Threat Reality (Binance / TraderTraitor Incident Analysis):** The October 2026 \$6.3B Binance incident occurred via a compromised endpoint with legitimate administrative signing authority, draining assets via validly signed transactions.
 * **QuantumFlex Control Boundary:** Cryptographic verification alone does not prevent actions executed by a compromised key. QuantumFlex addresses this via:
   1. *Dual-Control Separation:* Developer wallets cannot initiate state mutations without separate two-man physical attestation (`CredTwoManAttestation`).
-  2. *Hardware-Enforced Keystores:* Keys reside exclusively within Microsoft Pluton TPM 2.0 (`qfx-yoga`) and Titan M2 StrongBox (`qfx-pixel`).
+  2. *Hardware-Enforced Keystores:* Keys reside exclusively within Microsoft Pluton TPM 2.0 (`qfx-yoga`) and Titan M3 StrongBox (`qfx-pixel`).
   3. *Deterministic Idempotency & Velocity Limits:* Maximum settlement throttles per hour and deterministic block hash UUIDs prevent automated bulk draining.
 
 ---
@@ -122,7 +122,7 @@ Building upon our verified formal core and differential C ABI equivalence (10,13
 
 ```
 [QF-A3: FORMAL SPEC] ──(Discharged)──► [QF-A4: EXTRACTED C] ──(Differential)──► [QF-A5: SIGNED CBOM] ──► [QF-A6: HW BINDING]
-  F* 2026.09 Verification                 KaRaMeL C11 Translation                  Vault Transit Ceremony              Pluton TPM + Titan M2
+  F* 2026.09 Verification                 KaRaMeL C11 Translation                  Vault Transit Ceremony              Pluton TPM + Titan M3
 ```
 
 ### 5.1 Acceptance Criteria for Assurance Progression
@@ -132,7 +132,7 @@ Building upon our verified formal core and differential C ABI equivalence (10,13
 2. **QF-A5 Signing Ceremony Execution:**
    * Execute `scripts/qf_signing_ceremony.py` utilizing the offline release key once personal security Hard Stops clear.
 3. **QF-A6 Hardware Root of Trust Attestation:**
-   * Execute `scripts/create_quantumflex_runtime_binding.py` binding node runtime state to Microsoft Pluton TPM 2.0 PCR quotes on `qfx-yoga` and Titan M2 StrongBox on `qfx-pixel`.
+   * Execute `scripts/create_quantumflex_runtime_binding.py` binding node runtime state to Microsoft Pluton TPM 2.0 PCR quotes on `qfx-yoga` and Titan M3 StrongBox on `qfx-pixel`.
 
 ---
 

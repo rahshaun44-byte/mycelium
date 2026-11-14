@@ -1,8 +1,8 @@
 {
   "artifact": "qflex_cli.py",
   "schema": "quantumflex-mobile-distribution-v1",
-  "sha256": "636c943c470c357ab219a24a7a71f3577ca999c1b0f0987764ef73166b53ab3b",
-  "signed_at": 1794163331,
-  "size_bytes": 35176,
+  "sha256": "f94e51e32840b0720d5d96a478d183d79609b24f9232730e9a8f2c58207de9f8",
+  "signed_at": 1794595718,
+  "size_bytes": 36841,
   "version": "2.6.0-qf-m1"
 }

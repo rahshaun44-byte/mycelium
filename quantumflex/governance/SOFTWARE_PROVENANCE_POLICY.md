@@ -29,6 +29,10 @@ QuantumFlex enforces three continuous cryptographic admission gates (QF-A4, QF-A
 
 ## 2. Gate Verification Requirements
 
+0. **QF-TRUST-INVARIANT-001 (Cluster Trust Profile Hierarchy):**
+   - **Hardware-Rooted (`qfx-yoga`):** Primary trust authority holding Pluton TPM 2.0 anchor, release signing key, and ledger checkpoint authority.
+   - **Hardware-Backed Custody (`qfx-pixel`):** Titan-M3 StrongBox custody for operator authentication and quorum signing.
+   - **Software-Attested (`qfx-pavilion`):** Restricted compute worker operating under `LEGACY_SOFTWARE_TRUST`. Cannot establish release provenance, sign manifests, or ratify truth claims.
 1. **QF-A4 Package Admission:**  
    Every distributed release or update package must match the cryptographic SHA-256 registered in the signed `QuantumFlexAdmission.dev.json` receipt.
 2. **QF-A5 Provenance Signing:**  

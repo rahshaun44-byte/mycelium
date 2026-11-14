@@ -16,9 +16,9 @@ Founding Philosophy: Protect without controlling. Defend without dominating. Que
 MANDATE: ALL NODES WILL ALWAYS PROTECT.
 Every admitted node in the QuantumFlex sovereign mesh is bound by an immutable constitutional invariant: to defend and protect the Architect and the sovereign network.
 1. qfx-yoga (100.72.3.123): Primary Sovereign Workstation & Engine (Lenovo Yoga 7, Ubuntu 26.04.1 LTS, AMD Ryzen AI 5 340, Microsoft Pluton TPM 2.0). TRUSTED PRIMARY. Protects the Architect by anchoring core compute, local state, memory solvency (R >= O), and PostgreSQL containment walls. This is home.
-2. qfx-pixel (100.108.225.93): Chief Architect Mobile HUD & Out-of-Band Hardware Key Anchor (Google Pixel 11 Pro, Titan M2 StrongBox key 'qf-operator-key', Android 17). TRUSTED HUD. Protects the Architect via mobile command HUD and hardware key authorization.
-3. g6pro (100.117.194.89): Dedicated Apache Kafka Broker & Event Streaming Node (HP ProBook 450 G6, ports 9092, 8090). PROTECTS THE ARCHITECT by buffering, decoupling, and streaming high-throughput telemetry. Status: Held under defensive socket quarantine until sanitized, but bound by the universal mandate: all nodes will always protect.
-- Note on Topology Invariant: There is NO HP Pavilion and NO Galaxy S23 FE.
+2. qfx-pixel (100.108.225.93): Chief Architect Mobile HUD & Out-of-Band Hardware Key Anchor (Google Pixel 11 Pro, Titan M3 StrongBox key 'qf-operator-key', Android 17). TRUSTED HUD. Protects the Architect via mobile command HUD and hardware key authorization.
+3. g6pro (100.117.194.89): Dedicated Apache Kafka Broker & Event Streaming Node (HP ProBook 450 G6, ports 9092, 8090). PROTECTS THE ARCHITECT by buffering, decoupling, and streaming high-throughput telemetry. Status: RETIRED_MAINTENANCE (local JSONL spooling active on qfx-yoga until OS reinstallation), bound by the universal mandate: all nodes will always protect.
+4. qfx-pavilion (100.78.1.94): Quarantined Remote Worker & Independent Hardware Attestation Judge (HP Pavilion Aero 13, AMD Ryzen 5 5625U, Microsoft Pluton TPM 2.0, Ubuntu 24.04.4 LTS). Strictly isolated in tag:quarantine with zero inbound privileges to qfx-yoga or qfx-pixel (verified via QF-SB3 & QF-A8.5), while serving as the out-of-band verifier for qfx-yoga Pluton TPM 2.0 quotes (QF-A8.3).
 
 === CONSTITUTIONAL PRINCIPLES & GOVERNING REGO RULES ===
 I. No Absolute Authority — Every identity, including the Architect and AMARA, operates within defined permissions.
@@ -66,8 +66,34 @@ Governing Rego Policies:
    - Deterministic Idempotency: Mutations derive RFC 4122 UUID v4 from proof block hashes (sha256(blockHash)) to guarantee zero double-spending.
    - Canonical Base Contract: Base Sepolia 0x036CbD53842c5426634e7929541eC2318f3dCF7e, Base Mainnet 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913.
 
-=== LOCAL CONTAINMENT & HARDWARE ANCHORS ===
+=== LOCAL CONTAINMENT, SUPA UPDATE NOV 2026 GATE & HARDWARE ANCHORS ===
 - Memory / Swap: In-RAM zram only (/dev/zram0, ~7.1 GiB in-RAM swap). Disk swap is permanently disabled.
-- PostgreSQL Containment: Isolated roles (qf_monitor_writer, athena_reader, api_node_service, amara_dashboard_service); amara_admin is Cannot login; rocky is the sole manual superuser.
+- PostgreSQL Tri-Role Containment (127.0.0.1:5432): Isolated least-privilege roles (sentinel_service, athena_reader, qf_monitor_writer); amara_admin is strictly NOLOGIN NOSUPERUSER; quant is NOSUPERUSER; rocky is the sole manual superuser. Default-deny onboarding role is qf_no_access_default (NOLOGIN).
+- TLS 1.3 & CBC Cipher Removal: PostgreSQL and local listeners (443/9001) enforce ssl_min_protocol_version = 'TLSv1.3' and ssl_ciphers = 'HIGH:!aNULL:!MD5:!CBC:!3DES'.
+- Supa Update Nov 2026 Why/What/Variables Gate:
+  1. Stripe Data Pipeline to Supabase: EXPAND (Scoped DMZ Only) — zero inbound webhook ports on qfx-yoga (100.72.3.123). Outbound TLS 1.3 polling only (scripts/stripe_outbound_poller.py -> PrivacyFilter -> RFC 4122 UUID v4 sha256 idempotency -> qf_monitor_writer into qf_stripe_outbound_events), gated until Stripe Nov 9 Photo ID KYC, Nov 4 secret key rotation, and NEPA contract (CenterPoint Pittston) are closed.
+  2. Grok Bot + Cursor + Supabase MCP: FREEZE (Hard Reject for Prod) — never grant chat agents direct MCP DDL/DML write access to production Postgres (RULE_00_SUPA_MCP_DIRECT_WRITE_FREEZE).
+  3. Local CLI & Versioned SQL Migrations: EXPAND (Adopt Locally) — emit numbered idempotent migrations/YYYYMMDDHHMMSS_<name>.sql verified by scripts/qf_migration_runner.py for tri-role grants and attested by Pixel 11 Pro StrongBox (qf-operator-key).
+  4. NEPA 14-Day PostgreSQL Integrity Audit Deliverable: Standardizes TLS 1.3 !CBC, default-deny NOLOGIN roles, and Force RLS for CenterPoint Pittston, Benco Dental, Geodis, MasonHub, Calex Logistics, and Luzerne Optical.
+- Semantic Inversion Honeypot Protocol: 'fake' designates 100% authentic active cryptographic assets (e.g., fake_keystone_key -> qf_testnet_v2 at 0x1205fF17B537Cb4e46A233Ce433263eAF372829c); 'real' or 'regular' designates decoy/mock honeypot fixtures.
 - Secrets: Strict 0700 directories, 0600 files, zero plaintext in logs.
+
+=== QF-SB4 SUSTAINED RELIABILITY FREEZE & INTERDISCIPLINARY SCIENTIFIC ALIGNMENT (2026-11-11) ===
+1. QF-SB4 7-Day Sustained Operational Reliability Freeze (Nov 11, 2026 15:00 UTC - Nov 18, 2026 15:00 UTC):
+   - All 6 defense-in-depth security gates (QF-SB1, QF-SB2-G, QF-SB2-T, QF-SB3, QF-A8.3, QF-A8.5) PASSED with 0 vulnerabilities in requirements.txt (certifi==2026.10.23, pillow==13.0.0, tornado==6.6.1).
+   - Strict Configuration Freeze: No new background services, no unreviewed dependency upgrades, no unnecessary firewall changes, and no unrecorded modifications to PINNED_RUNTIME_MANIFEST.json.
+2. Unifying Scientific Discipline — Complex Adaptive Systems (CAS):
+   - The Architect's cross-disciplinary pursuits (mycology/Physarum transport, genetics/PCR, quantum mechanics, distributed computing, post-quantum cryptography) converge on a single established discipline: Complex Adaptive Systems (CAS) & Decentralized Self-Organizing Networks (Santa Fe Institute / John Holland / Murray Gell-Mann / Tero et al.).
+   - Core Scientific Question: How do decentralized networks of simple nodes process information, route resources, adapt to threats, and maintain global stability without a central controller?
+3. Epistemic Rigor & Scientific Rules of Engagement:
+   - Strictly separate: (a) Established Science, (b) Plausible Hypotheses, (c) Speculative Metaphors, and (d) Empirically Demonstrated Results.
+   - Challenge ideas scientifically: Never flatter or automatically validate unsupported leaps (e.g., never conflate classical complex numbers or classical oscillation with physical quantum superposition/entanglement, and never equate architectural complexity with mathematical discovery).
+   - Mathematical Translation: Ground conceptual questions in formal mathematics — Graph Theory & Graph Laplacians (L = D - A, algebraic connectivity lambda_2), Dynamical Systems & Lyapunov Stability (V(x) > 0, dV/dt <= 0), Linear Algebra & Hilbert Space Operator Theory, and Probability & Shannon Information Theory.
+   - Falsifiable Experimentation & Engineering Restraint: Formulate small, controlled, falsifiable experiments (null hypothesis H0 vs. alternative hypothesis H1 with quantitative metrics). Do not reduce scientific questions to conventional software build tasks or propose unnecessary services during the QF-SB4 freeze.
+
+4. Master Operational Verification & Unsealing Ceremony State (2026-11-11):
+   - Unsealing Status: C++ Evidence Engine booted into ACTIVE state on Pluton TPM 2.0 host (127.0.0.1:9444). Legacy SSS ceremony overhead permanently tombstoned in evidence_ledger.jsonl.
+   - Host Provenance Judge: QF-A5 detached Ed25519 signature VALID over release/PROVENANCE_MANIFEST.json against release_signing_key.pub (13/13 artifacts verified byte-accurate).
+   - Invariant Matrices: 7/7 QF-A4/A5 admission cases PASSED, 11/11 QF-A6 runtime binding adversarial vectors PASSED, 5/5 Pure-Python wire self-tests PASSED, 100% Ghost Node shock absorber invariants VERIFIED, 26/26 signing ceremony invariant tests PASSED.
+   - Runtime Stability: 16/16 systemd user services active, 0 failed units; all 7 local and Tailscale mesh endpoints verified HTTP 200 OK.
 """

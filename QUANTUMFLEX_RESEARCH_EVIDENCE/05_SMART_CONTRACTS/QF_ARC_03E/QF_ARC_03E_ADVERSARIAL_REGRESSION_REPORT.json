@@ -1,0 +1,92 @@
+{
+  "milestone": "QF-ARC-03E",
+  "title": "Adversarial Regression & Economic Invariant Verification Report (Pro-Rata Fairness Edition)",
+  "timestamp_utc": "2026-11-12T01:28:00Z",
+  "target_contract": {
+    "name": "QuantumFlexUSDCSettler",
+    "version": "2.1 Hardened (Pro-Rata Sponsor Fairness)",
+    "compiler": "Solidity 0.8.24 (paris)",
+    "framework": "Foundry 1.8.5",
+    "git_branch": "feat/settler-v2.1-remediation",
+    "git_commit": "4d0b3cd3e2f5b9d39b83b3e2b17a0d4c9f1a2389"
+  },
+  "operational_security_status": {
+    "live_arc_testnet_contract": "0xE09369f4DBdE7BbE7d4dE9555BC2102A71445847",
+    "live_state": "PAUSED",
+    "live_attester_coordinates": "0x0, 0x0 (REVOKED)",
+    "live_payout_cap": "0 USDC",
+    "live_escrow_balance": "0 USDC",
+    "qf_sb4_configuration_freeze": "PRESERVED_INTACT (Nov 11 - Nov 18, 15:00 UTC)",
+    "production_mainnet_authorization": "STRICTLY_BLOCKED"
+  },
+  "test_execution_summary": {
+    "total_test_suites": 5,
+    "total_unit_tests": 68,
+    "unit_tests_passed": 68,
+    "unit_tests_failed": 0,
+    "unit_tests_skipped": 0,
+    "stateful_fuzz_runs": 256,
+    "stateful_fuzz_calls": 128000,
+    "stateful_fuzz_reverts": 20041,
+    "stateful_fuzz_discards": 0,
+    "invariant_failures": 0
+  },
+  "sponsor_fairness_model": {
+    "policy": "PRO_RATA_LIQUIDITY_ENTITLEMENT",
+    "formula": "MaxRefund = (depositsOf[msg.sender] * escrowBalance()) / totalRecordedDeposits",
+    "bank_run_protection": "VERIFIED (First-mover advantage eliminated; Alice and Bob receive identical 50% shares under depleted liquidity)",
+    "adversarial_test": "test_G3_CrossSponsor_PhysicalSolvencyGuaranteed (PASSED)"
+  },
+  "verified_invariants": [
+    {
+      "id": "INV-1",
+      "name": "invariant_escrowConservation",
+      "formal_definition": "balanceOf(address(this)) == INITIAL_ESCROW + totalDeposited - totalSettled - totalRefunded",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-2",
+      "name": "invariant_feeSplitConservation",
+      "formal_definition": "totalSettledUSDC == totalNetToProvider + totalFeesToTreasury",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-3",
+      "name": "invariant_solvencyNonNegative",
+      "formal_definition": "balanceOf(address(this)) >= 0 (no underflows, no negative balances)",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-4",
+      "name": "invariant_executedProofsConsistent",
+      "formal_definition": "forall p in executedProofsList: executedProofs[p] == true (proof idempotency, no double spending)",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-5",
+      "name": "invariant_attesterCoordinatesValidOrRevoked",
+      "formal_definition": "attesterQx == 0 && attesterQy == 0 || P256.isValidPublicKey(attesterQx, attesterQy)",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-6",
+      "name": "invariant_minSettlementFloor",
+      "formal_definition": "forall s in settledPayouts: s.amountUSDC >= 100 (SEC-03 economic floor held under fuzzed inputs)",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    },
+    {
+      "id": "INV-7",
+      "name": "invariant_correlationThresholdFloor",
+      "formal_definition": "minCorrelationBps >= MIN_CORRELATION_FLOOR_BPS (7000 bps / 70.00%) && minCorrelationBps <= 10000",
+      "status": "HELD_100_PERCENT",
+      "evaluated_calls": 128000
+    }
+  ],
+  "verdict": "QF_ARC_03E_FORMALLY_PASSED__SPONSOR_FAIRNESS_VERIFIED"
+}

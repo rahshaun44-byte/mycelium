@@ -58,7 +58,7 @@ $$\mathbf{VERIFY} \longrightarrow \mathbf{AUTHORIZE} \longrightarrow \mathbf{EXE
 
 ### Stage 1: VERIFY
 - **Objective:** Establish the unforgeable identity of the executing node, binary, and caller.
-- **Primitives:** Microsoft Pluton TPM 2.0 (`qfx-yoga`), Google Titan M2 StrongBox (`qfx-pixel`), and CycloneDX 1.6 Cryptographic Bill of Materials (CBOM).
+- **Primitives:** Microsoft Pluton TPM 2.0 (`qfx-yoga`), Google Titan M3 StrongBox (`qfx-pixel`), and CycloneDX 1.6 Cryptographic Bill of Materials (CBOM).
 - **Rule:** Unverified or unclassified code fails closed; zero speculative trust.
 
 ### Stage 2: AUTHORIZE

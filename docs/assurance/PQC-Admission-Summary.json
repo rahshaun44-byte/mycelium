@@ -1,13 +1,24 @@
 {
-  "$schema": "https://quantumflex.org/schemas/pqc-admission-v1.json",
-  "certificate_id": "PQC-ADM-2026-NIST-FIPS203-204-001",
-  "timestamp": "2026-11-07T21:20:00Z",
+  "$schema": "https://quantumflex.org/schemas/pqc-admission-v2.json",
+  "certificate_id": "PQC-ADM-2026-cba8387-20261110185617",
+  "policy_version": "FLINT-PQC-ASSURANCE-V2.0",
+  "timestamp": "2026-11-10T18:56:17Z",
   "author": "Rahshaun Chambers",
   "admission_status": "APPROVED",
   "standards_evaluated": [
     "NIST FIPS 203 (ML-KEM-768/1024)",
     "NIST FIPS 204 (ML-DSA-65/87)"
   ],
+  "source_binding": {
+    "repository": "rahshaun44-byte/pqc-difftest",
+    "git_commit": "cba83876e313f7331f079217c8a368ec48e1f17e",
+    "git_commit_short": "cba8387",
+    "git_commit_timestamp": "2026-11-09T05:13:21-05:00",
+    "working_tree_clean": false,
+    "cargo_lock_sha256": "b95b26ea72ce58b9dc25545891850b4ffb04afb56b483f03e9e2649302a857eb",
+    "harness_version": "flint-pqc v0.1.0",
+    "reference_implementation": "OpenSSL 3.5.5 27 Jan 2026 (Library: OpenSSL 3.5.5 27 Jan 2026)"
+  },
   "targets": [
     {
       "target": "RustCrypto",
@@ -15,6 +26,8 @@
         "ML-KEM-768",
         "ML-DSA-65"
       ],
+      "report_file": "target1_rustcrypto.json",
+      "report_sha256": "1a8726b275066d40520670d24b44b9cd3c1085825514f32ce918fc90e8da7c95",
       "evaluation": {
         "implementation": "rustcrypto-ml-kem-0.3.3+ml-dsa-0.1.1",
         "reference": "openssl-3.5.5",
@@ -27,7 +40,7 @@
           "negative_fault_gate": "PASS",
           "differential_reference_gate": "PASS",
           "dudect_timing_gate": "PASS",
-          "max_t_statistic": 0.2856848616769223
+          "max_t_statistic": 0.6001957597195722
         }
       }
     },
@@ -37,6 +50,8 @@
         "ML-KEM-768",
         "ML-DSA-65"
       ],
+      "report_file": "target2_noble.json",
+      "report_sha256": "ba27e676d81d2bcc638aa670f1d86bbaacf2f31715d251deb06fc2313e93179e",
       "evaluation": {
         "implementation": "noble-post-quantum-0.7.1",
         "reference": "openssl-3.5.5",
@@ -59,6 +74,8 @@
         "ML-KEM-768",
         "ML-DSA-65"
       ],
+      "report_file": "target3_libcrux.json",
+      "report_sha256": "0990fe12675ea9e07adf885296ac4bc743ad3089f96829e8411973bbb1928d2e",
       "evaluation": {
         "implementation": "libcrux-0.0.11",
         "reference": "openssl-3.5.5",
@@ -75,5 +92,6 @@
         }
       }
     }
-  ]
+  ],
+  "certificate_digest_sha256": "8c839a34feddcfbf5dfc75a691f43ec4d9ed8d86550317383a570775c1bd0abd"
 }

@@ -1,0 +1,28 @@
+{
+  "standard": "QF-SB1",
+  "timestamp": "2026-11-12T23:57:59.747967+00:00",
+  "host": "quant-Yoga-7-2-in-1-14AKP10",
+  "verdict": "ALLOW",
+  "gates": {
+    "privileged_socket_isolation": {
+      "pass": true,
+      "detail": "All privileged ports isolated to loopback"
+    },
+    "ssh_perimeter_lockdown": {
+      "pass": true,
+      "detail": "SSH strictly gated through Tailscale WireGuard overlay"
+    },
+    "authorized_keys_zero_backdoors": {
+      "pass": true,
+      "detail": "Zero static authorized keys present"
+    },
+    "zero_mdm_enterprise_agents": {
+      "pass": true,
+      "detail": "Zero enterprise management agents present"
+    },
+    "database_least_privilege": {
+      "pass": true,
+      "detail": "SCRAM-SHA-256, TLSv1.3 (!CBC), and tri-role / amara_admin NOLOGIN verified"
+    }
+  }
+}

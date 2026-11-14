@@ -227,6 +227,15 @@ def reconcile_track0_worksheet(
     independent_pass = liquid_reserves_usd >= (combined_monthly_obligations_usd * 6.0)
 
     # Cross-check against Golden Financial Invariant + Operating Constitution Wasm
+    from sentinel.policies.wasm_gatekeeper import get_constitution_wasm_gatekeeper
+    wasm_gk = get_constitution_wasm_gatekeeper()
+    if wasm_gk is None:
+        raise RuntimeError(
+            "Operating Constitution Wasm runtime unavailable (wasmtime module missing or constitution.wasm uncompiled).\n"
+            "Track 0 reconciliation requires fail-closed Wasm verification.\n"
+            "Execute using the QuantumFlex virtual environment: .venv/bin/python3 scripts/reconcile_track0_reserves.py"
+        )
+
     invariant_eval = evaluate_golden_financial_invariant(
         reserves_usd=liquid_reserves_usd,
         monthly_obligations_usd=combined_monthly_obligations_usd,

@@ -15,7 +15,7 @@ babel==2.18.0
 beautifulsoup4==4.15.0
 bitarray==3.12.3
 bleach==6.4.0
-certifi==2026.7.22
+certifi==2026.10.23
 cffi==2.1.1
 charset-normalizer==3.5.2
 ckzg==2.1.8
@@ -114,7 +114,7 @@ parso==0.8.7
 patsy==1.0.3
 peewee==4.5.2
 pexpect==4.9.0
-pillow==12.3.0
+pillow==13.0.0
 platformdirs==4.12.3
 pluggy==1.6.0
 prometheus_client==0.26.0
@@ -175,7 +175,7 @@ terminado==0.18.1
 threadpoolctl==3.7.0
 tinycss2==1.5.1
 toolz==1.2.0
-tornado==6.5.10
+tornado==6.6.1
 traitlets==5.16.1
 truststore==0.10.4
 typing-inspection==0.4.4

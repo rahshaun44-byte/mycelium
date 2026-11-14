@@ -62,6 +62,7 @@ object HardwareAdapter {
         }
     }
 
+    @Synchronized
     fun signChallenge(data: ByteArray): ByteArray {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry
@@ -71,6 +72,87 @@ object HardwareAdapter {
             update(data)
         }
         return signer.sign()
+    }
+
+    fun isKeyEnrolled(): Boolean {
+        return try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            keyStore.containsAlias(KEY_ALIAS)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun getPublicKeyFingerprintSha256(): String {
+        return try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry ?: return ""
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(entry.certificate.publicKey.encoded)
+            digest.joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun signMessageBase64(message: String): String {
+        val sigBytes = signChallenge(message.toByteArray(Charsets.UTF_8))
+        return Base64.encodeToString(sigBytes, Base64.NO_WRAP)
+    }
+
+    /**
+     * Generates a fresh StrongBox ECDSA P-256 identity key attested over a USB-supplied challenge
+     * and writes files/qf_enroll.json matching scripts/enroll_pixel_key.py.
+     */
+    @Synchronized
+    fun enrollWithChallenge(context: Context, challengeHex: String): org.json.JSONObject {
+        val result = org.json.JSONObject()
+        val hasFeature = hasStrongBox(context)
+        try {
+            val hexClean = challengeHex.trim()
+            require(hexClean.length % 2 == 0 && hexClean.length in 32..256) {
+                "challenge must be 16-128 bytes of hex"
+            }
+            val challenge = ByteArray(hexClean.length / 2) { i ->
+                hexClean.substring(2 * i, 2 * i + 2).toInt(16).toByte()
+            }
+
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (keyStore.containsAlias(KEY_ALIAS)) {
+                keyStore.deleteEntry(KEY_ALIAS)
+            }
+
+            val kpg = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
+            val builder = KeyGenParameterSpec.Builder(
+                KEY_ALIAS,
+                KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+            )
+                .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setAttestationChallenge(challenge)
+            if (hasFeature) {
+                builder.setIsStrongBoxBacked(true)
+            }
+            kpg.initialize(builder.build())
+            kpg.generateKeyPair()
+
+            val chainArray = org.json.JSONArray()
+            val certs = keyStore.getCertificateChain(KEY_ALIAS)
+                ?: throw IllegalStateException("Missing attestation certificate chain")
+            for (cert in certs) {
+                chainArray.put(Base64.encodeToString(cert.encoded, Base64.NO_WRAP))
+            }
+
+            result.put("deviceId", "pixel-11-pro")
+            result.put("keyAlias", KEY_ALIAS)
+            result.put("attestationChain", chainArray)
+            result.put("publicKeyPem", getPublicKeyPem())
+        } catch (e: Exception) {
+            result.put("error", "${e.javaClass.simpleName}: ${e.message}")
+        }
+
+        val outFile = java.io.File(context.filesDir, "qf_enroll.json")
+        outFile.writeText(result.toString(), Charsets.UTF_8)
+        return result
     }
 
     fun auditStrongBoxIdentityKey(context: Context): StrongBoxAttestationResult {

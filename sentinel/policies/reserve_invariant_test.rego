@@ -3,7 +3,7 @@ package quantumflex.invariant_test
 import rego.v1
 import data.quantumflex.invariant
 
-# ── 1. Physical Water Tests (FinallyFungus) ──────────────────────────────────
+# ── 1. Physical Water Solvency Tests (Universal Reserve Invariant R >= O) ───
 test_physical_water_solvent if {
     now := time.now_ns() / 1000000000
     inp := {

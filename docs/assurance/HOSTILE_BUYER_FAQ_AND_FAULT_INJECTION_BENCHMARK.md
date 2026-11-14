@@ -34,7 +34,7 @@ This document serves as the adversarial, self-red-teamed ground truth for Quantu
 **Hard Truth:**
 * **Internal Hashing Alone is Insufficient:** If an attacker has root on the edge device, they could recalculate all block hashes in SQLite from sequence 1 to $N$.
 * **The QETA Defense (QuantumFlex External Trust Anchoring):**
-  1. **Hardware-Backed Signing:** Every audit record and checkpoint is signed using an **Android Titan M2 StrongBox-backed private key** (`qflex_edge_identity`). The private key material never leaves the secure element and cannot be extracted by root or OS compromise.
+  1. **Hardware-Backed Signing:** Every audit record and checkpoint is signed using an **Android Titan M3 StrongBox-backed private key** (`qflex_edge_identity`). The private key material never leaves the secure element and cannot be extracted by root or OS compromise.
   2. **Independent Network Witness:** Checkpoints are transmitted across the private Tailscale WireGuard mesh to an independent workstation witness (`qfx-yoga`, Lenovo Yoga 7 with AMD Pluton TPM 2.0).
   3. **Fail-Closed Witness Invariants:** The witness verifies both the StrongBox signature and strictly monotonic sequence continuity. If an attacker presents a rolled-back ledger or forked hash chain, the witness returns `HTTP 409 Conflict` and alerts the mesh.
 
@@ -81,7 +81,7 @@ This document serves as the adversarial, self-red-teamed ground truth for Quantu
 ### Q9: "What physical nodes actually exist in your lab?"
 **Hard Truth (Zero Fabrication Invariant):**
 * **Active Node 1 (`qfx-yoga`):** Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 24.04 LTS, AMD Ryzen 7 8845HS, Microsoft Pluton TPM 2.0, Tailscale `100.72.3.123`).
-* **Active Node 2 (`qfx-pixel`):** Google Pixel 11 Pro (`65290DLKX002JD`, Google Tensor G6 `grizzly`, Android 17 / API 37, Titan M2 StrongBox, Tailscale `100.108.225.93`).
+* **Active Node 2 (`qfx-pixel`):** Google Pixel 11 Pro (`65290DLKX002JD`, Google Tensor G6 `grizzly`, Android 17 / API 37, Titan M3 StrongBox, Tailscale `100.108.225.93`).
 * **Network Infrastructure:** Astound Broadband DOCSIS 3.1 Internet Gateway $\rightarrow$ TP-Link Archer BE3600 Wi-Fi 7 Router (`192.168.0.1`) $\rightarrow$ Tailscale WireGuard mesh overlay.
 * **Decommissioned / Phantom Hardware:** There is NO HP Pavilion, NO Galaxy S23 FE, and NO Starlink satellite terminal in the active topology.
 

@@ -34,11 +34,15 @@ def check_tailscale():
             self_online = self_node.get("Online", False)
             is_healthy = (backend_state == "Running" and self_online)
             
-            # Auto-heal if stalled or offline
-            if not is_healthy and backend_state in ("Running", "Starting", "Stopped", "NeedsLogin"):
-                print("[!] Tailscale connection stalled or offline. Triggering autonomous bounce...")
-                subprocess.run(["tailscale", "down"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-                subprocess.run(["tailscale", "up", "--accept-routes=false", "--ssh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+            # Auto-heal if stopped
+            if backend_state == "Stopped":
+                print("[!] Tailscale backend is Stopped. Bringing online with all flags...")
+                subprocess.run(
+                    ["tailscale", "up", "--accept-routes=false", "--ssh", "--advertise-exit-node"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=10,
+                )
                 return True, "HEALED_ONLINE"
                 
             return is_healthy, f"{backend_state} (Online={self_online})"
@@ -53,7 +57,7 @@ def main_loop():
     
     try:
         while True:
-            timestamp = datetime.datetime.utcnow().isoformat() + "Z"
+            timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
             
             opa_ok, opa_msg = check_opa()
             ts_ok, ts_msg = check_tailscale()

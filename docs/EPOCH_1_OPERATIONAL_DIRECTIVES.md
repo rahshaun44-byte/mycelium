@@ -4,7 +4,7 @@
 With the successful completion of the Epoch-1 Sovereign Genesis Reboot:
 - All legacy Shamir Secret Sharing (SSS) ceremony overhead has been permanently tombstoned in [`evidence_ledger.jsonl`](file:///home/quant/Documents/qf/evidence_ledger.jsonl) (Entry #39).
 - The C++ Evidence Engine (`quantum_flex_engine`) is running in `ACTIVE` state on `127.0.0.1:9444`, directly anchored to local Microsoft Pluton TPM 2.0 hardware and local OPA policy evaluation (`127.0.0.1:8181`).
-- The Zero-Entropy Invariant is permanent: remote QPU data carries 0 assessed secret entropy bits and is strictly barred from cryptographic key derivation. All cryptographic keys derive exclusively from local hardware roots (Pluton TPM 2.0, Titan M2 StrongBox, Linux `/dev/urandom`).
+- The Zero-Entropy Invariant is permanent: remote QPU data carries 0 assessed secret entropy bits and is strictly barred from cryptographic key derivation. All cryptographic keys derive exclusively from local hardware roots (Pluton TPM 2.0, Titan M3 StrongBox, Linux `/dev/urandom`).
 
 ---
 
@@ -15,7 +15,7 @@ With the successful completion of the Epoch-1 Sovereign Genesis Reboot:
 * **Smart Contract:** Verify [`QuantumFlexUSDCSettler.sol`](file:///home/quant/Documents/qf/contracts/QuantumFlexUSDCSettler.sol) on Base Mainnet (Chain ID 8453) under `evm_version = "paris"`.
 * **Zero Gas Burn Guarantee:** Pre-flight check on `executedProofs(blockHash)` mapping to skip already-settled proofs with 0 gas consumed.
 * **Concurrency Lock:** Enforce strict `asyncio.Semaphore(1)` in [`dcw_relayer.py`](file:///home/quant/Documents/qf/dcw_relayer.py) to prevent nonce collisions and mempool races.
-* **Attestation:** Authenticate settlement digests using P-256 (`secp256r1`) signatures with low-s normalization matching `qf-attester-key` on the Pixel 11 Pro Titan M2 StrongBox.
+* **Attestation:** Authenticate settlement digests using P-256 (`secp256r1`) signatures with low-s normalization matching `qf-attester-key` on the Pixel 11 Pro Titan M3 StrongBox.
 
 ### Priority 2: Pluton TPM 2.0 Local Node Governance (Zero Ceremony Friction)
 * **Objective:** Keep `quantum_flex_engine` lean, unsealed, and listening without manual Shamir shard unsealing ceremony prompts.
