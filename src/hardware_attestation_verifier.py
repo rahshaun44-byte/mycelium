@@ -28,7 +28,10 @@ import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 
+from src.root_key_lifecycle import KeyLifecycleState, TrustAnchorKey, TrustAnchorRegistry
+
 # Known Genuine Manufacturer Hardware Root CA SHA-256 Public Key Fingerprints
+# Kept for backward compatibility
 GENUINE_MANUFACTURER_ROOT_ANCHORS: Dict[str, Dict[str, Any]] = {
     "MSFT_PLUTON_ROOT_CA_2026": {
         "issuer_cn": "Microsoft Pluton Root Hardware Attestation CA 2026",
@@ -98,9 +101,11 @@ class IndependentHardwareAttestationVerifier:
         self,
         max_nonce_age_seconds: float = 60.0,
         compromised_device_ids: Optional[Set[str]] = None,
+        trust_registry: Optional[TrustAnchorRegistry] = None,
     ) -> None:
         self.max_nonce_age_seconds = max_nonce_age_seconds
         self.compromised_devices = compromised_device_ids or set()
+        self.trust_registry = trust_registry or TrustAnchorRegistry()
 
     def verify_quote(
         self,
@@ -150,21 +155,41 @@ class IndependentHardwareAttestationVerifier:
                 details={"age": abs(current_time - quote.timestamp), "max_allowed": self.max_nonce_age_seconds},
             )
 
-        # 3. Manufacturer Root CA Verification & SPKI Fingerprint Matching
-        root_info = GENUINE_MANUFACTURER_ROOT_ANCHORS.get(quote.certificate_chain_issuer)
-        if root_info is None:
-            return HardwareAttestationVerificationResult(
-                is_valid=False,
-                rejection_code="UNTRUSTED_MANUFACTURER_CA",
-                root_ca_verified=False,
-                cert_validity_verified=False,
-                revocation_checked=False,
-                nonce_fresh=True,
-                evidence_digest_verified=False,
-                details={"issuer": quote.certificate_chain_issuer},
-            )
+        # 3. Manufacturer Root CA Verification & SPKI Fingerprint Matching via Registry
+        anchor = self.trust_registry.get_anchor(quote.certificate_chain_issuer)
+        if anchor is None:
+            # Fallback check against baseline dictionary
+            root_info = GENUINE_MANUFACTURER_ROOT_ANCHORS.get(quote.certificate_chain_issuer)
+            if root_info is None:
+                return HardwareAttestationVerificationResult(
+                    is_valid=False,
+                    rejection_code="UNTRUSTED_MANUFACTURER_CA",
+                    root_ca_verified=False,
+                    cert_validity_verified=False,
+                    revocation_checked=False,
+                    nonce_fresh=True,
+                    evidence_digest_verified=False,
+                    details={"issuer": quote.certificate_chain_issuer},
+                )
+            expected_spki = root_info["spki_sha256"]
+        else:
+            expected_spki = anchor.spki_sha256
+            # Verify anchor lifecycle at quote timestamp
+            can_verify, reason = anchor.can_verify_historical_quote_at(quote.timestamp, current_time)
+            if not can_verify:
+                code = "ROOT_CA_COMPROMISED" if anchor.lifecycle_state == KeyLifecycleState.COMPROMISED else "ROOT_CA_DEPRECATED_OR_EXPIRED"
+                return HardwareAttestationVerificationResult(
+                    is_valid=False,
+                    rejection_code=code,
+                    root_ca_verified=False,
+                    cert_validity_verified=False,
+                    revocation_checked=True,
+                    nonce_fresh=True,
+                    evidence_digest_verified=False,
+                    details={"key_id": anchor.key_id, "state": anchor.lifecycle_state.value, "reason": reason},
+                )
 
-        if quote.root_spki_sha256.lower() != root_info["spki_sha256"].lower():
+        if quote.root_spki_sha256.lower() != expected_spki.lower():
             return HardwareAttestationVerificationResult(
                 is_valid=False,
                 rejection_code="ROOT_SPKI_FINGERPRINT_MISMATCH",
@@ -173,7 +198,7 @@ class IndependentHardwareAttestationVerifier:
                 revocation_checked=False,
                 nonce_fresh=True,
                 evidence_digest_verified=False,
-                details={"expected_spki": root_info["spki_sha256"], "received_spki": quote.root_spki_sha256},
+                details={"expected_spki": expected_spki, "received_spki": quote.root_spki_sha256},
             )
 
         # 4. Certificate Validity Period & Revocation
@@ -227,7 +252,7 @@ class IndependentHardwareAttestationVerifier:
                 )
 
         # 6. Minimum Patch Level / Firmware Validation
-        min_patch = root_info.get("min_patch_level")
+        min_patch = anchor.min_patch_level if anchor else (root_info.get("min_patch_level") if root_info else None)
         if min_patch and quote.firmware_or_patch_level < min_patch:
             return HardwareAttestationVerificationResult(
                 is_valid=False,

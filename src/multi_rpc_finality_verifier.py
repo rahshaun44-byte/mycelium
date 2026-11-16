@@ -32,6 +32,13 @@ class ReorganizationStatus(str, enum.Enum):
     INSUFFICIENT_INFRASTRUCTURE_DIVERSITY = "INSUFFICIENT_INFRASTRUCTURE_DIVERSITY"
 
 
+class L2EconomicFinalityStage(str, enum.Enum):
+    L2_INCLUDED = "L2_INCLUDED"                          # Soft confirmation by sequencer
+    L1_BATCH_POSTED = "L1_BATCH_POSTED"                  # Data availability batch on Ethereum L1
+    CHALLENGE_WINDOW_ACTIVE = "CHALLENGE_WINDOW_ACTIVE"  # 7-day fraud proof window pending
+    ECONOMICALLY_FINAL = "ECONOMICALLY_FINAL"            # Irreversible financial settlement
+
+
 # Infrastructure operator mapping for commercial and self-hosted endpoints
 PROVIDER_INFRASTRUCTURE_OPERATORS: Dict[str, str] = {
     "alchemy": "AWS_US_EAST_1",
@@ -54,6 +61,9 @@ class RpcEndpointReceipt:
     is_canonical: bool
     l1_batch_posted: bool = True     # Applicable for L2 rollups (Base)
     finalized_tag_verified: bool = False
+    l1_batch_timestamp: Optional[float] = None
+    challenge_window_seconds: float = 0.0
+    challenge_window_passed: bool = True
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,6 +72,8 @@ class ChainFinalityRule:
     min_confirmations: int
     requires_l1_batch: bool
     requires_finalized_tag: bool
+    requires_challenge_window: bool = False
+    challenge_window_seconds: float = 0.0
 
 
 CHAIN_FINALITY_POLICIES: Dict[str, ChainFinalityRule] = {
@@ -82,12 +94,16 @@ CHAIN_FINALITY_POLICIES: Dict[str, ChainFinalityRule] = {
         min_confirmations=64,
         requires_l1_batch=True,
         requires_finalized_tag=False,
+        requires_challenge_window=False,
+        challenge_window_seconds=0.0,
     ),
     "base-mainnet-8453": ChainFinalityRule(
         chain_id="base-mainnet-8453",
         min_confirmations=128,
         requires_l1_batch=True,
         requires_finalized_tag=True,
+        requires_challenge_window=True,
+        challenge_window_seconds=604800.0,  # 7-day fraud-proof window (7 * 86400s)
     ),
 }
 
@@ -103,6 +119,7 @@ class MultiRpcQuorumResult:
     distinct_infrastructure_operators: int
     rejection_reason: Optional[str]
     provider_receipts: List[Dict[str, Any]]
+    l2_finality_stage: Optional[L2EconomicFinalityStage] = None
 
 
 class MultiRpcFinalityVerifier:
@@ -242,7 +259,8 @@ class MultiRpcFinalityVerifier:
         agreed_hash = receipts_list[0].block_hash
         agreed_num = receipts_list[0].block_number
 
-        # 6A. Base / OP Stack L1 Batch Posting
+        # 6A. Base / OP Stack L1 Batch Posting & Fraud Proof Challenge Period
+        l2_stage: Optional[L2EconomicFinalityStage] = None
         if policy.requires_l1_batch:
             unposted = [r.provider_name for r in receipts_list if not r.l1_batch_posted]
             if unposted:
@@ -256,7 +274,31 @@ class MultiRpcFinalityVerifier:
                     distinct_infrastructure_operators=len(operators),
                     rejection_reason=f"L2 Batch not yet finalized on Ethereum L1 according to: {unposted}",
                     provider_receipts=[dataclasses.asdict(r) for r in receipts_list],
+                    l2_finality_stage=L2EconomicFinalityStage.L2_INCLUDED,
                 )
+
+            # L1 Batch is posted: check challenge window if required (Base Mainnet)
+            if policy.requires_challenge_window:
+                window_active = [r.provider_name for r in receipts_list if not r.challenge_window_passed]
+                if window_active:
+                    return MultiRpcQuorumResult(
+                        is_confirmed=False,
+                        reorg_status=ReorganizationStatus.PENDING_FINALITY,
+                        agreed_block_hash=agreed_hash,
+                        agreed_block_number=agreed_num,
+                        total_providers_queried=len(receipts_list),
+                        agreeing_providers_count=len(receipts_list),
+                        distinct_infrastructure_operators=len(operators),
+                        rejection_reason=(
+                            f"Fraud-proof challenge period ({policy.challenge_window_seconds}s) is still ACTIVE. "
+                            f"Transaction has L1 data availability but lacks economic finality according to: {window_active}"
+                        ),
+                        provider_receipts=[dataclasses.asdict(r) for r in receipts_list],
+                        l2_finality_stage=L2EconomicFinalityStage.CHALLENGE_WINDOW_ACTIVE,
+                    )
+                l2_stage = L2EconomicFinalityStage.ECONOMICALLY_FINAL
+            else:
+                l2_stage = L2EconomicFinalityStage.L1_BATCH_POSTED
 
         # 6B. PoS Finalized Tag Verification
         if policy.requires_finalized_tag:
@@ -272,6 +314,7 @@ class MultiRpcFinalityVerifier:
                     distinct_infrastructure_operators=len(operators),
                     rejection_reason=f"PoS Finalized tag outstanding on providers: {not_finalized}",
                     provider_receipts=[dataclasses.asdict(r) for r in receipts_list],
+                    l2_finality_stage=l2_stage,
                 )
 
         # 6C. Minimum Confirmation Depth
@@ -285,8 +328,9 @@ class MultiRpcFinalityVerifier:
                 total_providers_queried=len(receipts_list),
                 agreeing_providers_count=len(receipts_list),
                 distinct_infrastructure_operators=len(operators),
-                rejection_reason=f"Pending finality depth for {chain_id}: observed {min_observed_confs} confs < {effective_min_confs} required.",
+                rejection_reason=f"Pending finality depth for {target_chain}: observed {min_observed_confs} confs < {effective_min_confs} required.",
                 provider_receipts=[dataclasses.asdict(r) for r in receipts_list],
+                l2_finality_stage=l2_stage,
             )
 
         return MultiRpcQuorumResult(
@@ -299,4 +343,5 @@ class MultiRpcFinalityVerifier:
             distinct_infrastructure_operators=len(operators),
             rejection_reason=None,
             provider_receipts=[dataclasses.asdict(r) for r in receipts_list],
+            l2_finality_stage=l2_stage or L2EconomicFinalityStage.ECONOMICALLY_FINAL,
         )

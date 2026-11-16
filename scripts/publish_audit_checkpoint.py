@@ -37,17 +37,24 @@ class AuditCheckpoint:
     epoch_timestamp: float
     signer_node_id: str
     policy_version: str
+    sequence_number: int = 1
+    parent_checkpoint_sha256: str = "0" * 64
 
     def canonical_bytes(self) -> bytes:
         payload = {
             "chain_tip_sha256": self.chain_tip_sha256,
             "domain": CHECKPOINT_DOMAIN_TAG,
             "epoch_timestamp": self.epoch_timestamp,
+            "parent_checkpoint_sha256": self.parent_checkpoint_sha256,
             "policy_version": self.policy_version,
+            "sequence_number": self.sequence_number,
             "signer_node_id": self.signer_node_id,
             "step_count": self.step_count,
         }
         return json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+    def checkpoint_sha256(self) -> str:
+        return hashlib.sha256(self.canonical_bytes()).hexdigest()
 
 
 def sign_audit_checkpoint(
@@ -64,12 +71,26 @@ def sign_audit_checkpoint(
         "domain": CHECKPOINT_DOMAIN_TAG,
         "chain_tip_sha256": checkpoint.chain_tip_sha256,
         "step_count": checkpoint.step_count,
+        "sequence_number": checkpoint.sequence_number,
+        "parent_checkpoint_sha256": checkpoint.parent_checkpoint_sha256,
         "epoch_timestamp": checkpoint.epoch_timestamp,
         "signer_node_id": checkpoint.signer_node_id,
         "policy_version": checkpoint.policy_version,
         "public_key_hex": pub_hex,
         "signature_hex": sig.hex(),
+        "checkpoint_sha256": checkpoint.checkpoint_sha256(),
     }
+
+
+def publish_to_anchored_storage(
+    signed_checkpoint: Dict[str, Any],
+    storage_path: Path,
+) -> None:
+    """Appends signed checkpoint to independent append-only storage line-by-line."""
+    storage_path.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(signed_checkpoint, sort_keys=True) + "\n"
+    with open(storage_path, "a", encoding="utf-8") as f:
+        f.write(line)
 
 
 def verify_signed_checkpoint(
@@ -99,6 +120,8 @@ def verify_signed_checkpoint(
         epoch_timestamp=signed_checkpoint["epoch_timestamp"],
         signer_node_id=signed_checkpoint["signer_node_id"],
         policy_version=signed_checkpoint["policy_version"],
+        sequence_number=signed_checkpoint.get("sequence_number", 1),
+        parent_checkpoint_sha256=signed_checkpoint.get("parent_checkpoint_sha256", "0" * 64),
     )
 
     try:
