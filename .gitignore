@@ -171,3 +171,4 @@ out/
 cache/
 lib/
 .stripe_api_key
+.worktrees/
