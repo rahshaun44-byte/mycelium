@@ -135,10 +135,12 @@ def test_independent_hardware_attestation_verifier_adversarial_suite() -> None:
     assert res_untrusted.rejection_code == "UNTRUSTED_MANUFACTURER_CA"
 
     # 4. Attack: Android TEE attempting to impersonate StrongBox HSM
+    strongbox_spki = "ba84370737904242157a708f2334f165917c910cb403637460e16b93ff059ec1"
     tee_spoof_quote = HardwareAttestationQuote(
         node_id="qfx-pixel",
         hardware_security_module="ANDROID_STRONGBOX",
         certificate_chain_issuer="GOOGLE_KEYMINT_STRONGBOX_ROOT_CA",
+        root_spki_sha256=strongbox_spki,
         quote_signature_hex="0x" + "1" * 128,
         pcr_evidence_digest=valid_pcr,
         challenge_nonce=fresh_nonce,

@@ -346,3 +346,57 @@ class UnifiedCrossChainSettlementLedger:
                 }
             finally:
                 conn.close()
+
+    def verify_global_financial_conservation(
+        self,
+        total_ingested_fiat_liabilities_micro_usdc: int,
+        outstanding_customer_balances_micro_usdc: int = 0,
+    ) -> Tuple[bool, Dict[str, Any]]:
+        """
+        Enforces the Global Financial Conservation Invariant:
+            Total Ingested Customer Liabilities
+            ==
+            Confirmed Settlements + Pending Dispatched Settlements + Outstanding Account Balances
+
+        Fails closed if any micro-cent is created or lost across the cross-chain boundary.
+        """
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    SELECT finality_status, SUM(amount_micro_usdc)
+                    FROM unified_cross_chain_settlements
+                    GROUP BY finality_status
+                    """
+                )
+                status_sums: Dict[str, int] = {}
+                for status, vol in cur.fetchall():
+                    status_sums[status] = vol or 0
+
+                confirmed_vol = status_sums.get(SettlementFinalityStatus.CONFIRMED.value, 0)
+                pending_vol = (
+                    status_sums.get(SettlementFinalityStatus.INTENT_PERSISTED.value, 0)
+                    + status_sums.get(SettlementFinalityStatus.REQUEST_SUBMITTED.value, 0)
+                    + status_sums.get(SettlementFinalityStatus.REQUEST_ACCEPTED.value, 0)
+                    + status_sums.get(SettlementFinalityStatus.PENDING.value, 0)
+                    + status_sums.get(SettlementFinalityStatus.RECONCILIATION_REQUIRED.value, 0)
+                )
+
+                calculated_liabilities = confirmed_vol + pending_vol + outstanding_customer_balances_micro_usdc
+                difference = calculated_liabilities - total_ingested_fiat_liabilities_micro_usdc
+                is_conserved = (difference == 0)
+
+                return is_conserved, {
+                    "is_conserved": is_conserved,
+                    "total_ingested_liabilities": total_ingested_fiat_liabilities_micro_usdc,
+                    "confirmed_settlements": confirmed_vol,
+                    "pending_obligations": pending_vol,
+                    "outstanding_customer_balances": outstanding_customer_balances_micro_usdc,
+                    "calculated_liabilities": calculated_liabilities,
+                    "discrepancy_micro_usdc": difference,
+                    "status_sums": status_sums,
+                }
+            finally:
+                conn.close()

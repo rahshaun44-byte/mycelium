@@ -182,6 +182,7 @@ def test_multi_rpc_finality_and_split_brain_disagreement_detection() -> None:
         block_hash="0xcanonical_hash_71113934",
         confirmations=64,
         is_canonical=True,
+        finalized_tag_verified=True,
     )
     receipt_infura = RpcEndpointReceipt(
         provider_name="infura",
@@ -191,6 +192,7 @@ def test_multi_rpc_finality_and_split_brain_disagreement_detection() -> None:
         block_hash="0xcanonical_hash_71113934",
         confirmations=64,
         is_canonical=True,
+        finalized_tag_verified=True,
     )
     res_final = verifier.verify_transaction_quorum([receipt_alchemy, receipt_infura])
     assert res_final.is_confirmed is True
