@@ -1,0 +1,287 @@
+"""Empirical Financial Observer.
+
+Part of QuantumFlex v1.1 (Empirical Financial Operations).
+
+ARCHITECTURAL INVARIANT:
+The Observer is strictly READ-ONLY and OBSERVATIONAL.
+It records operational telemetries, latencies, state transitions, fee realities,
+and RPC divergences. It has NO AUTHORITY to dispatch or alter settlement execution.
+
+Records:
+1. Payment Telemetry:
+   - actual Stripe payment amount (cents & micro-units)
+   - authorization timestamp, capture timestamp, webhook delivery latency
+   - duplicate webhook counts
+   - dispute/chargeback flags
+2. Settlement Telemetry:
+   - instruction creation timestamp, submission timestamp, blockchain inclusion latency
+   - finality confirmation latency
+   - actual recipient balance delta
+   - actual gas fees consumed (Wei & equivalent micro-USDC)
+3. Infrastructure Telemetry:
+   - RPC disagreement events
+   - RPC provider latencies & timeouts
+   - Hardware quote verification latencies
+   - SQLite WAL sync durations
+4. Financial Balance Telemetry:
+   - Cumulative ingested fiat
+   - Cumulative settled on-chain USDC
+   - Cumulative refunded
+   - Outstanding escrow liabilities
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import sqlite3
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+
+@dataclasses.dataclass(frozen=True)
+class PaymentObservation:
+    payment_id: str
+    amount_cents: int
+    amount_micro_usdc: int
+    auth_timestamp: float
+    capture_timestamp: float
+    webhook_received_timestamp: float
+    webhook_latency_ms: float
+    duplicate_count: int = 0
+    is_disputed: bool = False
+    details: Dict[str, Any] = dataclasses.field(default_factory=dict)
+
+
+@dataclasses.dataclass(frozen=True)
+class SettlementObservation:
+    instruction_id: str
+    destination_chain: str
+    tx_hash: Optional[str]
+    creation_timestamp: float
+    submission_timestamp: Optional[float]
+    inclusion_timestamp: Optional[float]
+    finality_timestamp: Optional[float]
+    inclusion_latency_ms: Optional[float]
+    finality_latency_ms: Optional[float]
+    gas_used: Optional[int]
+    gas_fee_micro_usdc: Optional[int]
+    recipient_balance_delta_micro_usdc: Optional[int]
+    details: Dict[str, Any] = dataclasses.field(default_factory=dict)
+
+
+@dataclasses.dataclass(frozen=True)
+class InfrastructureIncidentObservation:
+    incident_id: str
+    incident_type: str  # "RPC_DISAGREEMENT" | "RPC_TIMEOUT" | "HARDWARE_REJECTION" | "WAL_CORRUPTION"
+    timestamp: float
+    severity: str        # "INFO" | "WARNING" | "CRITICAL"
+    chain_id: Optional[str]
+    affected_instruction_id: Optional[str]
+    diagnostics: Dict[str, Any]
+
+
+class EmpiricalFinancialObserver:
+    """Read-only telemetric observer recording real-world operational facts."""
+
+    def __init__(self, db_path: Path) -> None:
+        self.db_path = str(db_path)
+        self._lock = threading.Lock()
+        self._init_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=30.0, isolation_level="IMMEDIATE")
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=FULL;")
+        return conn
+
+    def _init_schema(self) -> None:
+        with self._lock:
+            conn = self._connect()
+            try:
+                with conn:
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS empirical_payment_observations (
+                            payment_id TEXT PRIMARY KEY,
+                            amount_cents INTEGER NOT NULL,
+                            amount_micro_usdc INTEGER NOT NULL,
+                            auth_timestamp REAL NOT NULL,
+                            capture_timestamp REAL NOT NULL,
+                            webhook_received_timestamp REAL NOT NULL,
+                            webhook_latency_ms REAL NOT NULL,
+                            duplicate_count INTEGER NOT NULL,
+                            is_disputed INTEGER NOT NULL,
+                            details_json TEXT NOT NULL
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS empirical_settlement_observations (
+                            instruction_id TEXT PRIMARY KEY,
+                            destination_chain TEXT NOT NULL,
+                            tx_hash TEXT,
+                            creation_timestamp REAL NOT NULL,
+                            submission_timestamp REAL,
+                            inclusion_timestamp REAL,
+                            finality_timestamp REAL,
+                            inclusion_latency_ms REAL,
+                            finality_latency_ms REAL,
+                            gas_used INTEGER,
+                            gas_fee_micro_usdc INTEGER,
+                            recipient_balance_delta_micro_usdc INTEGER,
+                            details_json TEXT NOT NULL
+                        )
+                        """
+                    )
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS empirical_infrastructure_incidents (
+                            incident_id TEXT PRIMARY KEY,
+                            incident_type TEXT NOT NULL,
+                            timestamp REAL NOT NULL,
+                            severity TEXT NOT NULL,
+                            chain_id TEXT,
+                            affected_instruction_id TEXT,
+                            diagnostics_json TEXT NOT NULL
+                        )
+                        """
+                    )
+            finally:
+                conn.close()
+
+    def record_payment_observation(self, obs: PaymentObservation) -> None:
+        """Logs real payment event telemetry."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT INTO empirical_payment_observations (
+                            payment_id, amount_cents, amount_micro_usdc,
+                            auth_timestamp, capture_timestamp, webhook_received_timestamp,
+                            webhook_latency_ms, duplicate_count, is_disputed, details_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(payment_id) DO UPDATE SET
+                            duplicate_count = duplicate_count + 1,
+                            is_disputed = excluded.is_disputed,
+                            details_json = excluded.details_json
+                        """,
+                        (
+                            obs.payment_id,
+                            obs.amount_cents,
+                            obs.amount_micro_usdc,
+                            obs.auth_timestamp,
+                            obs.capture_timestamp,
+                            obs.webhook_received_timestamp,
+                            obs.webhook_latency_ms,
+                            obs.duplicate_count,
+                            1 if obs.is_disputed else 0,
+                            json.dumps(obs.details),
+                        ),
+                    )
+            finally:
+                conn.close()
+
+    def record_settlement_observation(self, obs: SettlementObservation) -> None:
+        """Logs real blockchain settlement telemetry."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT INTO empirical_settlement_observations (
+                            instruction_id, destination_chain, tx_hash,
+                            creation_timestamp, submission_timestamp, inclusion_timestamp,
+                            finality_timestamp, inclusion_latency_ms, finality_latency_ms,
+                            gas_used, gas_fee_micro_usdc, recipient_balance_delta_micro_usdc,
+                            details_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(instruction_id) DO UPDATE SET
+                            tx_hash = coalesce(excluded.tx_hash, tx_hash),
+                            submission_timestamp = coalesce(excluded.submission_timestamp, submission_timestamp),
+                            inclusion_timestamp = coalesce(excluded.inclusion_timestamp, inclusion_timestamp),
+                            finality_timestamp = coalesce(excluded.finality_timestamp, finality_timestamp),
+                            inclusion_latency_ms = coalesce(excluded.inclusion_latency_ms, inclusion_latency_ms),
+                            finality_latency_ms = coalesce(excluded.finality_latency_ms, finality_latency_ms),
+                            gas_used = coalesce(excluded.gas_used, gas_used),
+                            gas_fee_micro_usdc = coalesce(excluded.gas_fee_micro_usdc, gas_fee_micro_usdc),
+                            recipient_balance_delta_micro_usdc = coalesce(excluded.recipient_balance_delta_micro_usdc, recipient_balance_delta_micro_usdc),
+                            details_json = excluded.details_json
+                        """,
+                        (
+                            obs.instruction_id,
+                            obs.destination_chain,
+                            obs.tx_hash,
+                            obs.creation_timestamp,
+                            obs.submission_timestamp,
+                            obs.inclusion_timestamp,
+                            obs.finality_timestamp,
+                            obs.inclusion_latency_ms,
+                            obs.finality_latency_ms,
+                            obs.gas_used,
+                            obs.gas_fee_micro_usdc,
+                            obs.recipient_balance_delta_micro_usdc,
+                            json.dumps(obs.details),
+                        ),
+                    )
+            finally:
+                conn.close()
+
+    def record_infrastructure_incident(self, inc: InfrastructureIncidentObservation) -> None:
+        """Logs an unexpected infrastructure anomaly or disagreement."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                with conn:
+                    conn.execute(
+                        """
+                        INSERT INTO empirical_infrastructure_incidents (
+                            incident_id, incident_type, timestamp, severity,
+                            chain_id, affected_instruction_id, diagnostics_json
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            inc.incident_id,
+                            inc.incident_type,
+                            inc.timestamp,
+                            inc.severity,
+                            inc.chain_id,
+                            inc.affected_instruction_id,
+                            json.dumps(inc.diagnostics),
+                        ),
+                    )
+            finally:
+                conn.close()
+
+    def get_empirical_summary(self) -> Dict[str, Any]:
+        """Returns consolidated observational metrics."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(duplicate_count), 0) FROM empirical_payment_observations")
+                p_count, p_vol, p_dups = cur.fetchone()
+
+                cur.execute("SELECT COUNT(*), COALESCE(SUM(gas_fee_micro_usdc), 0), COALESCE(AVG(finality_latency_ms), 0) FROM empirical_settlement_observations WHERE finality_timestamp IS NOT NULL")
+                s_count, s_fees, avg_finality = cur.fetchone()
+
+                cur.execute("SELECT COUNT(*), severity FROM empirical_infrastructure_incidents GROUP BY severity")
+                incidents_by_sev = dict(cur.fetchall())
+
+                return {
+                    "total_payments_observed": p_count,
+                    "total_payment_volume_micro_usdc": p_vol,
+                    "total_duplicate_webhooks": p_dups,
+                    "total_finalized_settlements": s_count,
+                    "total_network_gas_fees_micro_usdc": s_fees,
+                    "avg_finality_latency_ms": avg_finality,
+                    "incidents_by_severity": incidents_by_sev,
+                }
+            finally:
+                conn.close()
