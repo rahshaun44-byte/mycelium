@@ -2,8 +2,8 @@
   "system": "QuantumFlex",
   "ceremony": "QF-PRODUCTION-01",
   "environment": "production",
-  "timestamp_utc": "2026-11-11T03:51:10.406053+00:00",
-  "git_commit": "c0e9b28175ebf8a88b2209b70f837572b406f483",
+  "timestamp_utc": "2026-11-15T20:46:20.518169+00:00",
+  "git_commit": "3f639012021d2168d6f9561ceb0c5793aa2ead6a",
   "identity_layer": "VERIFIED",
   "epistemic_layer": "VERIFIED",
   "constitutional_gate": "VERIFIED",
@@ -13,7 +13,7 @@
   "financial_authorization": "SEPARATELY_AUTHORIZED",
   "track_0_reserve_gate": "CLOSED_VERIFIED_LIQUID_RESERVES",
   "emergency_shutdown_active": false,
-  "production_signature": "ilssFjrKVF4rYzsdPs5GFXQSHKCQxxvWBn4LI6ZGMrRtHRI6ENw02wBHUZahPm8B5717nire61rPkUltyIVKBA==",
+  "production_signature": "05j/KY35aJ5upRc9u0zNH0RJTSDE69IxvGuBSI0EiTisIOWRLmaJBVukCVUYWCNKalilVQ7b+/Z/E/PxwQv/Dg==",
   "sealed": true,
   "gate_dispositions": [
     {
@@ -63,7 +63,7 @@
       "phase": 3,
       "disposition": "VERIFIED_ENROLLED_HARDWARE_ROOT",
       "verified": true,
-      "evidence": "pixel-11-pro.pem sha256=0b4380edb0a3694d..."
+      "evidence": "pixel-11-pro.pem sha256=730c9697ee02b8bc..."
     },
     {
       "gate_id": "OFFLINE_PRIVACY",
@@ -97,12 +97,12 @@
   "artifact_inventory": {
     "artifact_count": 23,
     "expected_count": 23,
-    "merkle_root_sha256": "70ece1925dbf896530ddee466a14b7b2b0cf4ac6ff5b9ba5cd473836a5ba2761",
+    "merkle_root_sha256": "f8a6f8adc192038239302d3531d9364ce7ea5ee36d82eb638c6ee193c50627d9",
     "artifacts": {
-      "modelfiles/Modelfile.athena": "a7654ab2073efeecd7793708cd9687bb8b4a1e17466a475ecfe80cebe94dcc96",
-      "models/Modelfile.athena": "a7654ab2073efeecd7793708cd9687bb8b4a1e17466a475ecfe80cebe94dcc96",
-      "sentinel/Modelfile.amara": "5b38a69eb58ec6e7318c7824ca0877a3a1e2e4b7d0f5da7102e394d81fa71ab1",
-      "sentinel/intelligence/athena_three_layer_gate.py": "a1cde95054c610b323ac98a6def4de6f994bf3c9e102fdfa01ec04ef0e4723a8",
+      "modelfiles/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
+      "models/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
+      "sentinel/Modelfile.amara": "7bdb093f05eb4bea8a44e028218dabb38508b86d9e944f3a9b8d3bf22b0485e4",
+      "sentinel/intelligence/athena_three_layer_gate.py": "156372191642452cdd7e0afe9ef0ec262ca09a2502652f833acb25b574eaebe3",
       "sentinel/intelligence/scientific_engine.py": "b774cfb1305affab97950231ffa48a16f093efa84200b4fc03b6c39748466c2a",
       "sentinel/intelligence/merkle_provenance.py": "1e5c60dd50f0e1ef4107df72f55363634bf16e40b039f1e47422687db57ae114",
       "sentinel/intelligence/proof_verifier.py": "828037bf357468d1d9102bf86380ec898ffe95a3f2bf2af573a2161b9eb8458c",
@@ -114,16 +114,16 @@
       "sentinel/policies/gatekeeper_attestation.rego": "9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48",
       "sentinel/policies/legal_governance.rego": "705c56f6c076968f066c625cc5e16e145d1fcdc4fdd61f62cb83c96cc23973d6",
       "sentinel/policies/membrane_health.rego": "e2e45401b3937bf63a195343ca792f4f4550684c53f78e6aff0f8b367d79d4fe",
-      "mcp_layer/qf_bot/bot_server.py": "22df018e7a7ed2e691a20e4383e9c6f06f00f1c63ad5a266890c4e8de42746fa",
+      "mcp_layer/qf_bot/bot_server.py": "20ca7aea121d457686f5417af9465016fdff639cbdd33c067e0f6ad4d4e9eac8",
       "mcp_layer/qf_bot/device_auth.py": "35d39f83123c762e62f5a2594af2d48bb0472251683580f5cbdc5672b7b6d808",
       "mobile/qflex_cli.py": "f94e51e32840b0720d5d96a478d183d79609b24f9232730e9a8f2c58207de9f8",
-      "api_node/main.py": "a96f39c49036569dc647d0f1dcba41822ca1eaf2a3e3a5eccf739a42bb8e36b2",
+      "api_node/main.py": "198f435cc26eb10fcb8f5909933530e1e9b126184f0cfb2732c693d91d6fdace",
       "scripts/reconcile_track0_reserves.py": "97105d7dbe8006071d2430514df5c620b7891fb21bf409fa6a3474850c8fd5ad",
       "scripts/prepare_qf_a5_ceremony.py": "fe74c67e1f2e7672ab11059d45105d9cf89e0ae975e8d2ef302d4951c435c637",
       "scripts/quantumflex_production_gate.py": "0eee4d94fc79b19f51db0914dbc0b0bae9b4e7ebec1d5cbf89ce46df84c38b35",
-      "artifacts/qf_admission_receipt_v1.json": "e72e5ad453c4cc9db5155b8597adbd3565c7694252d3b16d7dcec7ec258a5f15"
+      "artifacts/qf_admission_receipt_v1.json": "95dbd695df77a0908ff807b26c95f8a8d197207725c267b8b166e53eefd88cc7"
     }
   },
-  "sealed_at_utc": "2026-11-11T03:51:10.408048+00:00",
+  "sealed_at_utc": "2026-11-15T20:46:20.521343+00:00",
   "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
 }

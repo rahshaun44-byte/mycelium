@@ -68,7 +68,7 @@ DEFAULT_MEMORIES = {
         },
         {
             "id": "topo-01",
-            "fact": "qfx-yoga (100.72.3.123) is the Architect's primary sovereign workstation (Lenovo Yoga 7, AMD Ryzen AI 5 340, Radeon 840M, LUKS encrypted, Microsoft Pluton TPM 2.0). It protects the Architect by anchoring core compute, local state, memory solvency (R >= O), and PostgreSQL containment walls. Loopback 127.0.0.1:11434 exclusive.",
+            "fact": "qfx-yoga (100.72.3.123) is the Architect's primary sovereign workstation (Lenovo Yoga 7 2-in-1 14AKP10, AMD Ryzen AI 5 340, Radeon 840M, 14 GiB RAM + 7.1 GiB zram0, Ubuntu 26.04.1 LTS, ext4 on NVMe, Microsoft Pluton TPM 2.0). It protects the Architect by anchoring core compute, local state, memory solvency (R >= O), and PostgreSQL containment walls. Loopback 127.0.0.1:11434 exclusive.",
             "timestamp": "2026-11-04T00:00:00Z",
         },
         {
@@ -78,8 +78,13 @@ DEFAULT_MEMORIES = {
         },
         {
             "id": "topo-03",
-            "fact": "g6pro (100.117.194.89) is the Dedicated Apache Kafka Broker & Event Streaming Node (HP ProBook 450 G6, ports 9092, 8090). Its mission is to protect the Architect and mesh via telemetry streaming and event decoupling. Status: currently held under defensive socket quarantine until sanitized, bound by the universal invariant: all nodes will always protect.",
-            "timestamp": "2026-11-04T00:00:00Z",
+            "fact": "g6pro (100.110.134.92) is the Secondary Infrastructure & Dedicated Apache Kafka Broker Node (HP ProBook 450 G6, Intel Core i5-8265U, 7.4 GiB RAM, ports 9092, 8090). Its mission is to protect the Architect and mesh via telemetry streaming, buffer ingestion, and event decoupling. Status: ACTIVE / ADMITTED under TPM 2.0 attestation, bound by the universal invariant: all nodes will always protect.",
+            "timestamp": "2026-11-15T20:45:00Z",
+        },
+        {
+            "id": "topo-04",
+            "fact": "qfx-pavilion (100.78.1.94) is the Isolated Clean-Room Compute Worker & Ghost Sink Sandbox (HP Pavilion p7-1010t, Intel Celeron 450, 2 GB RAM, Foxconn 2A8C, AMI 6.07 Legacy BIOS, NO TPM / NO UEFI / NO Secure Boot). Status: ACTIVE / ISOLATED under LEGACY_SOFTWARE_TRUST with zero inbound privileges to Yoga/Pixel, executing bounded sandbox batches.",
+            "timestamp": "2026-11-15T20:45:00Z",
         },
     ],
     "architect_private": [
@@ -382,7 +387,8 @@ def assess_infrastructure() -> dict[str, Any]:
     report: dict[str, Any] = {
         "primary_node": "qfx-yoga (100.72.3.123)",
         "mobile_node": "qfx-pixel (100.108.225.93)",
-        "streaming_node": f"g6pro ({', '.join(QUARANTINED_PEERS)}) (HP ProBook 450 G6, Kafka Broker)",
+        "streaming_node": "g6pro (100.110.134.92) (HP ProBook 450 G6, i5-8265U, Kafka Broker - ACTIVE)",
+        "quarantined_worker_node": "qfx-pavilion (100.78.1.94) (HP Pavilion p7-1010t, Intel Celeron 450, 2 GB RAM, Legacy BIOS, No TPM - ACTIVE_ISOLATED)",
         "quarantined_peers": list(QUARANTINED_PEERS),
         "sentinel_memory_solvent": False,
         "sentinel_mem_available_mb": 0,

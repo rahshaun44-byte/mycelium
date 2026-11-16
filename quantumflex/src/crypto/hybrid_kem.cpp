@@ -155,7 +155,12 @@ namespace quantumflex::crypto {
             return out;
         }
 
-        // ── FrodoKEM-976 Matrix Engine (Z_q, q=65536, n=976, n_bar=8) ────────
+        // ── Legacy Research Fixture (NOT production FrodoKEM-976-AES) ─────────
+        // SECURITY NOTE: This block is compiled ONLY when explicitly enabled via
+        // QUANTUMFLEX_ENABLE_LEGACY_FRODO_RESEARCH. It uses a simplified 1D seed
+        // expansion and centered ternary noise in {-1, 0, 1} for wire-size framing
+        // research only, and MUST NEVER be enabled in production builds.
+        // Production QuantumFlex uses OpenSSL 3.5 native ML-KEM-768 (FIPS 203).
         constexpr std::size_t FRODO_N = 976;
         constexpr std::size_t FRODO_NBAR = 8;
         constexpr std::size_t FRODO_SEED_A_BYTES = 16;
@@ -537,16 +542,23 @@ namespace quantumflex::crypto {
         info.insert(info.end(), pk_wire.begin(), pk_wire.end());
         info.insert(info.end(), ct_wire.begin(), ct_wire.end());
 
-        // Derive Salt = SHA256(pk_wire)
+        // Derive Salt = SHA256(pk_wire) — fail-closed if OpenSSL digest context fails
         std::vector<uint8_t> salt(32);
         EVP_MD_CTX* mdctx = EVP_MD_CTX_new();
-        if (mdctx) {
-            EVP_DigestInit_ex(mdctx, EVP_sha256(), nullptr);
-            EVP_DigestUpdate(mdctx, pk_wire.data(), pk_wire.size());
-            unsigned int s_len = 32;
-            EVP_DigestFinal_ex(mdctx, salt.data(), &s_len);
-            EVP_MD_CTX_free(mdctx);
+        if (!mdctx) {
+            OPENSSL_cleanse(ikm.data(), ikm.size());
+            throw std::runtime_error("derive_cfrg_combiner: EVP_MD_CTX_new failed");
         }
+        unsigned int s_len = 32;
+        if (EVP_DigestInit_ex(mdctx, EVP_sha256(), nullptr) <= 0 ||
+            EVP_DigestUpdate(mdctx, pk_wire.data(), pk_wire.size()) <= 0 ||
+            EVP_DigestFinal_ex(mdctx, salt.data(), &s_len) <= 0 ||
+            s_len != 32) {
+            EVP_MD_CTX_free(mdctx);
+            OPENSSL_cleanse(ikm.data(), ikm.size());
+            throw std::runtime_error("derive_cfrg_combiner: SHA-256 salt derivation failed");
+        }
+        EVP_MD_CTX_free(mdctx);
 
         // OpenSSL HKDF via EVP_KDF
         std::vector<uint8_t> out_secret(HYBRID_SHARED_SECRET_BYTES, 0);

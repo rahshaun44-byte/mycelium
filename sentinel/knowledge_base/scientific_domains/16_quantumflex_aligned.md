@@ -32,16 +32,16 @@ The QuantumFlex topology establishes explicit hardware roles and security bounda
 
 | Node | Physical Hardware | System Role | Security Responsibility |
 | :--- | :--- | :--- | :--- |
-| **qfx-yoga** | Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 26.04.1 LTS, AMD Ryzen AI, Pluton TPM 2.0 `0x1c00010`) | Primary Command Station | Local AI inference, Athena RAG vault, AMARA monitoring, primary orchestration, cryptographic admission |
-| **qfx-pixel** | Google Pixel 11 Pro (Android, Titan M2/M3 StrongBox key `qf-operator-key`) | Tactical Mobile Cockpit | Hardware-backed key custody, Operator authentication, biometric gating, mobile HUD |
-| **qfx-pavilion** | HP Pavilion Aero 13 (Ubuntu 24.04.4 LTS, AMD Ryzen 5 5625U, Microsoft Pluton TPM 2.0) | Quarantined Worker & Attestation Judge | Isolated in `tag:quarantine` (zero inbound access to Yoga/Pixel); independent verifier for `qfx-yoga` Pluton TPM 2.0 quotes (QF-A8.3) |
-| **g6pro** | HP ProBook 450 G6 (Linux) | Auxiliary Node | Standby compute, isolated Kafka streaming broker (ports 9092, 8090), disaster recovery (`RETIRED_MAINTENANCE`) |
+| **qfx-yoga** | Lenovo Yoga 7 2-in-1 14AKP10 (Ubuntu 26.04.1 LTS, AMD Ryzen AI 5 340 w/ Radeon 840M, 14 GiB RAM + 7.1 GiB zram0, Pluton TPM 2.0 `0x1c00010`) | Primary Command Station | Local AI inference, Athena RAG vault, AMARA monitoring, primary orchestration, cryptographic admission |
+| **qfx-pixel** | Google Pixel 11 Pro (Android 17, Google Tensor G6, Titan M3 StrongBox key `qf-operator-key`) | Tactical Mobile Cockpit | Hardware-backed key custody, Operator authentication, biometric gating, mobile HUD |
+| **qfx-pavilion** | HP Pavilion p7-1010t (Intel Celeron 450, 2 GB RAM, Foxconn 2A8C, AMI 6.07 Legacy BIOS, NO TPM / NO UEFI / NO Secure Boot) | Quarantined Legacy Remote Worker | Isolated in `tag:quarantine` under `LEGACY_SOFTWARE_TRUST` (zero inbound access to Yoga/Pixel) |
+| **g6pro** | HP ProBook 450 G6 (Intel Core i5-8265U, 7.4 GiB RAM, Linux) | Auxiliary Node | Standby compute, isolated Kafka streaming broker (ports 9092, 8090), disaster recovery (`SUSPENDED` at `100.110.134.92`) |
 
 ### Node Invariants
 - **Primary Workstation (qfx-yoga)**: Hosts the local model runtimes, vector database, and AMARA Reflex Engine.
-- **Mobile Command Interface (qfx-pixel)**: Retains hardware-backed private key custody. Biometric and Titan StrongBox authentication are verified against live device configuration, not assumed from device names. Replay protection and session expiration are enforced.
-- **Quarantined Worker & Independent Judge (qfx-pavilion)**: Enforces strict asymmetric quarantine (`QF-A8.5` & `QF-SB1`) with zero private governance keys and zero inbound privileges to `qfx-yoga` or `qfx-pixel`, while independently verifying `qfx-yoga` hardware TPM quotes (`QF-A8.3`).
-- **Auxiliary Node (g6pro)**: Remains an independently managed auxiliary system. It never automatically acquires primary execution authority simply because the primary workstation disconnects.
+- **Mobile Command Interface (qfx-pixel)**: Retains hardware-backed private key custody. Biometric and Titan M3 StrongBox authentication are verified against live device configuration, not assumed from device names. Replay protection and session expiration are enforced.
+- **Quarantined Legacy Worker (qfx-pavilion)**: Enforces strict asymmetric quarantine (`QF-A8.5` & `QF-SB1`) under `LEGACY_SOFTWARE_TRUST` (2 GB RAM Intel Celeron 450, Legacy BIOS, no TPM) with zero private governance keys and zero inbound privileges to `qfx-yoga` or `qfx-pixel`.
+- **Auxiliary Node (g6pro)**: Remains an independently managed auxiliary system (`SUSPENDED` pending SSH/OS re-admission). It never automatically acquires primary execution authority simply because the primary workstation disconnects.
 - **Zero-Fabrication Invariant**: No phantom hardware, mock hostnames, or simulated devices. All telemetry reflects verified Tailscale WireGuard and ADB connections.
 
 ---

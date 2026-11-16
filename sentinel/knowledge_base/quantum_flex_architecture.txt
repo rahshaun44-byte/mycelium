@@ -30,7 +30,7 @@ NODE DEFINITIONS
 - Port: 8001 (127.0.0.1 only - never externally exposed)
 - ChromaDB collection: quantum_flex_kb
 - Embedding model: nomic-embed-text (via Ollama)
-- Generation model: gemma3:4b (via Ollama)
+- Generation model: athena:latest (qwen2.5-coder:1.5b via Ollama)
 - Soft memory limit: 50,000 vectors max
 - Endpoints: /health, /query, /ingest, /stats
 - Systemd service: athena-node.service
@@ -89,8 +89,8 @@ HARDWARE BASELINE
 - NPU: AMD Neural Processing Unit (dedicated AI silicon)
 - GPU: AMD Radeon 840M (integrated)
 - RAM: 14 GiB
-- Swap: 8 GiB
+- Swap: 7.1 GiB (/dev/zram0 in-RAM swap, 0 disk swap)
 - Disk: 475 GB / 50 GB used
 - OS: Ubuntu 26.04.1 LTS
-- Kernel: 7.0.0-38-generic
+- Kernel: 7.0.0-43-generic
 - Container: Podman (rootless, cgroup v2 / systemd)

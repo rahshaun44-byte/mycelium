@@ -1007,7 +1007,7 @@ async def ingest_edge_heartbeat(payload: EdgeTelemetryPayload, request: Request)
     AUTHORIZED_PEER_IPS = {
         "qfx-yoga": ["127.0.0.1", "100.72.3.123"],
         "qfx-pixel": ["127.0.0.1", "100.108.225.93"],
-        "g6pro": ["127.0.0.1", "100.117.194.89"],
+        "g6pro": ["127.0.0.1", "100.110.134.92"],
     }
     if "PYTEST_CURRENT_TEST" in os.environ:
         for ips in AUTHORIZED_PEER_IPS.values():

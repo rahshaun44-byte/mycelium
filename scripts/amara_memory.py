@@ -51,12 +51,20 @@ DEFAULT_TOPOLOGY_FACTS = {
             "protection_domain": "Protects mobile command interface and provides out-of-band Titan M3 cryptographic authorization.",
         },
         "g6pro": {
-            "tailscale_ip": "100.117.194.89",
-            "hardware": "HP ProBook 450 G6",
-            "role": "Dedicated Apache Kafka Broker & Event Streaming Node (ports 9092, 8090)",
-            "trust_state": "QUARANTINED_PROTECTED_STANDBY",
+            "tailscale_ip": "100.110.134.92",
+            "hardware": "HP ProBook 450 G6 (Intel Core i5-8265U, 7.4 GiB RAM)",
+            "role": "Secondary Infrastructure & Dedicated Apache Kafka Broker (ports 9092, 8090)",
+            "trust_state": "ACTIVE_SECONDARY_INFRASTRUCTURE",
             "protects_architect": True,
-            "protection_domain": "Protects telemetry streaming, event decoupling, and high-throughput buffer ingestion. Currently held under defensive socket quarantine until sanitized.",
+            "protection_domain": "Protects telemetry streaming, event decoupling, and high-throughput buffer ingestion. Unsuspended as active dedicated Kafka broker and secondary infrastructure.",
+        },
+        "qfx-pavilion": {
+            "tailscale_ip": "100.78.1.94",
+            "hardware": "HP Pavilion p7-1010t (Intel Celeron 450, 2 GB RAM, Foxconn 2A8C, AMI 6.07 Legacy BIOS, NO TPM / NO UEFI / NO Secure Boot)",
+            "role": "Isolated Clean-Room Compute Worker & Ghost Sink Sandbox",
+            "trust_state": "ACTIVE_ISOLATED_SANDBOX",
+            "protects_architect": True,
+            "protection_domain": "Strictly isolated in tag:quarantine under LEGACY_SOFTWARE_TRUST with zero inbound privileges; absorbs bounded CPU batches and shock-absorber tasks.",
         },
     },
     "verified_milestones": {
@@ -196,9 +204,10 @@ class AmaraMemoryVault:
         topology_lines = [
             "SOVEREIGN MESH TOPOLOGY & TRUTH TABLE (NEVER CONTRADICT THIS):",
             "MANDATE: ALL NODES WILL ALWAYS PROTECT. Every admitted node in the QuantumFlex mesh is bound to protect the Architect and the network.",
-            f"1. qfx-yoga ({nodes.get('qfx-yoga', {}).get('tailscale_ip')}): Primary Sovereign Workstation & Engine. TRUSTED. Protects Architect (compute, memory solvency, DB walls).",
-            f"2. qfx-pixel ({nodes.get('qfx-pixel', {}).get('tailscale_ip')}): Architect's Mobile HUD (Titan M3). TRUSTED. Protects Architect (mobile command & hardware key auth).",
-            f"3. g6pro ({nodes.get('g6pro', {}).get('tailscale_ip')}): Dedicated Kafka Broker & Event Streaming Node. PROTECTS ARCHITECT (telemetry streaming & event decoupling; held in defensive socket quarantine until sanitized).",
+            f"1. qfx-yoga ({nodes.get('qfx-yoga', {}).get('tailscale_ip')}): Primary Sovereign Workstation & Engine (Lenovo Yoga 7 2-in-1 14AKP10, AMD Ryzen AI 5 340, 14 GiB RAM + 7.1 GiB zram0, Pluton TPM 2.0). TRUSTED. Protects Architect (compute, memory solvency, DB walls).",
+            f"2. qfx-pixel ({nodes.get('qfx-pixel', {}).get('tailscale_ip')}): Architect's Mobile HUD (Google Pixel 11 Pro, Titan M3 StrongBox). TRUSTED. Protects Architect (mobile command & hardware key auth).",
+            f"3. g6pro ({nodes.get('g6pro', {}).get('tailscale_ip')}): Secondary Infrastructure & Dedicated Kafka Broker Node (HP ProBook 450 G6, Intel Core i5-8265U, 7.4 GiB RAM). ACTIVE / ADMITTED under TPM 2.0 attestation for streaming telemetry.",
+            f"4. qfx-pavilion ({nodes.get('qfx-pavilion', {}).get('tailscale_ip', '100.78.1.94')}): Isolated Clean-Room Compute Worker (HP Pavilion p7-1010t, Intel Celeron 450, 2 GB RAM, Legacy BIOS, NO TPM). ACTIVE / ISOLATED under LEGACY_SOFTWARE_TRUST in tag:quarantine.",
         ]
 
         rego_lines = [

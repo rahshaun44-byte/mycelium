@@ -20,9 +20,69 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.hazmat.primitives import serialization
 
 from api_node.main import app
+from src.db_credentials import DatabaseRole, open_role_connection
 from src.edge_verification import sign_heartbeat_payload
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def preserve_live_node_registry():
+    """Snapshots and restores node_registry rows modified by heartbeat tests."""
+    saved_rows = []
+    try:
+        conn = open_role_connection(role=DatabaseRole.VERIFIER, dbname="telemetry")
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT node_id, tailscale_ip, reported_ip, transport_peer_ip,
+                           hardware_root_trust, hardware_claim, hardware_verified,
+                           attestation_evidence_hash, pqc_algorithm, last_seen_epoch,
+                           status, entropy_delta_h
+                    FROM node_registry
+                    WHERE node_id IN ('qfx-pixel', 'qfx-yoga', 'g6pro', 'qfx-pavilion')
+                    """
+                )
+                saved_rows = cur.fetchall()
+        finally:
+            conn.close()
+    except Exception:
+        saved_rows = []
+    yield
+    if saved_rows:
+        try:
+            conn = open_role_connection(role=DatabaseRole.WRITER, dbname="telemetry")
+            try:
+                with conn.cursor() as cur:
+                    for row in saved_rows:
+                        cur.execute(
+                            """
+                            UPDATE node_registry
+                            SET tailscale_ip = %s,
+                                reported_ip = %s,
+                                transport_peer_ip = %s,
+                                hardware_root_trust = %s,
+                                hardware_claim = %s,
+                                hardware_verified = %s,
+                                attestation_evidence_hash = %s,
+                                pqc_algorithm = %s,
+                                last_seen_epoch = %s,
+                                status = %s,
+                                entropy_delta_h = %s
+                            WHERE node_id = %s
+                            """,
+                            (
+                                row[1], row[2], row[3], row[4], row[5],
+                                row[6], row[7], row[8], row[9], row[10],
+                                row[11], row[0],
+                            ),
+                        )
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            pass
 
 
 @pytest.fixture

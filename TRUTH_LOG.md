@@ -64,6 +64,13 @@ Verified 2026-09-11. Historical 9443 / `~/quantum-flex/data` entries below remai
   - Cleaned up failed service states (`sentinel-drive.service` reset).
 - `[2026-09-07 05:23]`: Clean restart of `quantum_flex_engine` bound to `/home/quant/quantum-flex/data` on `127.0.0.1:9443`. Verified sealed state `LOCKED`.
 - `[2026-09-09 01:43]`: Deployed native Docker CE 29.8.0 and Layer 4 KRaft Kafka cluster on Worker Node 2. Ports isolated strictly to Tailscale interface.
+- `[2026-11-15 14:55]`: **Security Hardening & Tripartite Quorum Verification**:
+  - Implemented Unified Truth Log Gate (`src/truth_gate.py`) enforcing 13-field observation schema, explicit provenance tracking (`AI_INFERENCE`, `HUMAN_ASSERTION`, unconfirmed advisories cannot yield `VERIFIED`), and fail-closed Ghost Sink ledger routing (`DEFAULT_GHOST_SINK_LEDGER`).
+  - Implemented Tripartite 3-of-3 Distributed Quorum Authorizer (`src/tripartite_quorum.py`) with Ed25519/ECDSA P-256 multi-algorithm support, SQLite WAL replay protection, and fail-closed quarantine isolation.
+  - Enrolled `g6pro.pem` in `/home/quant/.config/quantumflex/devices/g6pro.pem` matching documented Ed25519 identity; verified `g6pro` defensive quarantine state remains in PostgreSQL.
+  - Hardened OpenSSL 3.5 ML-KEM-768 C++ test suite with Fujisaki-Okamoto tail-mutation assertions (`test_mlkem768.cpp`) across AVX2 and ARM64 NEON SIMD boundaries; hardened SHA-256 salt derivation error checks in `quantumflex/src/crypto/hybrid_kem.cpp`.
+  - Bounded Kafka broker payload, fetch, and socket limits to 10 MiB (`docker-compose.kafka.yml`).
+  - Verified 100% test pass rate (77/77 Python unit tests, 5/5 Ghost Sink Rust ledger tests, C++ `test_mlkem768`, 19/19 live audit validations).
 
 ---
 

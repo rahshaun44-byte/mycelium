@@ -1,0 +1,4 @@
+SIGNATURE_ALGORITHM=Ed25519
+PUBLIC_KEY_PIN=release_signing_key.pub
+KEY_ID=mycelium-a5-ed25519-v1
+SIGNATURE_B64=6dCtssuUzSF14TljSPw/rpjAanz/BVMiSZDUu7IVAVzpNu1C8kvAWJbzB4HbkLAi/2n0dOccYMTqxoGlmvrVBw==

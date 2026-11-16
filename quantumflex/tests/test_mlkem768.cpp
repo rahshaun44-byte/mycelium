@@ -45,6 +45,16 @@ int main(int argc, char** argv) {
         auto rejected_secret = engine.decapsulate(bad);
         check(rejected_secret != ss, "Implicit rejection did not change secret");
         check(crypto::MLKem768Engine::confirmation(rejected_secret, bad) != tag, "Tampered confirmation accepted");
+        // Fujisaki-Okamoto (FO) implicit rejection across SIMD/tail boundaries (CVE-2026-2673 / Marvin-class):
+        // Verify mutation at offset 304 (784-byte ARM64 NEON tail), offset 1056 (32-byte AVX2 tail), and offset 1087 (final byte).
+        for (std::size_t offset : {std::size_t{304}, std::size_t{1056}, std::size_t{1087}}) {
+            auto mutated_ct = ct;
+            mutated_ct[offset] ^= 0x01;
+            auto mutated_ss = engine.decapsulate(mutated_ct);
+            check(CRYPTO_memcmp(mutated_ss.data(), ss.data(), 32) != 0, "FO tail mutation failed to trigger implicit rejection");
+            check(crypto::MLKem768Engine::confirmation(mutated_ss, mutated_ct) != tag, "FO tail mutation accepted by confirmation tag");
+            OPENSSL_cleanse(mutated_ss.data(), mutated_ss.size());
+        }
         rejects([&] { (void)engine.decapsulate({}); });
         rejects([&] { (void)engine.decapsulate(std::vector<uint8_t>(15776)); });
         rejects([&] { (void)crypto::MLKem768Engine::encapsulate(std::vector<uint8_t>(15664)); });

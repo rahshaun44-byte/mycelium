@@ -33,13 +33,13 @@ qfx-yoga.local, 100.78.1.94 {
     }
 }
 
-# 2. Worker Node Routing (HP ProBook g6pro: 100.76.142.8:11434 - Embeddings & Background Tasks)
+# 2. Worker Node Routing (HP ProBook g6pro: 100.110.134.92:11434 - Embeddings & Background Tasks)
 qfx-worker.local {
     tls {
         get_certificate tailscale
     }
 
-    reverse_proxy 100.76.142.8:11434 {
+    reverse_proxy 100.110.134.92:11434 {
         flush_interval -1
         transport http {
             read_timeout 30m

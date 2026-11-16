@@ -4,7 +4,7 @@ Ghost Node Shock Absorber Test
 ==============================
 1. Streams synthetic malformed wire pulses over mTLS to the Quantum Flex engine (127.0.0.1:9444).
 2. Verifies that anomalies are intercepted by the EWMA LIF Sentinel and routed to the isolated sink.
-3. Concurrently monitors the live Kafka pipeline on qf-telemetry (g6pro, 100.117.194.89:9092)
+3. Concurrently monitors the live Kafka pipeline on qf-telemetry (g6pro, 100.110.134.92:9092)
    to ensure zero cadence degradation of the 15-second telemetry pulse stream.
 """
 

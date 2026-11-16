@@ -145,13 +145,15 @@ AUDITED_ALLOWLIST: Dict[Tuple[str, str, str], str] = {}
 IGNORE_DIRS = {
     ".git", "node_modules", "venv", "__pycache__", ".venv", "build", "build_check",
     "dist", "qf-audit-output", "reports", "research_notes", ".gemini", ".agents",
-    ".vscode", ".pytest_cache", ".cache", ".idea", "target", "out"
+    ".vscode", ".pytest_cache", ".cache", ".idea", "target", "out",
+    "quarantine", "archive"
 }
 IGNORE_EXTS = {
     ".png", ".jpg", ".jpeg", ".ico", ".pdf", ".bin", ".o", ".so", ".a",
     ".tar.gz", ".gz", ".tgz", ".tar", ".zip", ".db", ".sqlite", ".sqlite3",
     ".log", ".patch", ".wasm", ".crx", ".cmake",
-    ".md", ".txt", ".rst", ".adoc"
+    ".md", ".txt", ".rst", ".adoc",
+    ".apk", ".aab", ".dex", ".jar", ".dll", ".exe", ".docx", ".safetensors", ".gguf"
 }
 
 

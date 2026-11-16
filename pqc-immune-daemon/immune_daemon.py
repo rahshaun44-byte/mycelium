@@ -557,7 +557,7 @@ def query_opa(endpoint: str, cbom: dict[str, Any], timeout: float = 2.0) -> dict
             from sentinel.policies.wasm_gatekeeper import get_membrane_wasm_gatekeeper
             wasm_gate = get_membrane_wasm_gatekeeper()
             if wasm_gate is not None:
-                threat_flags = fetch_threat_flags(endpoint if endpoint.startswith("http") else os.environ.get("OPA_ENDPOINT", DEFAULT_OPA), required=cbom.get("requested_profile") == "fips_strict")
+                threat_flags = fetch_threat_flags(endpoint if endpoint.startswith("http") else os.environ.get("OPA_ENDPOINT", DEFAULT_OPA), required=True)
                 verdict = wasm_gate.evaluate_verdict(cbom, threat_flags=threat_flags)
                 if isinstance(verdict, dict) and "node_status" in verdict:
                     return verdict
