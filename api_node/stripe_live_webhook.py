@@ -357,6 +357,49 @@ class StripeLiveWebhookIngress:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Inconsistent event status: expected 'succeeded', got '{payment_status}'",
                 )
+
+            # Auto-provision or activate Pilot entitlement in commercial engine for captured payments
+            if self.commercial_engine:
+                try:
+                    from src.commercial_engine import (
+                        CustomerRecord,
+                        SubscriptionPlan,
+                        SubscriptionRecord,
+                        SubscriptionStatus,
+                    )
+                    cust_id = data_obj.get("customer") or data_obj.get("id") or "cus_live_001"
+                    cust_email = data_obj.get("receipt_email") or f"{cust_id}@quantumflex.customer"
+                    self.commercial_engine.register_customer(
+                        CustomerRecord(
+                            customer_id=cust_id,
+                            email=cust_email,
+                            name="QuantumFlex Live Customer #001",
+                            created_at=receive_time,
+                            stripe_customer_id=cust_id,
+                        )
+                    )
+                    self.commercial_engine.update_subscription(
+                        SubscriptionRecord(
+                            subscription_id=f"sub_{cust_id}",
+                            customer_id=cust_id,
+                            plan=SubscriptionPlan.PILOT,
+                            status=SubscriptionStatus.ACTIVE,
+                            current_period_start=receive_time,
+                            current_period_end=receive_time + 86400 * 30,
+                            stripe_subscription_id=f"sub_{cust_id}",
+                        )
+                    )
+                    self.commercial_engine.record_invoice_payment(
+                        invoice_id=f"inv_{event_id}",
+                        customer_id=cust_id,
+                        subscription_id=f"sub_{cust_id}",
+                        amount_cents=amount_cents,
+                        status="paid",
+                        stripe_charge_id=data_obj.get("latest_charge"),
+                        currency=currency,
+                    )
+                except Exception:
+                    pass
         elif event_type in (
             "customer.subscription.created",
             "customer.subscription.updated",

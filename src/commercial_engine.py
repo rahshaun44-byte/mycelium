@@ -29,12 +29,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 class SubscriptionPlan(str, enum.Enum):
+    PILOT = "PILOT"                  # $1.00 Trial / Pilot Access
     STARTER = "STARTER"              # $29/mo
     PROFESSIONAL = "PROFESSIONAL"    # $99/mo
     ENTERPRISE = "ENTERPRISE"        # $299/mo
 
 
 PLAN_MONTHLY_PRICES_CENTS: Dict[SubscriptionPlan, int] = {
+    SubscriptionPlan.PILOT: 100,           # $1.00
     SubscriptionPlan.STARTER: 2900,        # $29.00
     SubscriptionPlan.PROFESSIONAL: 9900,   # $99.00
     SubscriptionPlan.ENTERPRISE: 29900,    # $299.00
@@ -67,6 +69,10 @@ class CommercialFeature(str, enum.Enum):
 
 
 PLAN_ENTITLEMENTS: Dict[SubscriptionPlan, Set[CommercialFeature]] = {
+    SubscriptionPlan.PILOT: {
+        CommercialFeature.BASIC_MONITORING,
+        CommercialFeature.DAILY_HEALTH_REPORTS,
+    },
     SubscriptionPlan.STARTER: {
         CommercialFeature.BASIC_MONITORING,
         CommercialFeature.DAILY_HEALTH_REPORTS,
