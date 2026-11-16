@@ -220,3 +220,70 @@ def test_operational_dashboard_generation(tmp_path: Path):
     assert dash["status"] == "OPERATIONAL"
     assert dash["payments"]["total_count"] == 1
     assert dash["financial_losses"]["total_confirmed_loss_micro_usdc"] == 0
+
+
+def test_environment_provenance_isolation_invariant(tmp_path: Path):
+    from src.empirical_financial_observer import EnvironmentProvenance
+
+    obs_db = tmp_path / "obs_env.db"
+    loss_db = tmp_path / "loss_env.db"
+    observer = EmpiricalFinancialObserver(obs_db)
+
+    # 1. Log a SIMULATED payment ($5.00)
+    observer.record_payment_observation(
+        PaymentObservation(
+            payment_id="ch_sim_001",
+            amount_cents=500,
+            amount_micro_usdc=5_000_000,
+            auth_timestamp=1.0,
+            capture_timestamp=2.0,
+            webhook_received_timestamp=2.1,
+            webhook_latency_ms=100.0,
+            environment=EnvironmentProvenance.SIMULATED,
+        )
+    )
+
+    # 2. Log a STRIPE_TEST payment ($2.00)
+    observer.record_payment_observation(
+        PaymentObservation(
+            payment_id="ch_test_001",
+            amount_cents=200,
+            amount_micro_usdc=2_000_000,
+            auth_timestamp=10.0,
+            capture_timestamp=11.0,
+            webhook_received_timestamp=11.2,
+            webhook_latency_ms=200.0,
+            environment=EnvironmentProvenance.STRIPE_TEST,
+        )
+    )
+
+    # 3. Log a genuine STRIPE_LIVE payment ($1.00)
+    observer.record_payment_observation(
+        PaymentObservation(
+            payment_id="ch_live_001",
+            amount_cents=100,
+            amount_micro_usdc=1_000_000,
+            auth_timestamp=100.0,
+            capture_timestamp=101.0,
+            webhook_received_timestamp=101.15,
+            webhook_latency_ms=150.0,
+            environment=EnvironmentProvenance.STRIPE_LIVE,
+        )
+    )
+
+    # Assert STRIPE_LIVE summary is strictly $1.00 and count=1
+    live_summary = observer.get_empirical_summary(EnvironmentProvenance.STRIPE_LIVE)
+    assert live_summary["total_payments_observed"] == 1
+    assert live_summary["total_payment_volume_micro_usdc"] == 1_000_000
+
+    # Assert SIMULATED summary is strictly $5.00 and count=1
+    sim_summary = observer.get_empirical_summary(EnvironmentProvenance.SIMULATED)
+    assert sim_summary["total_payments_observed"] == 1
+    assert sim_summary["total_payment_volume_micro_usdc"] == 5_000_000
+
+    # Assert Dashboard filtered to STRIPE_LIVE never counts SIMULATED funds
+    live_dash = generate_operational_dashboard(obs_db, loss_db, environment="STRIPE_LIVE")
+    assert live_dash["payments"]["total_count"] == 1
+    assert live_dash["payments"]["total_volume_micro_usdc"] == 1_000_000
+    assert live_dash["payments"]["total_volume_usd"] == 1.00
+
