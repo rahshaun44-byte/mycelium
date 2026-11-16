@@ -13,7 +13,11 @@ import json
 import sqlite3
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 
 def generate_operational_dashboard(
@@ -120,12 +124,60 @@ def generate_operational_dashboard(
     return dashboard
 
 
+def format_infrastructure_console(report: Dict[str, Any]) -> str:
+    lines = [
+        "============================================================",
+        "               QUANTUMFLEX FOUNDATION v1.0                  ",
+        "              INFRASTRUCTURE CONTROL CENTER                 ",
+        "============================================================",
+        f"Timestamp (UTC): {report.get('timestamp_utc')}",
+        f"Operating Stage: {report.get('operating_stage')}",
+        "------------------------------------------------------------",
+    ]
+    infra = report.get("infrastructure", {})
+    order = [
+        ("CORE API", "core_api"),
+        ("STRIPE", "stripe"),
+        ("CIRCLE", "circle"),
+        ("CIRCLE ARC", "circle_arc"),
+        ("BASE", "base"),
+        ("ALCHEMY", "alchemy"),
+        ("MULTI-RPC", "multi_rpc"),
+        ("SOLANA", "solana"),
+        ("FOUNDRY", "foundry"),
+        ("CIRCLECI", "circleci"),
+        ("IVE", "ive"),
+        ("ATHENA", "athena"),
+        ("AMARA", "amara"),
+    ]
+    for label, key in order:
+        entry = infra.get(key, {})
+        status = entry.get("status", "UNKNOWN")
+        lines.append(f"{label:<26} {status}")
+
+    lines.extend([
+        "------------------------------------------------------------",
+        f"BLOCKCHAIN SETTLEMENT      {report.get('blockchain_settlement_dispatch')}",
+        f"AUTOMATED PAYOUTS          CAP: ${report.get('settlement_payout_ceiling_usdc', 0):.2f}",
+        f"LIVE PAYMENT OBSERVATION   {report.get('live_payment_observation')}",
+        "============================================================",
+    ])
+    return "\n".join(lines)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="QuantumFlex Real-Time Financial Dashboard")
+    parser = argparse.ArgumentParser(description="QuantumFlex Real-Time Financial & Infrastructure Dashboard")
     parser.add_argument("--observer-db", type=Path, default=Path("empirical_observer.db"))
     parser.add_argument("--loss-db", type=Path, default=Path("financial_loss.db"))
     parser.add_argument("--env", type=str, default=None, help="Filter by environment (e.g. STRIPE_LIVE, SIMULATED)")
+    parser.add_argument("--infra", action="store_true", help="Print unified infrastructure control center status")
     args = parser.parse_args()
+
+    if args.infra:
+        from src.infrastructure_status import get_unified_infrastructure_report
+        report = get_unified_infrastructure_report()
+        print(format_infrastructure_console(report))
+        return
 
     data = generate_operational_dashboard(args.observer_db, args.loss_db, environment=args.env)
     print(json.dumps(data, indent=2))
