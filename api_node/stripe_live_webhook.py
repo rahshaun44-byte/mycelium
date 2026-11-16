@@ -319,54 +319,6 @@ class StripeLiveWebhookIngress:
             else EnvironmentProvenance.STRIPE_TEST
         )
 
-        # 4. Check Idempotency in SQLite WAL
-        with self._lock:
-            conn = self._connect()
-            try:
-                cur = conn.cursor()
-                cur.execute(
-                    "SELECT duplicate_count, amount_cents, amount_micro_usdc FROM stripe_webhook_events WHERE event_id = ?",
-                    (event_id,),
-                )
-                existing = cur.fetchone()
-
-                if existing is not None:
-                    # Idempotent replay: increment duplicate count, suppress re-processing
-                    prev_dups, amt_c, amt_u = existing
-                    new_dups = prev_dups + 1
-                    with conn:
-                        conn.execute(
-                            "UPDATE stripe_webhook_events SET duplicate_count = ? WHERE event_id = ?",
-                            (new_dups, event_id),
-                        )
-
-                    # Record harmless duplicate suppression in loss register ($0 impact)
-                    self.loss_observer.record_incident(
-                        FinancialIncidentRecord(
-                            incident_id=f"inc_dup_{event_id}_{new_dups}",
-                            classification=LossClassification.HARMLESS_IDEMPOTENT_SUPPRESSION,
-                            impact_micro_usdc=0,
-                            originating_payment_id=event_id,
-                            settlement_instruction_id=None,
-                            root_cause="DUPLICATE_STRIPE_WEBHOOK_DELIVERY",
-                            remediation_status="REMEDIATED",
-                            timestamp=receive_time,
-                        )
-                    )
-
-                    return WebhookProcessingResult(
-                        status="SUPPRESSED_DUPLICATE",
-                        event_id=event_id,
-                        event_type=event_type,
-                        environment=environment,
-                        amount_cents=amt_c,
-                        amount_micro_usdc=amt_u,
-                        is_duplicate=True,
-                        details={"duplicate_count": new_dups},
-                    )
-            finally:
-                conn.close()
-
         # 5. Extract and Validate Financial Particulars
         amount_cents = 0
         fee_cents = 0
@@ -425,37 +377,56 @@ class StripeLiveWebhookIngress:
         net_micro_usdc = net_cents * 10_000
         webhook_latency_ms = max(0.0, (receive_time - float(event_timestamp)) * 1000.0)
 
-        # 6. Persist to SQLite WAL
+        # 6. Atomic Ingress Registration & Idempotency Gate
+        # Use single atomic critical section to prevent concurrent race conditions
+        is_first_delivery = False
         with self._lock:
             conn = self._connect()
             try:
-                with conn:
-                    conn.execute(
-                        """
-                        INSERT INTO stripe_webhook_events (
-                            event_id, event_type, livemode, environment,
-                            amount_cents, amount_micro_usdc, currency, payment_status,
-                            payload_sha256, received_timestamp, duplicate_count, raw_payload_json
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
-                        """,
-                        (
-                            event_id,
-                            event_type,
-                            1 if livemode else 0,
-                            environment.value,
-                            amount_cents,
-                            amount_micro_usdc,
-                            currency,
-                            payment_status,
-                            payload_hash,
-                            receive_time,
-                            raw_payload.decode("utf-8"),
-                        ),
-                    )
+                cur = conn.cursor()
+                cur.execute("SELECT duplicate_count FROM stripe_webhook_events WHERE event_id = ?", (event_id,))
+                existing = cur.fetchone()
+
+                if existing is not None:
+                    # Duplicate delivery: increment duplicate count
+                    new_dups = existing[0] + 1
+                    with conn:
+                        conn.execute(
+                            "UPDATE stripe_webhook_events SET duplicate_count = ? WHERE event_id = ?",
+                            (new_dups, event_id),
+                        )
+                else:
+                    # First time seeing event: atomically insert
+                    with conn:
+                        conn.execute(
+                            """
+                            INSERT INTO stripe_webhook_events (
+                                event_id, event_type, livemode, environment,
+                                amount_cents, amount_micro_usdc, currency, payment_status,
+                                payload_sha256, received_timestamp, duplicate_count, raw_payload_json
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                            """,
+                            (
+                                event_id,
+                                event_type,
+                                1 if livemode else 0,
+                                environment.value,
+                                amount_cents,
+                                amount_micro_usdc,
+                                currency,
+                                payment_status,
+                                payload_hash,
+                                receive_time,
+                                raw_payload.decode("utf-8"),
+                            ),
+                        )
+                    is_first_delivery = True
             finally:
                 conn.close()
 
-        # 7. Record Observation in Empirical Financial Observer
+        # 7. Self-Healing Observation Recording (Atomicity Guarantee)
+        # If this was first delivery OR if a crash occurred before the observation was written,
+        # ensure the observation exists in the observer table.
         if event_type in ("payment_intent.succeeded", "charge.succeeded"):
             obs = PaymentObservation(
                 payment_id=event_id,
@@ -470,7 +441,7 @@ class StripeLiveWebhookIngress:
                 capture_timestamp=receive_time,
                 webhook_received_timestamp=receive_time,
                 webhook_latency_ms=webhook_latency_ms,
-                duplicate_count=0,
+                duplicate_count=0 if is_first_delivery else 1,
                 is_disputed=False,
                 environment=environment,
                 details={
@@ -481,7 +452,33 @@ class StripeLiveWebhookIngress:
                     "net_cents": net_cents,
                 },
             )
+            # ON CONFLICT DO UPDATE SET duplicate_count ensures observation idempotency
             self.observer.record_payment_observation(obs)
+
+        if not is_first_delivery:
+            # Record duplicate suppression in loss register ($0 impact)
+            self.loss_observer.record_incident(
+                FinancialIncidentRecord(
+                    incident_id=f"inc_dup_{event_id}_{receive_time}",
+                    classification=LossClassification.HARMLESS_IDEMPOTENT_SUPPRESSION,
+                    impact_micro_usdc=0,
+                    originating_payment_id=event_id,
+                    settlement_instruction_id=None,
+                    root_cause="DUPLICATE_STRIPE_WEBHOOK_DELIVERY",
+                    remediation_status="REMEDIATED",
+                    timestamp=receive_time,
+                )
+            )
+            return WebhookProcessingResult(
+                status="SUPPRESSED_DUPLICATE",
+                event_id=event_id,
+                event_type=event_type,
+                environment=environment,
+                amount_cents=amount_cents,
+                amount_micro_usdc=amount_micro_usdc,
+                is_duplicate=True,
+                details={"duplicate_count": new_dups},
+            )
 
         return WebhookProcessingResult(
             status="PROCESSED",

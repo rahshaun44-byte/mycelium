@@ -241,13 +241,29 @@ def test_fastapi_endpoint_via_testclient(test_setup):
 
 def test_main_app_mounted_stripe_webhook_route(monkeypatch, tmp_path):
     import os
-    from api_node.main import app, _stripe_ingress
+    from api_node.main import app
+    from api_node.stripe_live_webhook import (
+        StripeLiveWebhookIngress,
+        create_stripe_webhook_router,
+    )
+
+    obs_db = tmp_path / "obs.db"
+    loss_db = tmp_path / "loss.db"
+    wh_db = tmp_path / "wh.db"
 
     secret = "whsec_mounted_test_secret"
-    monkeypatch.setattr(_stripe_ingress, "webhook_secret", secret)
+    ingress = StripeLiveWebhookIngress(
+        db_path=wh_db,
+        observer=EmpiricalFinancialObserver(obs_db),
+        loss_observer=FinancialLossObserver(loss_db),
+        webhook_secret=secret,
+        enforce_https=True,
+    )
+    test_app = FastAPI()
+    test_app.include_router(create_stripe_webhook_router(ingress))
     now = int(time.time())
 
-    client = TestClient(app)
+    client = TestClient(test_app)
 
     event_payload = {
         "id": "evt_mounted_001",

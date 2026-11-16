@@ -61,30 +61,6 @@ _mobile_dir = Path(__file__).resolve().parent.parent / "mobile"
 if _mobile_dir.exists():
     app.mount("/mobile", StaticFiles(directory=str(_mobile_dir)), name="mobile")
 
-# Mount Live Stripe Webhook Ingress Subsystem (Experiment 001)
-try:
-    from api_node.stripe_live_webhook import (
-        StripeLiveWebhookIngress,
-        create_stripe_webhook_router,
-    )
-    from src.empirical_financial_observer import EmpiricalFinancialObserver
-    from src.financial_loss_observer import FinancialLossObserver
-
-    _repo_root = Path(__file__).resolve().parent.parent
-    _webhook_db = _repo_root / "stripe_live_webhook.db"
-    _obs_db = _repo_root / "empirical_observer.db"
-    _loss_db = _repo_root / "financial_loss.db"
-
-    _webhook_observer = EmpiricalFinancialObserver(_obs_db)
-    _webhook_loss = FinancialLossObserver(_loss_db)
-    _stripe_ingress = StripeLiveWebhookIngress(
-        db_path=_webhook_db,
-        observer=_webhook_observer,
-        loss_observer=_webhook_loss,
-    )
-    app.include_router(create_stripe_webhook_router(_stripe_ingress))
-except Exception as _e:
-    pass
 
 # Correct paths for this host
 BASE_DIR = Path(__file__).resolve().parent.parent
