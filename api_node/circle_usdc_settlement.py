@@ -374,6 +374,7 @@ VALID_INTENT_TRANSITIONS: Final[Dict[SettlementIntentState, set[SettlementIntent
     SettlementIntentState.REQUEST_SUBMITTED: {
         SettlementIntentState.REQUEST_ACCEPTED,
         SettlementIntentState.PENDING,
+        SettlementIntentState.CONFIRMED,  # Allowed for crash recovery when on-chain execution is verified
         SettlementIntentState.FAILED,
         SettlementIntentState.RECONCILIATION_REQUIRED,
     },
