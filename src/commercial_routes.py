@@ -340,13 +340,74 @@ async def success_page(session_id: Optional[str] = None):
 
 
 @commercial_router.get("/customer/dashboard", response_class=HTMLResponse)
-async def customer_portal():
-    content = """
+async def customer_portal(email: Optional[str] = Query(None)):
+    from src.commercial_engine import CommercialEngine, CommercialFeature
+    engine = CommercialEngine()
+
+    if not email:
+        content = """
+        <div style="max-width: 600px; margin: 2rem auto; background: var(--card-bg); padding: 2.5rem; border-radius: 8px; border: 1px solid var(--border); text-align: center;">
+          <h2 style="margin-bottom: 1rem;">Client Portal Access</h2>
+          <p style="color: var(--text-muted); margin-bottom: 2rem; font-size: 0.95rem;">
+            Enter the billing email associated with your Stripe subscription to access your infrastructure monitoring portal.
+          </p>
+          <form method="GET" action="/customer/dashboard" style="display: flex; gap: 0.5rem; justify-content: center;">
+            <input type="email" name="email" required placeholder="operator@yourdomain.com" style="padding: 0.75rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff; width: 70%; font-size: 0.95rem;">
+            <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem;">Access</button>
+          </form>
+        </div>
+        """
+        return HTMLResponse(_render_layout("Client Portal Login", content))
+
+    # Lookup customer by email in commercial ledger
+    conn = engine._connect()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT customer_id, name FROM commercial_customers WHERE email = ? LIMIT 1", (email.strip().lower(),))
+        cust_row = cur.fetchone()
+    finally:
+        conn.close()
+
+    if not cust_row:
+        content = f"""
+        <div style="max-width: 600px; margin: 3rem auto; background: var(--card-bg); padding: 2.5rem; border-radius: 8px; border: 1px solid var(--border); text-align: center;">
+          <h2 style="margin-bottom: 1rem; color: #ef4444;">No Active Subscription Found</h2>
+          <p style="color: var(--text-muted); margin-bottom: 2rem;">
+            No commercial account was found for <code>{email}</code>. If you recently subscribed, please allow a moment for Stripe webhook confirmation.
+          </p>
+          <a href="/pricing" class="btn btn-primary">View Subscription Plans</a>
+        </div>
+        """
+        return HTMLResponse(_render_layout("Subscription Required", content))
+
+    cust_id, cust_name = cust_row
+    has_basic = engine.check_entitlement(cust_id, CommercialFeature.BASIC_MONITORING)
+    has_quorum = engine.check_entitlement(cust_id, CommercialFeature.MULTI_RPC_QUORUM)
+    has_solana = engine.check_entitlement(cust_id, CommercialFeature.SOLANA_OBSERVER)
+
+    if not has_basic:
+        content = f"""
+        <div style="max-width: 600px; margin: 3rem auto; background: var(--card-bg); padding: 2.5rem; border-radius: 8px; border: 1px solid var(--border); text-align: center;">
+          <h2 style="margin-bottom: 1rem; color: #ef4444;">Subscription Inactive</h2>
+          <p style="color: var(--text-muted); margin-bottom: 2rem;">
+            The subscription for <code>{email}</code> is expired, past due, or cancelled.
+          </p>
+          <a href="/pricing" class="btn btn-primary">Renew Subscription</a>
+        </div>
+        """
+        return HTMLResponse(_render_layout("Subscription Inactive", content))
+
+    tier_label = "ENTERPRISE" if has_solana else ("PROFESSIONAL" if has_quorum else "STARTER")
+
+    content = f"""
     <div style="max-width: 900px; margin: 0 auto;">
-      <h1 style="font-size: 2.25rem; font-weight: 800; margin-bottom: 1.5rem;">QuantumFlex Client Portal</h1>
-      <p style="color: var(--text-muted); margin-bottom: 2rem;">
-        View your active subscription status and infrastructure entitlements.
-      </p>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
+        <div>
+          <h1 style="font-size: 2.25rem; font-weight: 800;">Client Portal</h1>
+          <p style="color: var(--text-muted);">Account: <code>{email}</code> ({cust_name or 'Subscriber'})</p>
+        </div>
+        <div class="badge badge-green" style="font-size: 0.9rem; padding: 0.4rem 1rem;">{tier_label} TIER ACTIVE</div>
+      </div>
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
@@ -355,22 +416,26 @@ async def customer_portal():
         </div>
 
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
-          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Infrastructure Quorum</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: var(--accent); margin-top: 0.5rem;">Healthy (2 Providers)</div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Multi-RPC Quorum</div>
+          <div style="font-size: 1.5rem; font-weight: 700; color: {'var(--accent)' if has_quorum else 'var(--text-muted)'}; margin-top: 0.5rem;">
+            {'Enabled' if has_quorum else 'Requires Professional'}
+          </div>
         </div>
 
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
-          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Payment Settlement Gate</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: #fff; margin-top: 0.5rem;">Locked ($0 Payout)</div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Dedicated Solana Observer</div>
+          <div style="font-size: 1.5rem; font-weight: 700; color: {'var(--purple)' if has_solana else 'var(--text-muted)'}; margin-top: 0.5rem;">
+            {'Enabled' if has_solana else 'Requires Enterprise'}
+          </div>
         </div>
       </div>
 
       <div style="background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border); padding: 2rem;">
         <h3 style="margin-bottom: 1rem;">Live Telemetry Feeds</h3>
         <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
-          Your service tier grants continuous streaming telemetry across Circle Arc and Base Sepolia.
+          Continuous streaming verification across Circle Arc and Base Sepolia.
         </p>
-        <a href="/api/v1/infrastructure/status" target="_blank" class="btn btn-outline" style="font-size: 0.85rem;">Inspect JSON Status</a>
+        <a href="/api/v1/infrastructure/status" target="_blank" class="btn btn-outline" style="font-size: 0.85rem;">Inspect Raw Health Status (JSON)</a>
       </div>
     </div>
     """
