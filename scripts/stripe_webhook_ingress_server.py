@@ -32,6 +32,7 @@ from api_node.stripe_live_webhook import (
     StripeLiveWebhookIngress,
     create_stripe_webhook_router,
 )
+from src.commercial_engine import CommercialEngine
 from src.empirical_financial_observer import EmpiricalFinancialObserver
 from src.financial_loss_observer import FinancialLossObserver
 from src.production_payment_controller import (
@@ -63,16 +64,19 @@ def create_isolated_ingress_app(
     webhook_db = db_dir / "stripe_live_webhook.db"
     obs_db = db_dir / "empirical_observer.db"
     loss_db = db_dir / "financial_loss.db"
+    comm_db = db_dir / "commercial_ledger.db"
 
     observer = EmpiricalFinancialObserver(obs_db)
     loss_observer = FinancialLossObserver(loss_db)
     controller = ProductionPaymentController(current_stage=OperatingStage.STAGE_1_READ_ONLY)
+    commercial_engine = CommercialEngine(comm_db)
 
     ingress = StripeLiveWebhookIngress(
         db_path=webhook_db,
         observer=observer,
         loss_observer=loss_observer,
         controller=controller,
+        commercial_engine=commercial_engine,
         webhook_secret=webhook_secret,
         enforce_https=enforce_https,
     )

@@ -468,6 +468,29 @@ async def api_infrastructure_status():
     return get_unified_infrastructure_report()
 
 
+@app.get("/api/v1/commercial/status")
+async def api_commercial_status():
+    """Live revenue, MRR, ARR, and subscriber metrics from SQLite WAL commercial engine."""
+    from src.commercial_engine import CommercialEngine
+    engine = CommercialEngine()
+    summary = engine.get_revenue_summary()
+    return {
+        "mrr_usd": summary.mrr_usd,
+        "arr_usd": summary.arr_usd,
+        "total_customers": summary.total_customers,
+        "active_subscriptions": summary.active_subscriptions,
+        "cancelled_subscriptions": summary.cancelled_subscriptions,
+        "past_due_subscriptions": summary.past_due_subscriptions,
+        "successful_payments_count": summary.successful_payments_count,
+        "failed_payments_count": summary.failed_payments_count,
+        "plans": {
+            "STARTER": {"price_usd": 29.0, "billing": "monthly"},
+            "PROFESSIONAL": {"price_usd": 99.0, "billing": "monthly"},
+            "ENTERPRISE": {"price_usd": 299.0, "billing": "monthly"},
+        },
+    }
+
+
 
 @app.get("/api/telemetry")
 async def get_telemetry():

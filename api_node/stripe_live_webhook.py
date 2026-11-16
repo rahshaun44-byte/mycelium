@@ -168,6 +168,7 @@ class StripeLiveWebhookIngress:
         observer: EmpiricalFinancialObserver,
         loss_observer: FinancialLossObserver,
         controller: Optional[ProductionPaymentController] = None,
+        commercial_engine: Optional[Any] = None,
         webhook_secret: Optional[str] = None,
         enforce_https: bool = True,
     ) -> None:
@@ -177,6 +178,7 @@ class StripeLiveWebhookIngress:
         self.controller = controller or ProductionPaymentController(
             current_stage=OperatingStage.STAGE_1_READ_ONLY
         )
+        self.commercial_engine = commercial_engine
         self.webhook_secret = webhook_secret or os.environ.get("STRIPE_WEBHOOK_SECRET", "")
         self.enforce_https = enforce_https
         self._lock = threading.Lock()
@@ -355,6 +357,68 @@ class StripeLiveWebhookIngress:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Inconsistent event status: expected 'succeeded', got '{payment_status}'",
                 )
+        elif event_type in (
+            "customer.subscription.created",
+            "customer.subscription.updated",
+            "customer.subscription.deleted",
+        ):
+            sub_id = data_obj.get("id", "")
+            cust_id = data_obj.get("customer", "")
+            sub_status = data_obj.get("status", "active").upper()
+            items = data_obj.get("items", {}).get("data", [])
+            plan_amount = 2900
+            if items:
+                plan_amount = items[0].get("price", {}).get("unit_amount", 2900) or 2900
+
+            plan_enum = "STARTER"
+            if plan_amount >= 29900:
+                plan_enum = "ENTERPRISE"
+            elif plan_amount >= 9900:
+                plan_enum = "PROFESSIONAL"
+
+            if self.commercial_engine:
+                try:
+                    from src.commercial_engine import SubscriptionPlan, SubscriptionRecord, SubscriptionStatus
+                    self.commercial_engine.update_subscription(
+                        SubscriptionRecord(
+                            subscription_id=sub_id,
+                            customer_id=cust_id,
+                            plan=SubscriptionPlan(plan_enum),
+                            status=SubscriptionStatus.ACTIVE if sub_status == "ACTIVE" else (
+                                SubscriptionStatus.CANCELLED if sub_status in ("CANCELED", "CANCELLED") else SubscriptionStatus.PAST_DUE
+                            ),
+                            current_period_start=float(data_obj.get("current_period_start", receive_time)),
+                            current_period_end=float(data_obj.get("current_period_end", receive_time + 86400 * 30)),
+                            cancel_at_period_end=bool(data_obj.get("cancel_at_period_end", False)),
+                            stripe_subscription_id=sub_id,
+                        )
+                    )
+                except Exception:
+                    pass
+
+            payment_status = sub_status.lower()
+            amount_cents = plan_amount
+        elif event_type in ("invoice.payment_succeeded", "invoice.payment_failed"):
+            inv_id = data_obj.get("id", "")
+            cust_id = data_obj.get("customer", "")
+            sub_id = data_obj.get("subscription")
+            amount_cents = int(data_obj.get("amount_paid", data_obj.get("amount_due", 0)))
+            currency = str(data_obj.get("currency", "usd")).lower()
+            payment_status = "paid" if event_type == "invoice.payment_succeeded" else "failed"
+
+            if self.commercial_engine:
+                try:
+                    self.commercial_engine.record_invoice_payment(
+                        invoice_id=inv_id,
+                        customer_id=cust_id,
+                        subscription_id=sub_id,
+                        amount_cents=amount_cents,
+                        status=payment_status,
+                        stripe_charge_id=data_obj.get("charge"),
+                        currency=currency,
+                    )
+                except Exception:
+                    pass
         elif event_type == "charge.refunded":
             payment_status = "refunded"
             amount_cents = int(data_obj.get("amount_refunded", data_obj.get("amount", 0)))

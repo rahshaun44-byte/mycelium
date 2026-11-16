@@ -162,6 +162,28 @@ def format_infrastructure_console(report: Dict[str, Any]) -> str:
         f"LIVE PAYMENT OBSERVATION   {report.get('live_payment_observation')}",
         "============================================================",
     ])
+def format_commercial_console(summary: Any) -> str:
+    lines = [
+        "============================================================",
+        " QUANTUMFLEX COMMERCIAL & REVENUE CENTER",
+        "============================================================",
+        f"MONTHLY RECURRING REVENUE (MRR)   ${summary.mrr_usd:>10.2f}",
+        f"ANNUAL RECURRING REVENUE  (ARR)   ${summary.arr_usd:>10.2f}",
+        "------------------------------------------------------------",
+        f"TOTAL REGISTERED CUSTOMERS        {summary.total_customers:>10}",
+        f"ACTIVE SUBSCRIPTIONS              {summary.active_subscriptions:>10}",
+        f"CANCELLED SUBSCRIPTIONS           {summary.cancelled_subscriptions:>10}",
+        f"PAST DUE SUBSCRIPTIONS            {summary.past_due_subscriptions:>10}",
+        "------------------------------------------------------------",
+        f"SUCCESSFUL INVOICE PAYMENTS       {summary.successful_payments_count:>10}",
+        f"FAILED INVOICE PAYMENTS           {summary.failed_payments_count:>10}",
+        "============================================================",
+        "PLAN TIERS:",
+        "  • STARTER:      $29.00/mo (Basic Monitoring, Daily Health)",
+        "  • PROFESSIONAL: $99.00/mo (Multi-RPC Quorum, Reconcile, Webhooks)",
+        "  • ENTERPRISE:  $299.00/mo (Solana Observer, Core API, Quorum)",
+        "============================================================",
+    ]
     return "\n".join(lines)
 
 
@@ -169,14 +191,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="QuantumFlex Real-Time Financial & Infrastructure Dashboard")
     parser.add_argument("--observer-db", type=Path, default=Path("empirical_observer.db"))
     parser.add_argument("--loss-db", type=Path, default=Path("financial_loss.db"))
+    parser.add_argument("--commercial-db", type=Path, default=Path("commercial_ledger.db"))
     parser.add_argument("--env", type=str, default=None, help="Filter by environment (e.g. STRIPE_LIVE, SIMULATED)")
     parser.add_argument("--infra", action="store_true", help="Print unified infrastructure control center status")
+    parser.add_argument("--commercial", action="store_true", help="Print commercial subscription and revenue status")
     args = parser.parse_args()
 
     if args.infra:
         from src.infrastructure_status import get_unified_infrastructure_report
         report = get_unified_infrastructure_report()
         print(format_infrastructure_console(report))
+        return
+
+    if args.commercial:
+        from src.commercial_engine import CommercialEngine
+        comm_engine = CommercialEngine(args.commercial_db)
+        summary = comm_engine.get_revenue_summary()
+        print(format_commercial_console(summary))
         return
 
     data = generate_operational_dashboard(args.observer_db, args.loss_db, environment=args.env)
