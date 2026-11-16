@@ -78,16 +78,128 @@ def build_hardened_tls13_context() -> ssl.SSLContext:
 
 def derive_deterministic_idempotency_uuid(stripe_event_id: str) -> str:
     """
-    Derives a deterministic RFC 4122 UUID v4-formatted idempotency key from
-    sha256(stripe_event_id), ensuring zero double-processing across retries.
+    Derives a deterministic RFC 9562 UUIDv8 idempotency key from
+    sha256("QF-STRIPE-EVENT:" + stripe_event_id), ensuring custom hash-based
+    UUIDs are never conflated with random RFC 4122 UUIDv4 identifiers.
     """
     if not stripe_event_id or not stripe_event_id.strip():
         raise ValueError("stripe_event_id cannot be empty")
     digest = bytearray(hashlib.sha256(f"QF-STRIPE-EVENT:{stripe_event_id.strip()}".encode("utf-8")).digest()[:16])
-    # Set RFC 4122 version 4 and variant bits deterministically
-    digest[6] = (digest[6] & 0x0F) | 0x40
+    # Set RFC 9562 version 8 (0b1000) and RFC 4122/9562 variant (0b10) bits deterministically
+    digest[6] = (digest[6] & 0x0F) | 0x80
     digest[8] = (digest[8] & 0x3F) | 0x80
     return str(uuid.UUID(bytes=bytes(digest)))
+
+
+class IdempotencyConflictError(RuntimeError):
+    """Raised when a duplicate stripe_event_id is replayed with a mutated payload digest."""
+
+
+class DurableStripeIdempotencyStore:
+    """
+    Durable SQLite WAL idempotency ledger that persists (stripe_event_id, idempotency_uuid,
+    payload_sha256, settlement_instruction_id) before any downstream settlement instruction
+    can be emitted.
+
+    Invariants:
+      1. First seen event: persists record and returns (idempotency_uuid, True) -> caller may emit settlement.
+      2. Retry of identical event (same stripe_event_id and payload_sha256): reuses the exact
+         persisted idempotency_uuid and returns (idempotency_uuid, False) -> NO duplicate settlement.
+      3. Conflicting payload with same stripe_event_id (different payload_sha256): raises
+         IdempotencyConflictError (fail-closed).
+    """
+
+    def __init__(self, db_path: str | Path) -> None:
+        self.db_path = str(db_path)
+        self._init_schema()
+
+    def _connect(self):
+        import sqlite3
+
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=FULL;")
+        return conn
+
+    def _init_schema(self) -> None:
+        conn = self._connect()
+        try:
+            with conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS stripe_idempotency_ledger (
+                        stripe_event_id TEXT PRIMARY KEY,
+                        idempotency_uuid TEXT NOT NULL UNIQUE,
+                        payload_sha256 TEXT NOT NULL,
+                        amount_cents INTEGER NOT NULL,
+                        currency TEXT NOT NULL,
+                        customer_hash TEXT NOT NULL,
+                        settlement_instruction_id TEXT,
+                        created_at_utc TEXT NOT NULL
+                    )
+                    """
+                )
+        finally:
+            conn.close()
+
+    def register_or_reuse(
+        self,
+        ev: SanitizedStripeEvent,
+        settlement_instruction_id: Optional[str] = None,
+    ) -> tuple[str, bool]:
+        """
+        Atomically registers a sanitized Stripe event or reuses the persisted key on retry.
+        Returns (persisted_idempotency_uuid, is_new_registration).
+        """
+        conn = self._connect()
+        try:
+            with conn:
+                row = conn.execute(
+                    """
+                    SELECT idempotency_uuid, payload_sha256
+                    FROM stripe_idempotency_ledger
+                    WHERE stripe_event_id = ?
+                    """,
+                    (ev.stripe_event_id,),
+                ).fetchone()
+
+                if row is not None:
+                    persisted_uuid, persisted_sha256 = row
+                    if persisted_sha256 != ev.payload_sha256:
+                        raise IdempotencyConflictError(
+                            f"Idempotency conflict for {ev.stripe_event_id}: "
+                            f"persisted sha256={persisted_sha256} != incoming sha256={ev.payload_sha256}"
+                        )
+                    return str(persisted_uuid), False
+
+                now_iso = datetime.now(timezone.utc).isoformat()
+                conn.execute(
+                    """
+                    INSERT INTO stripe_idempotency_ledger (
+                        stripe_event_id,
+                        idempotency_uuid,
+                        payload_sha256,
+                        amount_cents,
+                        currency,
+                        customer_hash,
+                        settlement_instruction_id,
+                        created_at_utc
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        ev.stripe_event_id,
+                        ev.idempotency_uuid,
+                        ev.payload_sha256,
+                        ev.amount_cents,
+                        ev.currency,
+                        ev.customer_hash,
+                        settlement_instruction_id,
+                        now_iso,
+                    ),
+                )
+                return ev.idempotency_uuid, True
+        finally:
+            conn.close()
 
 
 def check_stripe_p0_gates(allow_dry_run: bool = False) -> tuple[bool, str]:
