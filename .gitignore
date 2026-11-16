@@ -165,3 +165,7 @@ sentinel/memory_public_ops.json
 !docs/**/*.md
 run_*.sh
 run_*.py
+
+# Foundry artifacts
+out/
+cache/
