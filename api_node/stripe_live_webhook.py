@@ -475,6 +475,24 @@ class StripeLiveWebhookIngress:
                     )
                 except Exception:
                     pass
+        elif event_type == "checkout.session.completed":
+            payment_status = "paid"
+            amount_cents = int(data_obj.get("amount_total") or 3900)
+            currency = str(data_obj.get("currency", "usd")).lower()
+            client_ref = data_obj.get("client_reference_id") or ""
+            metadata = data_obj.get("metadata", {}) or {}
+            audit_id = metadata.get("audit_id") or (client_ref if client_ref.startswith("aud_") else None)
+            if audit_id:
+                try:
+                    from src.infrastructure_audit_report import InfrastructureAuditEngine
+                    cust_email = data_obj.get("customer_details", {}).get("email") or data_obj.get("customer_email")
+                    InfrastructureAuditEngine.mark_audit_paid(
+                        audit_id=audit_id,
+                        payment_ref=str(data_obj.get("payment_intent") or data_obj.get("id")),
+                        customer_email=cust_email,
+                    )
+                except Exception as ex:
+                    logger.error("Failed to mark audit paid: %s", ex)
         elif event_type == "charge.refunded":
             payment_status = "refunded"
             amount_cents = int(data_obj.get("amount_refunded", data_obj.get("amount", 0)))

@@ -591,8 +591,8 @@ async def checker_page():
           </div>
 
           <div style="margin-bottom: 1.5rem;">
-            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">Your Email (for recurring alert reports):</label>
-            <input type="email" id="lead-email" required placeholder="developer@yourprotocol.com" style="width: 100%; padding: 0.8rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff; font-size: 1rem;">
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">Your Email (Optional — to receive copy of report):</label>
+            <input type="email" id="lead-email" placeholder="developer@yourprotocol.com" style="width: 100%; padding: 0.8rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff; font-size: 1rem;">
           </div>
 
           <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%; padding: 0.9rem; font-size: 1.05rem; background: var(--green); border-color: var(--green);">
@@ -602,15 +602,27 @@ async def checker_page():
 
         <div id="result-box" style="display: none; margin-top: 2rem; padding: 1.5rem; border-radius: 6px; background: #090d16; border: 1px solid var(--border);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-            <h3 id="result-title" style="font-size: 1.25rem;">Audit Result</h3>
+            <h3 id="result-title" style="font-size: 1.25rem;">Preliminary Audit Result</h3>
             <span id="result-grade" class="badge" style="font-size: 1rem; padding: 0.3rem 0.8rem;">Grade A</span>
           </div>
           <div id="result-details" style="font-size: 0.95rem; color: #d1d5db; line-height: 1.8;"></div>
           
-          <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center;">
-            <p style="font-weight: 600; margin-bottom: 0.5rem;">Want continuous 24/7 monitoring instead of checking manually?</p>
-            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Get multi-RPC anti-collusion and instant Discord/webhook outage alerts.</p>
-            <a href="/pricing" class="btn btn-primary" style="padding: 0.6rem 1.5rem;">Start QuantumFlex Starter ($29/mo)</a>
+          <!-- Conversion Box: $39 Paid Audit or $29/mo Watchdog -->
+          <div id="conversion-box" style="margin-top: 2rem; padding: 2rem; border-radius: 8px; background: #0f172a; border: 1px solid var(--accent); text-align: center;">
+            <div class="badge badge-blue" style="margin-bottom: 0.75rem;">Executive Deliverable</div>
+            <h4 style="font-size: 1.35rem; font-weight: 800; color: #fff; margin-bottom: 0.5rem;">Need an Official 10-Point Audit Report?</h4>
+            <p style="color: #cbd5e1; font-size: 0.95rem; max-width: 600px; margin: 0 auto 1.5rem;">
+              Get the full timestamped diagnostic report with 5-probe jitter variance, TLS security profiling, peer health, and specific remediation directives.
+            </p>
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+              <a id="audit-report-link" href="#" class="btn btn-primary" style="padding: 0.75rem 1.75rem; font-size: 1rem; background: var(--green); border-color: var(--green);">
+                View Full Audit Report ($39 One-Time)
+              </a>
+              <a href="/pricing" class="btn btn-outline" style="padding: 0.75rem 1.5rem; font-size: 1rem;">
+                Activate 24/7 Watchdog ($29/mo)
+              </a>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 1rem;">No subscription required for one-time audits. Instant access.</p>
           </div>
         </div>
       </div>
@@ -624,9 +636,10 @@ async def checker_page():
         const resultBox = document.getElementById('result-box');
         const details = document.getElementById('result-details');
         const gradeBadge = document.getElementById('result-grade');
+        const reportLink = document.getElementById('audit-report-link');
 
         btn.disabled = true;
-        btn.textContent = 'Auditing Endpoint Consensus...';
+        btn.textContent = 'Executing Multi-Probe Health Audit...';
         resultBox.style.display = 'none';
 
         try {
@@ -640,14 +653,17 @@ async def checker_page():
 
           if (data.success) {
             gradeBadge.textContent = 'Grade ' + data.grade;
-            gradeBadge.className = 'badge ' + (data.grade === 'A' ? 'badge-green' : (data.grade === 'B' ? 'badge-blue' : 'badge-red'));
+            gradeBadge.className = 'badge ' + (data.grade.startsWith('A') ? 'badge-green' : (data.grade.startsWith('B') ? 'badge-blue' : 'badge-red'));
             details.innerHTML = `
-              <div>• <strong>Chain ID:</strong> ${data.chain_id}</div>
-              <div>• <strong>Latest Block:</strong> #${data.latest_block.toLocaleString()}</div>
-              <div>• <strong>Response Latency:</strong> ${data.latency_ms} ms</div>
-              <div>• <strong>Consensus Drift:</strong> ${data.drift_blocks} blocks behind canonical head</div>
-              <div>• <strong>Status:</strong> <span style="color: var(--green); font-weight: 700;">${data.verdict}</span></div>
+              <div>• <strong>Chain ID:</strong> ${data.chain_id || 'Unknown'}</div>
+              <div>• <strong>Latest Block:</strong> #${(data.latest_block || 0).toLocaleString()}</div>
+              <div>• <strong>Median Latency:</strong> ${data.latency_ms} ms (Jitter: ±${data.jitter_ms} ms)</div>
+              <div>• <strong>Consensus Drift:</strong> ${data.drift_blocks} blocks behind canonical reference</div>
+              <div>• <strong>SLA Reliability:</strong> <span style="color: var(--green); font-weight: 700;">${data.sla_rating}</span></div>
             `;
+            if (data.audit_id) {
+              reportLink.href = `/audit/${data.audit_id}`;
+            }
           } else {
             gradeBadge.textContent = 'Grade F';
             gradeBadge.className = 'badge';
@@ -670,26 +686,67 @@ async def checker_page():
 
 @commercial_router.post("/api/v1/checker/audit")
 async def api_checker_audit(payload: dict):
-    from src.free_health_checker import LeadCaptureManager, RpcHealthChecker
+    from src.free_health_checker import LeadCaptureManager
+    from src.infrastructure_audit_report import InfrastructureAuditEngine
 
     rpc_url = payload.get("rpc_url", "").strip()
-    email = payload.get("email", "").strip()
+    email = payload.get("email", "").strip() or None
 
-    result = RpcHealthChecker.audit_rpc_endpoint(rpc_url)
+    try:
+        audit_res = InfrastructureAuditEngine.execute_full_audit(rpc_url=rpc_url, customer_email=email)
+        
+        if email:
+            try:
+                lead_mgr = LeadCaptureManager()
+                lead_mgr.record_lead(
+                    email=email,
+                    rpc_url=rpc_url,
+                    chain_id=audit_res.get("chain_id"),
+                    grade=audit_res.get("grade", "F"),
+                    latency_ms=audit_res.get("latency", {}).get("median_ms"),
+                    drift_blocks=audit_res.get("consensus", {}).get("drift_blocks"),
+                )
+            except Exception:
+                pass
 
-    if email:
-        try:
-            lead_mgr = LeadCaptureManager()
-            lead_mgr.record_lead(
-                email=email,
-                rpc_url=rpc_url,
-                chain_id=result.get("chain_id"),
-                grade=result.get("grade", "F"),
-                latency_ms=result.get("latency_ms"),
-                drift_blocks=result.get("drift_blocks"),
-            )
-        except Exception:
-            pass
+        return {
+            "success": True,
+            "audit_id": audit_res["audit_id"],
+            "grade": audit_res["grade"],
+            "sla_rating": audit_res["sla_rating"],
+            "chain_id": audit_res["chain_id"],
+            "latest_block": audit_res["consensus"]["latest_block"],
+            "drift_blocks": audit_res["consensus"]["drift_blocks"],
+            "latency_ms": audit_res["latency"]["median_ms"],
+            "jitter_ms": audit_res["latency"]["jitter_ms"],
+            "verdict": "HEALTHY" if "A" in audit_res["grade"] else ("DEGRADED" if "B" in audit_res["grade"] else "FAILING"),
+            "audit_url": f"/audit/{audit_res['audit_id']}",
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": str(e),
+            "grade": "F",
+        }
 
-    return result
+
+@commercial_router.get("/audit/{audit_id}", response_class=HTMLResponse)
+async def view_audit_report(audit_id: str):
+    from src.infrastructure_audit_report import InfrastructureAuditEngine, render_audit_html_report
+
+    audit = InfrastructureAuditEngine.get_audit(audit_id)
+    if not audit:
+        content = f"""
+        <div style="max-width: 600px; margin: 3rem auto; background: var(--card-bg); padding: 2.5rem; border-radius: 8px; border: 1px solid var(--border); text-align: center;">
+          <h2 style="margin-bottom: 1rem; color: #ef4444;">Audit Report Not Found</h2>
+          <p style="color: var(--text-muted); margin-bottom: 2rem;">No record found for audit reference <code>{audit_id}</code>.</p>
+          <a href="/checker" class="btn btn-primary">Run New Health Check</a>
+        </div>
+        """
+        return HTMLResponse(_render_layout("Audit Not Found", content))
+
+    is_unlocked = (audit.get("payment_status") == "PAID")
+    content = render_audit_html_report(audit, is_unlocked=is_unlocked)
+    return HTMLResponse(_render_layout(f"Infrastructure Audit — {audit_id}", content))
+
 
