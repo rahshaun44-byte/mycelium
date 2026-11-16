@@ -367,14 +367,27 @@ class StripeLiveWebhookIngress:
             sub_status = data_obj.get("status", "active").upper()
             items = data_obj.get("items", {}).get("data", [])
             plan_amount = 2900
+            price_id = ""
             if items:
-                plan_amount = items[0].get("price", {}).get("unit_amount", 2900) or 2900
+                price_obj = items[0].get("price", {})
+                price_id = price_obj.get("id", "")
+                plan_amount = price_obj.get("unit_amount", 2900) or 2900
 
-            plan_enum = "STARTER"
-            if plan_amount >= 29900:
+            from src.commercial_engine import (
+                STRIPE_PRICE_TO_PLAN,
+                SubscriptionPlan,
+                SubscriptionRecord,
+                SubscriptionStatus,
+            )
+
+            if price_id in STRIPE_PRICE_TO_PLAN:
+                plan_enum = STRIPE_PRICE_TO_PLAN[price_id].value
+            elif plan_amount >= 29900:
                 plan_enum = "ENTERPRISE"
             elif plan_amount >= 9900:
                 plan_enum = "PROFESSIONAL"
+            else:
+                plan_enum = "STARTER"
 
             if self.commercial_engine:
                 try:

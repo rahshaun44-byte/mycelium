@@ -40,6 +40,11 @@ PLAN_MONTHLY_PRICES_CENTS: Dict[SubscriptionPlan, int] = {
     SubscriptionPlan.ENTERPRISE: 29900,    # $299.00
 }
 
+# Stripe live/test Price ID to Plan mapping
+STRIPE_PRICE_TO_PLAN: Dict[str, SubscriptionPlan] = {
+    "price_1UcStMGo9iaS5wiDqtiGFBcG": SubscriptionPlan.STARTER,
+}
+
 
 class SubscriptionStatus(str, enum.Enum):
     ACTIVE = "ACTIVE"
