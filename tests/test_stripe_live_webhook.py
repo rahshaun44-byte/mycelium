@@ -282,3 +282,71 @@ def test_main_app_mounted_stripe_webhook_route(monkeypatch, tmp_path):
     assert res_data["environment"] == "STRIPE_LIVE"
     assert res_data["amount_cents"] == 100
 
+
+def test_isolated_ingress_app_surface_area(tmp_path: Path):
+    from scripts.stripe_webhook_ingress_server import create_isolated_ingress_app
+
+    secret = "whsec_isolated_test_secret"
+    app = create_isolated_ingress_app(
+        db_dir=tmp_path,
+        webhook_secret=secret,
+        enforce_https=True,
+    )
+    client = TestClient(app)
+
+    # 1. Health endpoint works
+    health_resp = client.get("/health")
+    assert health_resp.status_code == 200
+    assert health_resp.json()["status"] == "OK"
+
+    # 2. Administrative endpoints are NOT exposed (404 Not Found)
+    for unexposed_path in ["/status", "/query", "/api/invariant", "/docs", "/redoc", "/openapi.json"]:
+        r = client.get(unexposed_path)
+        assert r.status_code == 404, f"Path {unexposed_path} must be 404 in isolated ingress"
+
+    # 3. Webhook with fee tracking
+    now = int(time.time())
+    event_payload = {
+        "id": "evt_fee_001",
+        "type": "charge.succeeded",
+        "livemode": True,
+        "data": {
+            "object": {
+                "id": "ch_fee_001",
+                "amount": 100,  # $1.00 (100 cents)
+                "currency": "usd",
+                "paid": True,
+                "status": "succeeded",
+                "balance_transaction": {
+                    "id": "txn_100",
+                    "fee": 33,  # 33 cents Stripe fee
+                    "net": 67,  # 67 cents net proceeds
+                },
+            }
+        },
+    }
+    raw_bytes = json.dumps(event_payload).encode("utf-8")
+    sig_header = compute_stripe_signature(raw_bytes, secret, now)
+
+    wb_resp = client.post(
+        "/api/v1/stripe/webhook",
+        content=raw_bytes,
+        headers={
+            "Stripe-Signature": sig_header,
+            "x-forwarded-proto": "https",
+            "content-type": "application/json",
+        },
+    )
+    assert wb_resp.status_code == 200
+    wb_data = wb_resp.json()
+    assert wb_data["received"] is True
+
+    # Check Observer recorded fees and net proceeds
+    observer = EmpiricalFinancialObserver(tmp_path / "empirical_observer.db")
+    summary = observer.get_empirical_summary(EnvironmentProvenance.STRIPE_LIVE)
+    assert summary["total_payments_observed"] == 1
+    assert summary["total_payment_volume_micro_usdc"] == 1_000_000  # $1.00 gross
+    assert summary["total_stripe_fees_micro_usdc"] == 330_000      # $0.33 fee
+    assert summary["total_net_proceeds_micro_usdc"] == 670_000     # $0.67 net
+
+

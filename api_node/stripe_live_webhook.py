@@ -354,8 +354,11 @@ class StripeLiveWebhookIngress:
 
         # 5. Extract and Validate Financial Particulars
         amount_cents = 0
+        fee_cents = 0
+        net_cents = 0
         currency = "usd"
         payment_status = "unknown"
+        stripe_txn_id: Optional[str] = None
 
         data_obj = event_data.get("data", {}).get("object", {})
 
@@ -363,6 +366,21 @@ class StripeLiveWebhookIngress:
             payment_status = data_obj.get("status", "")
             amount_cents = int(data_obj.get("amount", 0))
             currency = str(data_obj.get("currency", "usd")).lower()
+
+            # Balance transaction and fee extraction
+            bal_tx = data_obj.get("balance_transaction")
+            if isinstance(bal_tx, dict):
+                stripe_txn_id = bal_tx.get("id")
+                fee_cents = int(bal_tx.get("fee", 0))
+                net_cents = int(bal_tx.get("net", amount_cents - fee_cents))
+            elif isinstance(bal_tx, str):
+                stripe_txn_id = bal_tx
+                # Standard Stripe US card processing fee estimate: 2.9% + 30¢
+                fee_cents = int(round(amount_cents * 0.029 + 30))
+                net_cents = max(0, amount_cents - fee_cents)
+            else:
+                fee_cents = int(round(amount_cents * 0.029 + 30))
+                net_cents = max(0, amount_cents - fee_cents)
 
             if payment_status != "succeeded":
                 # Received succeeded event type but payload object is not succeeded
@@ -388,6 +406,8 @@ class StripeLiveWebhookIngress:
             )
 
         amount_micro_usdc = amount_cents * 10_000  # 1 cent = 10,000 micro-USDC ($1.00 = 1,000,000)
+        fee_micro_usdc = fee_cents * 10_000
+        net_micro_usdc = net_cents * 10_000
         webhook_latency_ms = max(0.0, (receive_time - float(event_timestamp)) * 1000.0)
 
         # 6. Persist to SQLite WAL
@@ -426,6 +446,11 @@ class StripeLiveWebhookIngress:
                 payment_id=event_id,
                 amount_cents=amount_cents,
                 amount_micro_usdc=amount_micro_usdc,
+                fee_cents=fee_cents,
+                fee_micro_usdc=fee_micro_usdc,
+                net_cents=net_cents,
+                net_micro_usdc=net_micro_usdc,
+                stripe_transaction_id=stripe_txn_id,
                 auth_timestamp=float(event_timestamp),
                 capture_timestamp=receive_time,
                 webhook_received_timestamp=receive_time,
@@ -437,6 +462,8 @@ class StripeLiveWebhookIngress:
                     "event_type": event_type,
                     "currency": currency,
                     "payload_sha256": payload_hash,
+                    "fee_cents": fee_cents,
+                    "net_cents": net_cents,
                 },
             )
             self.observer.record_payment_observation(obs)
@@ -452,6 +479,9 @@ class StripeLiveWebhookIngress:
             details={
                 "webhook_latency_ms": webhook_latency_ms,
                 "environment": environment.value,
+                "fee_cents": fee_cents,
+                "net_cents": net_cents,
+                "stripe_transaction_id": stripe_txn_id,
             },
         )
 

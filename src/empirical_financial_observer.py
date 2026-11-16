@@ -62,6 +62,11 @@ class PaymentObservation:
     duplicate_count: int = 0
     is_disputed: bool = False
     environment: EnvironmentProvenance = EnvironmentProvenance.SIMULATED
+    fee_cents: int = 0
+    fee_micro_usdc: int = 0
+    net_cents: int = 0
+    net_micro_usdc: int = 0
+    stripe_transaction_id: Optional[str] = None
     details: Dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
@@ -120,6 +125,11 @@ class EmpiricalFinancialObserver:
                             payment_id TEXT PRIMARY KEY,
                             amount_cents INTEGER NOT NULL,
                             amount_micro_usdc INTEGER NOT NULL,
+                            fee_cents INTEGER NOT NULL DEFAULT 0,
+                            fee_micro_usdc INTEGER NOT NULL DEFAULT 0,
+                            net_cents INTEGER NOT NULL DEFAULT 0,
+                            net_micro_usdc INTEGER NOT NULL DEFAULT 0,
+                            stripe_transaction_id TEXT,
                             auth_timestamp REAL NOT NULL,
                             capture_timestamp REAL NOT NULL,
                             webhook_received_timestamp REAL NOT NULL,
@@ -134,6 +144,20 @@ class EmpiricalFinancialObserver:
                     conn.execute(
                         "CREATE INDEX IF NOT EXISTS idx_payment_env ON empirical_payment_observations(environment)"
                     )
+
+                    # Dynamic column migration for fee tracking
+                    cur = conn.cursor()
+                    cur.execute("PRAGMA table_info(empirical_payment_observations)")
+                    existing_cols = {row[1] for row in cur.fetchall()}
+                    for col_name, col_def in [
+                        ("fee_cents", "INTEGER NOT NULL DEFAULT 0"),
+                        ("fee_micro_usdc", "INTEGER NOT NULL DEFAULT 0"),
+                        ("net_cents", "INTEGER NOT NULL DEFAULT 0"),
+                        ("net_micro_usdc", "INTEGER NOT NULL DEFAULT 0"),
+                        ("stripe_transaction_id", "TEXT"),
+                    ]:
+                        if col_name not in existing_cols:
+                            conn.execute(f"ALTER TABLE empirical_payment_observations ADD COLUMN {col_name} {col_def}")
                     conn.execute(
                         """
                         CREATE TABLE IF NOT EXISTS empirical_settlement_observations (
@@ -188,11 +212,17 @@ class EmpiricalFinancialObserver:
                         """
                         INSERT INTO empirical_payment_observations (
                             payment_id, amount_cents, amount_micro_usdc,
+                            fee_cents, fee_micro_usdc, net_cents, net_micro_usdc, stripe_transaction_id,
                             auth_timestamp, capture_timestamp, webhook_received_timestamp,
                             webhook_latency_ms, duplicate_count, is_disputed, environment, details_json
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(payment_id) DO UPDATE SET
                             duplicate_count = duplicate_count + 1,
+                            fee_cents = coalesce(excluded.fee_cents, fee_cents),
+                            fee_micro_usdc = coalesce(excluded.fee_micro_usdc, fee_micro_usdc),
+                            net_cents = coalesce(excluded.net_cents, net_cents),
+                            net_micro_usdc = coalesce(excluded.net_micro_usdc, net_micro_usdc),
+                            stripe_transaction_id = coalesce(excluded.stripe_transaction_id, stripe_transaction_id),
                             is_disputed = excluded.is_disputed,
                             environment = excluded.environment,
                             details_json = excluded.details_json
@@ -201,6 +231,11 @@ class EmpiricalFinancialObserver:
                             obs.payment_id,
                             obs.amount_cents,
                             obs.amount_micro_usdc,
+                            obs.fee_cents,
+                            obs.fee_micro_usdc,
+                            obs.net_cents,
+                            obs.net_micro_usdc,
+                            obs.stripe_transaction_id,
                             obs.auth_timestamp,
                             obs.capture_timestamp,
                             obs.webhook_received_timestamp,
@@ -300,16 +335,18 @@ class EmpiricalFinancialObserver:
                 cur = conn.cursor()
                 if env_val:
                     cur.execute(
-                        "SELECT COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(duplicate_count), 0) "
+                        "SELECT COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(duplicate_count), 0), "
+                        "COALESCE(SUM(fee_micro_usdc), 0), COALESCE(SUM(net_micro_usdc), 0) "
                         "FROM empirical_payment_observations WHERE environment = ?",
                         (env_val,),
                     )
                 else:
                     cur.execute(
-                        "SELECT COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(duplicate_count), 0) "
+                        "SELECT COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(duplicate_count), 0), "
+                        "COALESCE(SUM(fee_micro_usdc), 0), COALESCE(SUM(net_micro_usdc), 0) "
                         "FROM empirical_payment_observations"
                     )
-                p_count, p_vol, p_dups = cur.fetchone()
+                p_count, p_vol, p_dups, p_fees, p_net = cur.fetchone()
 
                 if env_val:
                     cur.execute(
@@ -336,9 +373,13 @@ class EmpiricalFinancialObserver:
                 incidents_by_sev = dict(cur.fetchall())
 
                 cur.execute(
-                    "SELECT environment, COUNT(*), COALESCE(SUM(amount_micro_usdc), 0) FROM empirical_payment_observations GROUP BY environment"
+                    "SELECT environment, COUNT(*), COALESCE(SUM(amount_micro_usdc), 0), COALESCE(SUM(fee_micro_usdc), 0), COALESCE(SUM(net_micro_usdc), 0) "
+                    "FROM empirical_payment_observations GROUP BY environment"
                 )
-                p_by_env = {r[0]: {"count": r[1], "volume_micro_usdc": r[2]} for r in cur.fetchall()}
+                p_by_env = {
+                    r[0]: {"count": r[1], "volume_micro_usdc": r[2], "fee_micro_usdc": r[3], "net_micro_usdc": r[4]}
+                    for r in cur.fetchall()
+                }
 
                 cur.execute(
                     "SELECT environment, COUNT(*), COALESCE(SUM(gas_fee_micro_usdc), 0) FROM empirical_settlement_observations GROUP BY environment"
@@ -349,6 +390,8 @@ class EmpiricalFinancialObserver:
                     "filter_environment": env_val,
                     "total_payments_observed": p_count,
                     "total_payment_volume_micro_usdc": p_vol,
+                    "total_stripe_fees_micro_usdc": p_fees,
+                    "total_net_proceeds_micro_usdc": p_net,
                     "total_duplicate_webhooks": p_dups,
                     "total_finalized_settlements": s_count,
                     "total_network_gas_fees_micro_usdc": s_fees,
