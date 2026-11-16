@@ -169,4 +169,5 @@ run_*.py
 # Foundry artifacts
 out/
 cache/
+lib/
 .stripe_api_key

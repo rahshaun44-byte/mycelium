@@ -11,6 +11,7 @@ Provides public customer-facing routes:
 
 from __future__ import annotations
 
+import time
 from typing import Optional
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -401,6 +402,7 @@ async def customer_portal(email: Optional[str] = Query(None)):
     has_basic = engine.check_entitlement(cust_id, CommercialFeature.BASIC_MONITORING)
     has_quorum = engine.check_entitlement(cust_id, CommercialFeature.MULTI_RPC_QUORUM)
     has_solana = engine.check_entitlement(cust_id, CommercialFeature.SOLANA_OBSERVER)
+    tier_label = "ENTERPRISE" if has_solana else ("PROFESSIONAL" if has_quorum else "STARTER")
 
     if not has_basic:
         content = f"""
@@ -414,10 +416,36 @@ async def customer_portal(email: Optional[str] = Query(None)):
         """
         return HTMLResponse(_render_layout("Subscription Inactive", content))
 
-    tier_label = "ENTERPRISE" if has_solana else ("PROFESSIONAL" if has_quorum else "STARTER")
+    # Fetch persistent monitored endpoints for this customer
+    from src.continuous_monitoring_worker import ContinuousMonitoringEngine
+    monitor_engine = ContinuousMonitoringEngine()
+    targets = monitor_engine.get_customer_targets(cust_id)
+
+    target_rows_html = ""
+    if targets:
+        for t in targets:
+            badge_col = "var(--green)" if t.last_status == "HEALTHY" else ("#ef4444" if t.last_status in ("FAILED", "OFFLINE") else "var(--accent)")
+            target_rows_html += f"""
+            <tr style="border-bottom: 1px solid var(--border);">
+              <td style="padding: 1rem; font-weight: 600;">{t.label}</td>
+              <td style="padding: 1rem; font-family: monospace; font-size: 0.85rem; color: var(--text-muted);">{t.rpc_url}</td>
+              <td style="padding: 1rem;"><span class="badge" style="background: rgba(16,185,129,0.15); color: {badge_col};">{t.last_status or 'PENDING'}</span></td>
+              <td style="padding: 1rem;">{f'#{t.last_block:,}' if t.last_block else '—'}</td>
+              <td style="padding: 1rem;">{f'{t.last_latency_ms} ms' if t.last_latency_ms else '—'}</td>
+              <td style="padding: 1rem; font-size: 0.85rem; color: var(--text-muted);">Every {t.check_interval_seconds}s</td>
+            </tr>
+            """
+    else:
+        target_rows_html = """
+        <tr>
+          <td colspan="6" style="padding: 2rem; text-align: center; color: var(--text-muted);">
+            No monitored endpoints added yet. Register your first RPC endpoint below.
+          </td>
+        </tr>
+        """
 
     content = f"""
-    <div style="max-width: 900px; margin: 0 auto;">
+    <div style="max-width: 950px; margin: 0 auto;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <div>
           <h1 style="font-size: 2.25rem; font-weight: 800;">Client Portal</h1>
@@ -429,34 +457,115 @@ async def customer_portal(email: Optional[str] = Query(None)):
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; margin-bottom: 2.5rem;">
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
           <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Subscription Status</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: var(--green); margin-top: 0.5rem;">Active</div>
+          <div style="font-size: 1.5rem; font-weight: 700; color: var(--green); margin-top: 0.5rem;">Active (Paid)</div>
         </div>
 
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
-          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Multi-RPC Quorum</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: {'var(--accent)' if has_quorum else 'var(--text-muted)'}; margin-top: 0.5rem;">
-            {'Enabled' if has_quorum else 'Requires Professional'}
-          </div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Active Watchdogs</div>
+          <div style="font-size: 1.5rem; font-weight: 700; color: var(--accent); margin-top: 0.5rem;">{len(targets)} Endpoints Monitored</div>
         </div>
 
         <div style="background: var(--card-bg); padding: 1.5rem; border-radius: 8px; border: 1px solid var(--border);">
-          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Dedicated Solana Observer</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: {'var(--purple)' if has_solana else 'var(--text-muted)'}; margin-top: 0.5rem;">
-            {'Enabled' if has_solana else 'Requires Enterprise'}
-          </div>
+          <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">Alert Delivery Channels</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: #fff; margin-top: 0.5rem;">Email + Webhook Pings</div>
         </div>
       </div>
 
+      <!-- Monitored Endpoints Table -->
+      <div style="background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border); padding: 2rem; margin-bottom: 2.5rem;">
+        <h3 style="margin-bottom: 1.5rem; font-size: 1.25rem;">Your Persistent Monitored Endpoints</h3>
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--border); color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase;">
+              <th style="padding: 0.75rem 1rem;">Endpoint Label</th>
+              <th style="padding: 0.75rem 1rem;">Target URL</th>
+              <th style="padding: 0.75rem 1rem;">Last Status</th>
+              <th style="padding: 0.75rem 1rem;">Block Height</th>
+              <th style="padding: 0.75rem 1rem;">Latency</th>
+              <th style="padding: 0.75rem 1rem;">Interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            {target_rows_html}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Register New Monitor Form -->
       <div style="background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border); padding: 2rem;">
-        <h3 style="margin-bottom: 1rem;">Live Telemetry Feeds</h3>
-        <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">
-          Continuous streaming verification across Circle Arc and Base Sepolia.
+        <h3 style="margin-bottom: 1rem; font-size: 1.25rem;">Add New RPC Endpoint to 24/7 Watchdog</h3>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+          QuantumFlex background daemon will continuously test this endpoint against multi-cloud consensus and alert you immediately upon consensus drift or outages.
         </p>
-        <a href="/api/v1/infrastructure/status" target="_blank" class="btn btn-outline" style="font-size: 0.85rem;">Inspect Raw Health Status (JSON)</a>
+        <form method="POST" action="/customer/target/add" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: flex-end;">
+          <input type="hidden" name="email" value="{email}">
+          <div>
+            <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.4rem;">Endpoint Label:</label>
+            <input type="text" name="label" required placeholder="Base Mainnet Primary" style="width: 100%; padding: 0.6rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff;">
+          </div>
+          <div>
+            <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.4rem;">HTTPS RPC URL:</label>
+            <input type="url" name="rpc_url" required placeholder="https://mainnet.base.org" style="width: 100%; padding: 0.6rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff;">
+          </div>
+          <div>
+            <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.4rem;">Alert Webhook URL (Optional):</label>
+            <input type="url" name="alert_webhook" placeholder="https://discord.com/api/webhooks/..." style="width: 100%; padding: 0.6rem 0.8rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff;">
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.65rem 1rem;">Activate Watchdog</button>
+          </div>
+        </form>
       </div>
     </div>
     """
     return HTMLResponse(_render_layout("Client Portal", content))
+
+
+@commercial_router.post("/customer/target/add")
+async def add_customer_target(request: Request):
+    from src.commercial_engine import CommercialEngine
+    from src.continuous_monitoring_worker import ContinuousMonitoringEngine
+
+    form_data = await request.form()
+    email = str(form_data.get("email", "")).strip().lower()
+    label = str(form_data.get("label", "")).strip()
+    rpc_url = str(form_data.get("rpc_url", "")).strip()
+    alert_webhook = str(form_data.get("alert_webhook", "")).strip() or None
+
+    comm_engine = CommercialEngine()
+    conn = comm_engine._connect()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT customer_id FROM commercial_customers WHERE email = ? LIMIT 1", (email,))
+        row = cur.fetchone()
+    finally:
+        conn.close()
+
+    if not row:
+        return RedirectResponse(url=f"/customer/dashboard?email={email}&error=customer_not_found", status_code=303)
+
+    cust_id = row[0]
+    monitor_engine = ContinuousMonitoringEngine(commercial_engine=comm_engine)
+    target_id = f"tgt_{cust_id[:8]}_{int(time.time())}"
+
+    success = monitor_engine.add_monitored_target(
+        target_id=target_id,
+        customer_id=cust_id,
+        rpc_url=rpc_url,
+        label=label,
+        alert_email=email,
+        alert_webhook_url=alert_webhook,
+        check_interval_seconds=60,
+    )
+
+    if success:
+        # Trigger immediate first audit
+        targets = monitor_engine.get_customer_targets(cust_id)
+        match = [t for t in targets if t.target_id == target_id]
+        if match:
+            monitor_engine.execute_single_check(match[0])
+
+    return RedirectResponse(url=f"/customer/dashboard?email={email}", status_code=303)
 
 
 @commercial_router.get("/checker", response_class=HTMLResponse)

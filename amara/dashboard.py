@@ -80,6 +80,14 @@ browser_guard.install(app, app_name="amara-dashboard")
 from src.commercial_routes import commercial_router
 app.include_router(commercial_router)
 
+# Launch Continuous Monitoring Engine background daemon (Growth Engine v2.0)
+try:
+    from src.continuous_monitoring_worker import ContinuousMonitoringEngine
+    monitor_engine = ContinuousMonitoringEngine()
+    monitor_engine.start_background_daemon(poll_interval=15.0)
+except Exception as e:
+    print(f"[GROWTH_ENGINE] Failed to start monitor worker: {e}")
+
 ATHENA_URL   = os.environ.get("ATHENA_URL", "http://127.0.0.1:8001")
 OLLAMA_URL   = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
 API_NODE_URL = os.environ.get("API_NODE_URL", "http://127.0.0.1:8080")
