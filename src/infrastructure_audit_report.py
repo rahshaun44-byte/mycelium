@@ -364,7 +364,7 @@ def render_audit_html_report(report: Dict[str, Any], is_unlocked: bool = False, 
 
     unlock_banner = ""
     if not is_unlocked:
-        pay_link = checkout_url or f"https://buy.stripe.com/3cI5kD0EndZH8qFbbLgIo02?client_reference_id={report['audit_id']}"
+        pay_link = checkout_url or f"https://buy.stripe.com/8x2eVd5YH8Fn5etdjTgIo03?client_reference_id={report['audit_id']}"
         unlock_banner = f"""
         <div style="background: linear-gradient(135deg, #1e1b4b, #0f172a); border: 2px solid var(--accent); border-radius: 12px; padding: 2.5rem; text-align: center; margin-bottom: 2.5rem; box-shadow: 0 10px 30px rgba(59, 130, 246, 0.2);">
           <div class="badge badge-blue" style="font-size: 0.85rem; padding: 0.4rem 1rem; margin-bottom: 1rem;">PRELIMINARY ASSESSMENT COMPLETE</div>

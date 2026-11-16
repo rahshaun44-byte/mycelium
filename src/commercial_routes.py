@@ -20,8 +20,9 @@ commercial_router = APIRouter(tags=["commercial"])
 
 # Active verified Stripe payment links
 STRIPE_PAYMENT_LINKS = {
+    "AUDIT_39": "https://buy.stripe.com/8x2eVd5YH8Fn5etdjTgIo03",
     "STARTER": "https://buy.stripe.com/3cI5kD0EndZH8qFbbLgIo02",
-    "PROFESSIONAL": "https://buy.stripe.com/3cI5kD0EndZH8qFbbLgIo02", # Fallback to live link or custom
+    "PROFESSIONAL": "https://buy.stripe.com/3cI5kD0EndZH8qFbbLgIo02",  # Fallback to live link or custom
 }
 
 
