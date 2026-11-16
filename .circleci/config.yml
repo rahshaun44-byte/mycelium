@@ -150,6 +150,38 @@ jobs:
             python3 tests/test_circle_usdc_settlement.py
             pytest -v tests/test_circle_arc_settlement.py
 
+  verify-production-ive:
+    docker:
+      - image: cimg/python:3.12
+    working_directory: ~/repo
+    steps:
+      - checkout
+      - run:
+          name: Run Independent Verification Engine (IVE) RFC 6962 Full Manifest Check
+          command: |
+            python3 scripts/assurance/qf_independent_verification_engine.py --self-test
+            python3 scripts/assurance/qf_independent_verification_engine.py --verify-all-production
+
+  test-foundry-contracts:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    steps:
+      - checkout
+      - run:
+          name: Install Foundry Toolchain
+          command: |
+            curl -L https://foundry.paradigm.xyz | bash
+            echo 'export PATH="$HOME/.foundry/bin:$PATH"' >> $BASH_ENV
+            source $BASH_ENV
+            foundryup --version 1.8.5 || foundryup
+            forge --version
+      - run:
+          name: Build and Test Smart Contracts
+          command: |
+            forge build --sizes
+            forge test -v
+
 workflows:
   quantumflex-ci-governance:
     jobs:
@@ -159,9 +191,13 @@ workflows:
       - test-opa-mutation-engine
       - verify-mermin-bell
       - test-mobile-mesh
+      - verify-production-ive
+      - test-foundry-contracts
       - test-usdc-settlement-mock:
           requires:
             - verify-ledger-determinism
             - test-opa-mutation-engine
             - verify-mermin-bell
             - test-mobile-mesh
+            - verify-production-ive
+            - test-foundry-contracts
