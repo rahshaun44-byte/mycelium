@@ -2,11 +2,11 @@
   "$schema": "https://quantumflex.org/schemas/mutation-baseline-attestation-v2.json",
   "attestation_version": "2.0.0",
   "baseline_file": "mutation_baseline.json",
-  "baseline_sha256": "73fe22c313badde2231cca09e5fb63c3e93d6cc6fdf046e23351f0973117b164",
+  "baseline_sha256": "9bbc25aced4c1edeaad147cfa11c83518e72a67d69bbf0330b7faa1cc8003957",
   "engine_file": "scripts/ast_mutation_engine.py",
-  "engine_sha256": "6c0cf32e3fe134a832cfd32bef7d6a84a9feb6d4a515947a3e655e8f142af9e0",
+  "engine_sha256": "b6ee1d71bc11e818cfcc521dae366208b858dc04b860edbbe4543cb37564f6cf",
   "opa_pinned_sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
-  "total_policies": 7,
+  "total_policies": 8,
   "policies": {
     "bootgate.rego": 0,
     "epistemic_admission.rego": 0,
@@ -14,18 +14,19 @@
     "legal_governance.rego": 0,
     "membrane_health.rego": 6,
     "operating_constitution.rego": 0,
+    "qf_ghost_admission.rego": 0,
     "reserve_invariant.rego": 39
   },
   "change_record": {
     "previous_baseline_sha256": "73fe22c313badde2231cca09e5fb63c3e93d6cc6fdf046e23351f0973117b164",
-    "new_baseline_sha256": "73fe22c313badde2231cca09e5fb63c3e93d6cc6fdf046e23351f0973117b164",
-    "reason": "Milestone 4 initial cryptographic authorization of hardened baselines",
+    "new_baseline_sha256": "9bbc25aced4c1edeaad147cfa11c83518e72a67d69bbf0330b7faa1cc8003957",
+    "reason": "Include qf_ghost_admission.rego (0 survivors, 74/74 killed) and pin both OPA v0.68.0 and v1.2.0 SHA-256 digests",
     "authorized_by": "Rahshaun Chambers (Rocky)",
-    "authorization_timestamp": "2026-11-08T18:07:07.860534+00:00"
+    "authorization_timestamp": "2026-11-16T01:03:29.856753+00:00"
   },
   "signature": {
     "algorithm": "Ed25519",
     "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
-    "signature_hex": "534de5442559bec72f9d21fad0ff96ffa21534c88e02129f00c5a44fcd7d173b4a6548aeb73ba9341ce208afbef7519fbefbea9baa001f14a47e034898fa440c"
+    "signature_hex": "040909cf10d8e26adf7075d5cace7c0c0537c73acc334d4a0964a788f59fa77d62398b25fa53dfe7a8b82548b397f269ac8ebc9b5a207c90c626a2079b990106"
   }
 }

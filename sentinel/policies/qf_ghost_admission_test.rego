@@ -37,6 +37,7 @@ test_valid_input_admits if {
     res.quarantine_required == false
     res.pqc_verified == true
     res.structural_valid == true
+    count(res.denial_reasons) == 0
 }
 
 test_empty_input_fails_closed if {
@@ -53,6 +54,7 @@ test_classical_x25519_rejected_as_non_pqc if {
     res.allow == false
     res.pqc_verified == false
     "CLASSICAL_X25519_NOT_PQC" in res.denial_reasons
+    "PQC_TERMINATION_EVIDENCE_INVALID" in res.denial_reasons
 }
 
 test_packet_header_cipher_claim_rejected if {
@@ -111,6 +113,7 @@ test_quarantine_capacity_exceeded_denies if {
     res := admission.evaluation with input as inp
     res.allow == false
     res.verdict == "DENY_CAPACITY_EXCEEDED"
+    "HOMEOSTASIS_OR_CAPACITY_BREACH" in res.denial_reasons
 }
 
 test_controlled_recovery_requires_explicit_auth_and_fresh_validation if {

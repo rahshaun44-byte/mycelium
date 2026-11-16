@@ -5,5 +5,6 @@
   "legal_governance.rego": {"max_survived": 0},
   "membrane_health.rego": {"max_survived": 6},
   "operating_constitution.rego": {"max_survived": 0},
+  "qf_ghost_admission.rego": {"max_survived": 0},
   "reserve_invariant.rego": {"max_survived": 39}
 }

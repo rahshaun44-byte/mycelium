@@ -19,6 +19,10 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
 PINNED_OPA_SHA256 = "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa"
+ALLOWED_PINNED_OPA_SHA256S = {
+    "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",  # OPA v0.68.0 linux_amd64_static (sovereign host)
+    "059a1e540443bdf6b8ef45c670d6f6d26fafd30d5bc2537f59526ceefb766c55",  # OPA v1.2.0 linux_amd64_static (CircleCI runner)
+}
 
 
 def compute_file_sha256(filepath: str) -> Optional[str]:
@@ -120,14 +124,14 @@ def run_mutation_engine(policy_path: str, test_target: Optional[str] = None, jso
         actual_opa_hash = compute_file_sha256(opa_bin)
         report["opa_binary_sha256"] = actual_opa_hash
         report["pinned_opa_sha256"] = PINNED_OPA_SHA256
-        if actual_opa_hash != PINNED_OPA_SHA256:
+        if actual_opa_hash not in ALLOWED_PINNED_OPA_SHA256S:
             if os.environ.get("OPA_ALLOW_UNPINNED") != "1":
                 report["fault_reason"] = (
                     f"OPA binary integrity violation: actual hash {actual_opa_hash} "
-                    f"does not match pinned {PINNED_OPA_SHA256}."
+                    f"does not match pinned {sorted(ALLOWED_PINNED_OPA_SHA256S)}."
                 )
                 print(
-                    f"EXECUTION_FAULT: OPA binary hash mismatch. Expected {PINNED_OPA_SHA256}, got {actual_opa_hash}.",
+                    f"EXECUTION_FAULT: OPA binary hash mismatch. Expected one of {sorted(ALLOWED_PINNED_OPA_SHA256S)}, got {actual_opa_hash}.",
                     file=sys.stderr,
                 )
                 write_json_report(json_out, report)

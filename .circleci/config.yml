@@ -87,7 +87,7 @@ jobs:
             chmod 755 /tmp/opa
             sudo mv /tmp/opa /usr/local/bin/opa
             opa version
-            python -m pip install --upgrade pip pytest
+            python -m pip install --upgrade pip pytest cryptography
       - run:
           name: Run AST-Aware Rego Mutation Suite & Survivor Ratchet (all tested policies)
           command: |

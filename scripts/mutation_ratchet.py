@@ -102,9 +102,12 @@ def verify_baseline_integrity(
         return False, f"REVOKED_SIGNER: Signing key {signer_pub_hex} is listed in revocation registry."
 
     try:
-        from cryptography.hazmat.primitives.asymmetric import ed25519
         from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+    except ImportError as exc:
+        return False, f"CRYPTO_DEPENDENCY_MISSING: Required cryptography library not installed ({exc})."
 
+    try:
         pub_key = ed25519.Ed25519PublicKey.from_public_bytes(bytes.fromhex(signer_pub_hex))
         canonical_bytes = get_canonical_attestation_bytes(att)
         pub_key.verify(bytes.fromhex(sig_hex), canonical_bytes)
