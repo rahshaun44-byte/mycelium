@@ -121,8 +121,9 @@ class SubscriptionRecord:
 
 @dataclasses.dataclass(frozen=True)
 class RevenueSummary:
-    mrr_usd: float
-    arr_usd: float
+    mrr_usd: float                       # Monthly Recurring Revenue (recurring active plans only)
+    arr_usd: float                       # Annual Recurring Revenue
+    total_collected_revenue_usd: float   # Gross historical collected revenue (one-time + recurring)
     total_customers: int
     active_subscriptions: int
     cancelled_subscriptions: int
@@ -327,12 +328,16 @@ class CommercialEngine:
                 active_plans = cur.fetchall()
                 active_count = sum(r[1] for r in active_plans)
 
-                # Compute MRR based on active plans
+                # Compute MRR strictly from recurring active subscription tiers (STARTER, PROFESSIONAL, ENTERPRISE)
+                # One-time pilot charges are recorded in total collected revenue, not MRR.
                 mrr_cents = 0
+                recurring_active_count = 0
                 for plan_str, count in active_plans:
                     try:
                         plan_enum = SubscriptionPlan(plan_str)
-                        mrr_cents += PLAN_MONTHLY_PRICES_CENTS.get(plan_enum, 0) * count
+                        if plan_enum in (SubscriptionPlan.STARTER, SubscriptionPlan.PROFESSIONAL, SubscriptionPlan.ENTERPRISE):
+                            mrr_cents += PLAN_MONTHLY_PRICES_CENTS.get(plan_enum, 0) * count
+                            recurring_active_count += count
                     except ValueError:
                         pass
 
@@ -342,20 +347,22 @@ class CommercialEngine:
                 cur.execute("SELECT COUNT(*) FROM commercial_subscriptions WHERE status = 'PAST_DUE'")
                 past_due_count = cur.fetchone()[0]
 
-                cur.execute("SELECT COUNT(*) FROM commercial_payment_records WHERE status = 'paid'")
-                paid_count = cur.fetchone()[0]
+                cur.execute("SELECT COUNT(*), COALESCE(SUM(amount_cents), 0) FROM commercial_payment_records WHERE status = 'paid'")
+                paid_count, total_collected_cents = cur.fetchone()
 
                 cur.execute("SELECT COUNT(*) FROM commercial_payment_records WHERE status IN ('failed', 'payment_failed')")
                 failed_count = cur.fetchone()[0]
 
                 mrr_usd = mrr_cents / 100.0
                 arr_usd = mrr_usd * 12.0
+                total_collected_usd = total_collected_cents / 100.0
 
                 return RevenueSummary(
                     mrr_usd=mrr_usd,
                     arr_usd=arr_usd,
+                    total_collected_revenue_usd=total_collected_usd,
                     total_customers=total_cust,
-                    active_subscriptions=active_count,
+                    active_subscriptions=recurring_active_count,
                     cancelled_subscriptions=cancelled_count,
                     past_due_subscriptions=past_due_count,
                     successful_payments_count=paid_count,

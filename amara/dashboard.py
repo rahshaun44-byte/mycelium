@@ -76,6 +76,10 @@ app = FastAPI(title="A.M.A.R.A. Dashboard", version="2.0.0")
 from sentinel import browser_guard
 browser_guard.install(app, app_name="amara-dashboard")
 
+# Mount QuantumFlex Commercial Launch v1.0 customer-facing web routes
+from src.commercial_routes import commercial_router
+app.include_router(commercial_router)
+
 ATHENA_URL   = os.environ.get("ATHENA_URL", "http://127.0.0.1:8001")
 OLLAMA_URL   = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
 API_NODE_URL = os.environ.get("API_NODE_URL", "http://127.0.0.1:8080")
@@ -475,6 +479,7 @@ async def api_commercial_status():
     engine = CommercialEngine()
     summary = engine.get_revenue_summary()
     return {
+        "total_collected_revenue_usd": summary.total_collected_revenue_usd,
         "mrr_usd": summary.mrr_usd,
         "arr_usd": summary.arr_usd,
         "total_customers": summary.total_customers,
