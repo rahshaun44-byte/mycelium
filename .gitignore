@@ -16,6 +16,9 @@ build_clean/
 *.pem
 *.pfx
 *.p12
+*.secret
+.stripe_webhook_secret
+.env*
 
 # Database and Logs
 *.db

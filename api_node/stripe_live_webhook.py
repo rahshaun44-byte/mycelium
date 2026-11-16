@@ -217,6 +217,20 @@ class StripeLiveWebhookIngress:
             finally:
                 conn.close()
 
+    def _get_webhook_secret(self) -> str:
+        if self.webhook_secret:
+            return self.webhook_secret
+        env_sec = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+        if env_sec:
+            return env_sec
+        secret_file = Path(__file__).resolve().parent.parent / ".stripe_webhook_secret"
+        if secret_file.is_file():
+            try:
+                return secret_file.read_text().strip()
+            except Exception:
+                pass
+        return ""
+
     def handle_webhook_event(
         self,
         raw_payload: bytes,
@@ -253,11 +267,12 @@ class StripeLiveWebhookIngress:
                 detail="Missing Stripe-Signature header",
             )
 
+        secret = self._get_webhook_secret()
         try:
             event_timestamp = StripeWebhookVerifier.verify_signature(
                 raw_payload=raw_payload,
                 signature_header=signature_header,
-                secret=self.webhook_secret,
+                secret=secret,
                 current_time=receive_time,
             )
         except StripeWebhookError as err:
