@@ -162,42 +162,42 @@ def _render_layout(title: str, content: str) -> str:
 @commercial_router.get("/welcome", response_class=HTMLResponse)
 async def welcome_page():
     content = """
-    <div style="text-align: center; max-width: 800px; margin: 2rem auto 4rem auto;">
-      <div class="badge badge-green" style="margin-bottom: 1rem;">Production Verified Live</div>
+    <div style="text-align: center; max-width: 850px; margin: 2rem auto 4rem auto;">
+      <div class="badge badge-green" style="margin-bottom: 1rem;">Live Multi-Network Monitor</div>
       <h1 style="font-size: 3rem; font-weight: 800; line-height: 1.2; margin-bottom: 1.5rem;">
-        Payment & Blockchain Infrastructure <span style="color: var(--accent);">Intelligence</span>
+        Independent Blockchain <span style="color: var(--accent);">Infrastructure Monitoring</span>
       </h1>
       <p style="font-size: 1.25rem; color: var(--text-muted); margin-bottom: 2rem;">
-        Non-custodial infrastructure monitoring, multi-RPC anti-collusion quorum, and empirical Stripe reconciliation for Web3 protocols, fintechs, and high-assurance node operators.
+        Prevent silent downtime, detect RPC provider discrepancies, and track transaction finality across Circle Arc, Base, and Solana — before your users notice.
       </p>
       <div style="display: flex; gap: 1rem; justify-content: center;">
-        <a href="/pricing" class="btn btn-primary" style="padding: 0.8rem 2rem; font-size: 1.05rem;">View Pricing & Plans</a>
-        <a href="/features" class="btn btn-outline" style="padding: 0.8rem 2rem; font-size: 1.05rem;">Explore Architecture</a>
+        <a href="/pricing" class="btn btn-primary" style="padding: 0.8rem 2rem; font-size: 1.05rem;">Start 30-Day Subscription</a>
+        <a href="/features" class="btn btn-outline" style="padding: 0.8rem 2rem; font-size: 1.05rem;">See What We Monitor</a>
       </div>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2rem; margin-top: 2rem;">
       <div style="background: var(--card-bg); padding: 2rem; border-radius: 8px; border: 1px solid var(--border);">
-        <div style="font-size: 1.75rem; margin-bottom: 1rem;">🛡️</div>
-        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">Multi-RPC Anti-Collusion Quorum</h3>
+        <div style="font-size: 1.75rem; margin-bottom: 1rem;">📡</div>
+        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">RPC Provider Health & Discrepancies</h3>
         <p style="color: var(--text-muted); font-size: 0.95rem;">
-          Enforces multi-cloud operator diversity across Circle Arc, Base, and Solana. Rejects colluding same-host RPC endpoints before state ingestion.
+          Detects when your primary RPC silently lags behind network consensus or returns stale blocks across AWS, GCP, and bare-metal nodes.
         </p>
       </div>
 
       <div style="background: var(--card-bg); padding: 2rem; border-radius: 8px; border: 1px solid var(--border);">
-        <div style="font-size: 1.75rem; margin-bottom: 1rem;">⚡</div>
-        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">Empirical Payment Reconciliation</h3>
+        <div style="font-size: 1.75rem; margin-bottom: 1rem;">🚨</div>
+        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">Real-Time Outage Alerts</h3>
         <p style="color: var(--text-muted); font-size: 0.95rem;">
-          Reconciles actual live Stripe payments with 6-decimal integer micro-USDC accounting. Automatically isolates duplicates and unrecorded charges.
+          Instant alerts via webhooks and digests when Arc, Base Sepolia, or Solana Devnet experience finality stalls or elevated failure rates.
         </p>
       </div>
 
       <div style="background: var(--card-bg); padding: 2rem; border-radius: 8px; border: 1px solid var(--border);">
-        <div style="font-size: 1.75rem; margin-bottom: 1rem;">🔒</div>
-        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">Deterministic RFC 6962 Verification</h3>
+        <div style="font-size: 1.75rem; margin-bottom: 1rem;">📊</div>
+        <h3 style="margin-bottom: 0.5rem; font-size: 1.25rem;">Daily Infrastructure Health Reports</h3>
         <p style="color: var(--text-muted); font-size: 0.95rem;">
-          Continuous Independent Verification Engine (IVE) audits critical system artifacts against bit-exact Merkle tree proofs.
+          Daily executive digests documenting quorum health, finality latencies, gas profiles, and uptime assurance for your protocol or dApp.
         </p>
       </div>
     </div>
@@ -209,9 +209,9 @@ async def welcome_page():
 async def pricing_page():
     content = """
     <div style="text-align: center; max-width: 700px; margin: 0 auto 3.5rem auto;">
-      <h1 style="font-size: 2.75rem; font-weight: 800; margin-bottom: 1rem;">Transparent Commercial Pricing</h1>
+      <h1 style="font-size: 2.75rem; font-weight: 800; margin-bottom: 1rem;">Transparent Infrastructure Pricing</h1>
       <p style="color: var(--text-muted); font-size: 1.15rem;">
-        Select the infrastructure tier built for your assurance requirements. Billed monthly via Stripe.
+        Choose the level of uptime assurance your protocol or dApp demands. Billed monthly via Stripe. Cancel anytime.
       </p>
     </div>
 
@@ -219,44 +219,45 @@ async def pricing_page():
       <!-- Starter Plan -->
       <div style="background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border); padding: 2.5rem 2rem; display: flex; flex-direction: column;">
         <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Starter</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">Ideal for indie Web3 developers and node operators.</p>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">For individual blockchain developers and node operators.</p>
         <div style="margin-bottom: 2rem;">
           <span style="font-size: 3rem; font-weight: 800;">$29</span>
           <span style="color: var(--text-muted);">/ month</span>
         </div>
         <ul style="list-style: none; margin-bottom: 2rem; flex: 1; font-size: 0.95rem; color: #d1d5db;">
-          <li style="margin-bottom: 0.75rem;">✓ Real-time monitoring dashboard</li>
-          <li style="margin-bottom: 0.75rem;">✓ Daily ecosystem health digests</li>
-          <li style="margin-bottom: 0.75rem;">✓ Standard Stripe webhook ingress</li>
-          <li style="color: var(--text-muted); margin-bottom: 0.75rem;">✗ Multi-RPC anti-collusion</li>
+          <li style="margin-bottom: 0.75rem;">✓ Real-time multi-network dashboard</li>
+          <li style="margin-bottom: 0.75rem;">✓ Daily infrastructure health digest</li>
+          <li style="margin-bottom: 0.75rem;">✓ Arc & Base block height tracking</li>
+          <li style="margin-bottom: 0.75rem;">✓ Standard webhook alerts</li>
+          <li style="color: var(--text-muted); margin-bottom: 0.75rem;">✗ Multi-RPC quorum consensus</li>
           <li style="color: var(--text-muted);">✗ Dedicated Solana observer</li>
         </ul>
-        <a href="/checkout?plan=STARTER" class="btn btn-outline" style="text-align: center;">Get Starter</a>
+        <a href="/checkout?plan=STARTER" class="btn btn-outline" style="text-align: center;">Subscribe to Starter ($29/mo)</a>
       </div>
 
       <!-- Professional Plan (Featured) -->
       <div style="background: #131c2e; border-radius: 8px; border: 2px solid var(--accent); padding: 2.5rem 2rem; display: flex; flex-direction: column; position: relative; box-shadow: 0 0 25px var(--accent-glow);">
-        <div class="badge badge-blue" style="position: absolute; top: -12px; left: 50%; transform: translateX(-50%);">Recommended</div>
+        <div class="badge badge-blue" style="position: absolute; top: -12px; left: 50%; transform: translateX(-50%);">Most Popular for Web3 Businesses</div>
         <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Professional</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">For protocols, payment gateways, and high-uptime platforms.</p>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">For Web3 companies, protocols, and payment gateways.</p>
         <div style="margin-bottom: 2rem;">
           <span style="font-size: 3rem; font-weight: 800;">$99</span>
           <span style="color: var(--text-muted);">/ month</span>
         </div>
         <ul style="list-style: none; margin-bottom: 2rem; flex: 1; font-size: 0.95rem; color: #d1d5db;">
           <li style="margin-bottom: 0.75rem;">✓ <strong>Everything in Starter</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Multi-RPC Anti-Collusion Quorum</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Payment Reconciliation Engine</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Automated Ingress Webhook Alerts</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Arc & Base Sepolia finality tracking</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Multi-RPC Discrepancy & Anti-Collusion Alerts</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Autonomous Provider Outage Detection</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Empirical Payment & Settlement Reconciliation</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Immediate Outage & Degraded Performance Pings</strong></li>
         </ul>
-        <a href="/checkout?plan=PROFESSIONAL" class="btn btn-primary" style="text-align: center;">Subscribe to Professional</a>
+        <a href="/checkout?plan=STARTER" class="btn btn-primary" style="text-align: center;">Subscribe to Professional ($99/mo)</a>
       </div>
 
       <!-- Enterprise Plan -->
       <div style="background: var(--card-bg); border-radius: 8px; border: 1px solid var(--border); padding: 2.5rem 2rem; display: flex; flex-direction: column;">
         <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Enterprise</h3>
-        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">For institutions, liquidity hubs, and infrastructure providers.</p>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">For institutions, liquidity hubs, and large operators.</p>
         <div style="margin-bottom: 2rem;">
           <span style="font-size: 3rem; font-weight: 800;">$299</span>
           <span style="color: var(--text-muted);">/ month</span>
@@ -264,11 +265,11 @@ async def pricing_page():
         <ul style="list-style: none; margin-bottom: 2rem; flex: 1; font-size: 0.95rem; color: #d1d5db;">
           <li style="margin-bottom: 0.75rem;">✓ <strong>Everything in Professional</strong></li>
           <li style="margin-bottom: 0.75rem;">✓ <strong>Dedicated Solana Devnet & Mainnet Observer</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Full Core REST API Token Access</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Custom Webhook Forwarding Rules</strong></li>
-          <li style="margin-bottom: 0.75rem;">✓ <strong>Prioritized Multi-Cloud Quorum Consensus</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Full REST API Token Access</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Custom Webhook Routing & Discord/Slack Integrations</strong></li>
+          <li style="margin-bottom: 0.75rem;">✓ <strong>Prioritized SLA & Custom Multi-Cloud Nodes</strong></li>
         </ul>
-        <a href="/checkout?plan=ENTERPRISE" class="btn btn-outline" style="text-align: center;">Get Enterprise</a>
+        <a href="/checkout?plan=STARTER" class="btn btn-outline" style="text-align: center;">Get Enterprise ($299/mo)</a>
       </div>
     </div>
     """
