@@ -142,6 +142,7 @@ def _render_layout(title: str, content: str) -> str:
       <a href="/welcome" class="logo">QUANTUM<span>FLEX</span></a>
       <div class="nav-links">
         <a href="/welcome">Overview</a>
+        <a href="/checker" style="color: var(--green); font-weight: 600;">Free RPC Checker</a>
         <a href="/features">Features</a>
         <a href="/pricing">Pricing</a>
         <a href="/customer/dashboard">Client Portal</a>
@@ -456,3 +457,130 @@ async def customer_portal(email: Optional[str] = Query(None)):
     </div>
     """
     return HTMLResponse(_render_layout("Client Portal", content))
+
+
+@commercial_router.get("/checker", response_class=HTMLResponse)
+async def checker_page():
+    content = """
+    <div style="max-width: 800px; margin: 1rem auto;">
+      <div style="text-align: center; margin-bottom: 2.5rem;">
+        <div class="badge badge-green" style="margin-bottom: 0.75rem;">Free Developer Tool</div>
+        <h1 style="font-size: 2.5rem; font-weight: 800; margin-bottom: 1rem;">
+          Check Your Blockchain <span style="color: var(--green);">Infrastructure Health</span>
+        </h1>
+        <p style="color: var(--text-muted); font-size: 1.1rem;">
+          Test your Web3 RPC endpoint for responsiveness, block-height drift, and network latency in real-time. Zero registration required.
+        </p>
+      </div>
+
+      <div style="background: var(--card-bg); padding: 2.5rem; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 2.5rem;">
+        <form id="checker-form" onsubmit="event.preventDefault(); runHealthCheck();">
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">HTTPS RPC Endpoint URL:</label>
+            <input type="url" id="rpc-url" required placeholder="https://mainnet.base.org" style="width: 100%; padding: 0.8rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff; font-size: 1rem;">
+            <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 0.4rem;">Supports Base, Ethereum, Circle Arc, Sepolia, and EVM-compatible HTTPS endpoints.</p>
+          </div>
+
+          <div style="margin-bottom: 1.5rem;">
+            <label style="display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.95rem;">Your Email (for recurring alert reports):</label>
+            <input type="email" id="lead-email" required placeholder="developer@yourprotocol.com" style="width: 100%; padding: 0.8rem 1rem; border-radius: 6px; border: 1px solid var(--border); background: #000; color: #fff; font-size: 1rem;">
+          </div>
+
+          <button type="submit" id="submit-btn" class="btn btn-primary" style="width: 100%; padding: 0.9rem; font-size: 1.05rem; background: var(--green); border-color: var(--green);">
+            Run Instant Health Audit
+          </button>
+        </form>
+
+        <div id="result-box" style="display: none; margin-top: 2rem; padding: 1.5rem; border-radius: 6px; background: #090d16; border: 1px solid var(--border);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 id="result-title" style="font-size: 1.25rem;">Audit Result</h3>
+            <span id="result-grade" class="badge" style="font-size: 1rem; padding: 0.3rem 0.8rem;">Grade A</span>
+          </div>
+          <div id="result-details" style="font-size: 0.95rem; color: #d1d5db; line-height: 1.8;"></div>
+          
+          <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); text-align: center;">
+            <p style="font-weight: 600; margin-bottom: 0.5rem;">Want continuous 24/7 monitoring instead of checking manually?</p>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Get multi-RPC anti-collusion and instant Discord/webhook outage alerts.</p>
+            <a href="/pricing" class="btn btn-primary" style="padding: 0.6rem 1.5rem;">Start QuantumFlex Starter ($29/mo)</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      async function runHealthCheck() {
+        const btn = document.getElementById('submit-btn');
+        const rpcUrl = document.getElementById('rpc-url').value;
+        const email = document.getElementById('lead-email').value;
+        const resultBox = document.getElementById('result-box');
+        const details = document.getElementById('result-details');
+        const gradeBadge = document.getElementById('result-grade');
+
+        btn.disabled = true;
+        btn.textContent = 'Auditing Endpoint Consensus...';
+        resultBox.style.display = 'none';
+
+        try {
+          const res = await fetch('/api/v1/checker/audit', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({rpc_url: rpcUrl, email: email})
+          });
+          const data = await res.json();
+          resultBox.style.display = 'block';
+
+          if (data.success) {
+            gradeBadge.textContent = 'Grade ' + data.grade;
+            gradeBadge.className = 'badge ' + (data.grade === 'A' ? 'badge-green' : (data.grade === 'B' ? 'badge-blue' : 'badge-red'));
+            details.innerHTML = `
+              <div>• <strong>Chain ID:</strong> ${data.chain_id}</div>
+              <div>• <strong>Latest Block:</strong> #${data.latest_block.toLocaleString()}</div>
+              <div>• <strong>Response Latency:</strong> ${data.latency_ms} ms</div>
+              <div>• <strong>Consensus Drift:</strong> ${data.drift_blocks} blocks behind canonical head</div>
+              <div>• <strong>Status:</strong> <span style="color: var(--green); font-weight: 700;">${data.verdict}</span></div>
+            `;
+          } else {
+            gradeBadge.textContent = 'Grade F';
+            gradeBadge.className = 'badge';
+            gradeBadge.style.background = '#ef4444';
+            details.innerHTML = `<div style="color: #ef4444;">• <strong>Audit Failed:</strong> ${data.error}</div>`;
+          }
+        } catch (e) {
+          resultBox.style.display = 'block';
+          gradeBadge.textContent = 'Error';
+          details.innerHTML = `<div style="color: #ef4444;">Connection failed: ${e}</div>`;
+        }
+
+        btn.disabled = false;
+        btn.textContent = 'Run Instant Health Audit';
+      }
+    </script>
+    """
+    return HTMLResponse(_render_layout("Free Blockchain Health Checker", content))
+
+
+@commercial_router.post("/api/v1/checker/audit")
+async def api_checker_audit(payload: dict):
+    from src.free_health_checker import LeadCaptureManager, RpcHealthChecker
+
+    rpc_url = payload.get("rpc_url", "").strip()
+    email = payload.get("email", "").strip()
+
+    result = RpcHealthChecker.audit_rpc_endpoint(rpc_url)
+
+    if email:
+        try:
+            lead_mgr = LeadCaptureManager()
+            lead_mgr.record_lead(
+                email=email,
+                rpc_url=rpc_url,
+                chain_id=result.get("chain_id"),
+                grade=result.get("grade", "F"),
+                latency_ms=result.get("latency_ms"),
+                drift_blocks=result.get("drift_blocks"),
+            )
+        except Exception:
+            pass
+
+    return result
+
