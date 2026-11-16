@@ -16,6 +16,18 @@ client = TestClient(app, headers={"x-api-key": API_KEY})
 @pytest.fixture(autouse=True)
 def api_node_key(monkeypatch):
     monkeypatch.setenv("API_NODE_KEY", API_KEY)
+    monkeypatch.setenv("ENABLE_COMMERCIAL_SETTLEMENT", "1")
+    monkeypatch.setattr(api_node_main, "ENABLE_COMMERCIAL_SETTLEMENT", True)
+    from api_node.circle_usdc_settlement import (
+        ARC_L1_CHAIN_CONFIG,
+        PayloadMismatchError,
+        build_arc_settlement_payload,
+        scale_to_micro_usdc,
+    )
+    monkeypatch.setattr(api_node_main, "ARC_L1_CHAIN_CONFIG", ARC_L1_CHAIN_CONFIG)
+    monkeypatch.setattr(api_node_main, "PayloadMismatchError", PayloadMismatchError)
+    monkeypatch.setattr(api_node_main, "build_arc_settlement_payload", build_arc_settlement_payload)
+    monkeypatch.setattr(api_node_main, "scale_to_micro_usdc", scale_to_micro_usdc)
 
 
 def test_health_status_remains_available_without_api_key():
