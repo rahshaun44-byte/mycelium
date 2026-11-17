@@ -55,6 +55,7 @@ def create_resilience_snapshot() -> MeshSnapshot:
         },
         installed_models=[
             ModelInfo("amara:latest", "7.6B", "Q4", 4500.0),
+            ModelInfo("athena:latest", "1.5B", "Q4", 986.0),
             ModelInfo("qwen2.5-coder:7b", "7.6B", "Q4", 4500.0),
             ModelInfo("qwen2.5-coder:1.5b", "1.5B", "Q4", 940.0),
         ],
