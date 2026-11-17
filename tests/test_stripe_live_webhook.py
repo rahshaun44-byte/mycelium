@@ -366,3 +366,44 @@ def test_isolated_ingress_app_surface_area(tmp_path: Path):
     assert summary["total_net_proceeds_micro_usdc"] == 670_000     # $0.67 net
 
 
+def test_commercial_routes_stripe_webhook_proxy(monkeypatch):
+    """Verifies that the unified commercial router forwards Stripe webhooks and health checks."""
+    from fastapi import FastAPI
+    from starlette.testclient import TestClient
+    from src.commercial_routes import commercial_router
+    import httpx
+
+    test_app = FastAPI()
+    test_app.include_router(commercial_router)
+    client = TestClient(test_app)
+
+    async def mock_get(self, url, **kwargs):
+        class MockResp:
+            status_code = 200
+            content = b'{"status":"OK","service":"mock-daemon"}'
+            headers = {"content-type": "application/json"}
+        return MockResp()
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", mock_get)
+    res = client.get("/api/v1/stripe/health")
+    assert res.status_code == 200
+    assert res.json()["status"] == "OK"
+
+    async def mock_post(self, url, content=None, headers=None, **kwargs):
+        class MockResp:
+            status_code = 200
+            content = b'{"received":true,"status":"PROCESSED"}'
+            headers = {"content-type": "application/json"}
+        return MockResp()
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+    post_res = client.post(
+        "/api/v1/stripe/webhook",
+        content=b'{"id":"evt_123"}',
+        headers={"stripe-signature": "t=1,v1=abc", "x-forwarded-proto": "https"},
+    )
+    assert post_res.status_code == 200
+    assert post_res.json()["received"] is True
+
+
+

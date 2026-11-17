@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 commercial_router = APIRouter(tags=["commercial"])
 
@@ -749,5 +749,61 @@ async def view_audit_report(audit_id: str):
     is_unlocked = (audit.get("payment_status") == "PAID")
     content = render_audit_html_report(audit, is_unlocked=is_unlocked)
     return HTMLResponse(_render_layout(f"Infrastructure Audit — {audit_id}", content))
+
+
+@commercial_router.post("/api/v1/stripe/webhook")
+async def stripe_webhook_ingress_proxy(request: Request):
+    """Unifies public ingress by proxying incoming Stripe webhooks to the isolated daemon on port 8443.
+
+    Preserves exact raw byte payload for HMAC-SHA256 signature verification and passes through headers.
+    """
+    import httpx
+
+    raw_body = await request.body()
+    forward_headers = {
+        k: v for k, v in request.headers.items()
+        if k.lower() not in ("host", "content-length")
+    }
+    forward_headers["host"] = "127.0.0.1:8443"
+    if "x-forwarded-proto" not in forward_headers:
+        forward_headers["x-forwarded-proto"] = request.url.scheme or "https"
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        try:
+            resp = await client.post(
+                "http://127.0.0.1:8443/api/v1/stripe/webhook",
+                content=raw_body,
+                headers=forward_headers,
+            )
+            return Response(
+                content=resp.content,
+                status_code=resp.status_code,
+                media_type=resp.headers.get("content-type", "application/json"),
+            )
+        except Exception as e:
+            return JSONResponse(
+                status_code=502,
+                content={"error": "Stripe ingress daemon unreachable on port 8443", "detail": str(e)},
+            )
+
+
+@commercial_router.get("/api/v1/stripe/health")
+async def stripe_ingress_health_proxy():
+    """Health check endpoint to verify connectivity to isolated ingress daemon."""
+    import httpx
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        try:
+            resp = await client.get("http://127.0.0.1:8443/health")
+            return Response(
+                content=resp.content,
+                status_code=resp.status_code,
+                media_type="application/json",
+            )
+        except Exception as e:
+            return JSONResponse(
+                status_code=502,
+                content={"status": "DEGRADED", "error": str(e)},
+            )
+
 
 
