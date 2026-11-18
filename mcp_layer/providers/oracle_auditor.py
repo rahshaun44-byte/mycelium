@@ -284,20 +284,38 @@ class OracleAuditor:
         classification_context: Optional[LifecycleClassificationTracker] = None,
     ) -> OracleAuditResult:
         t0 = time.monotonic()
+        if classification_context is not None:
+            classification_context.record_stage(
+                "oracle_audit_input", f"{directive}\n{test_code}", actor="oracle_auditor"
+            )
         eff_qa_provider, eff_qa_model = self._resolve_qa_identity(qa_provider, qa_model)
         aud_cfg = self.provider_registry.role_configs[ProviderRole.ORACLE_AUDITOR]
 
         def _elapsed() -> float:
             return round((time.monotonic() - t0) * 1000.0, 2)
 
+        def _finalize(res: OracleAuditResult) -> OracleAuditResult:
+            if classification_context is not None and classification_context.classification == DataClassification.PHI:
+                res.summary, _ = sanitize_phi_text(res.summary)
+                res.reasoning, _ = sanitize_phi_text(res.reasoning)
+                res.remediation_hint, _ = sanitize_phi_text(res.remediation_hint)
+                if res.oracle_result is not None:
+                    res.oracle_result.stdout, _ = sanitize_phi_text(res.oracle_result.stdout)
+                    res.oracle_result.stderr, _ = sanitize_phi_text(res.oracle_result.stderr)
+                    res.oracle_result.traceback, _ = sanitize_phi_text(res.oracle_result.traceback)
+                    res.oracle_result.error_summary, _ = sanitize_phi_text(res.oracle_result.error_summary)
+            return res
+
         def _reject_base(**kw: Any) -> OracleAuditResult:
-            return OracleAuditResult(
-                qa_provider=eff_qa_provider,
-                qa_model=eff_qa_model or "",
-                auditor_provider=aud_cfg.provider,
-                auditor_model=aud_cfg.model or "",
-                duration_ms=_elapsed(),
-                **kw,
+            return _finalize(
+                OracleAuditResult(
+                    qa_provider=eff_qa_provider,
+                    qa_model=eff_qa_model or "",
+                    auditor_provider=aud_cfg.provider,
+                    auditor_model=aud_cfg.model or "",
+                    duration_ms=_elapsed(),
+                    **kw,
+                )
             )
 
         # 1. Safeguard: Never override AST Guard decisions (check supplied + fresh parse)
@@ -501,28 +519,25 @@ class OracleAuditor:
                         else "Deterministic ReferenceOracle passed (auditor response unstructured)."
                     )
 
-        if classification_context is not None and classification_context.classification == DataClassification.PHI:
-            summary, _ = sanitize_phi_text(summary)
-            reasoning, _ = sanitize_phi_text(reasoning)
-            hint, _ = sanitize_phi_text(hint)
-
-        return OracleAuditResult(
-            verdict=final_verdict,
-            summary=summary,
-            reasoning=reasoning,
-            remediation_hint=hint,
-            ast_guarded=True,
-            reference_checked=True,
-            reference_passed=oracle_res.passed,
-            reference_skipped=False,
-            oracle_disagreement=oracle_disagreement,
-            auditor_provider=llm_res.provider,
-            auditor_model=llm_res.model,
-            qa_provider=eff_qa_provider,
-            qa_model=eff_qa_model or "",
-            fallback_used=llm_res.fallback_used,
-            reference_sha256_before=sha_before,
-            reference_sha256_after=sha_after,
-            oracle_result=oracle_res,
-            duration_ms=_elapsed(),
+        return _finalize(
+            OracleAuditResult(
+                verdict=final_verdict,
+                summary=summary,
+                reasoning=reasoning,
+                remediation_hint=hint,
+                ast_guarded=True,
+                reference_checked=True,
+                reference_passed=oracle_res.passed,
+                reference_skipped=False,
+                oracle_disagreement=oracle_disagreement,
+                auditor_provider=llm_res.provider,
+                auditor_model=llm_res.model,
+                qa_provider=eff_qa_provider,
+                qa_model=eff_qa_model or "",
+                fallback_used=llm_res.fallback_used,
+                reference_sha256_before=sha_before,
+                reference_sha256_after=sha_after,
+                oracle_result=oracle_res,
+                duration_ms=_elapsed(),
+            )
         )

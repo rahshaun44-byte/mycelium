@@ -50,6 +50,8 @@ from mcp_layer.security.data_classification_guard import (
     LocalModelPolicy,
     LocalPolicyViolationError,
     PHIAuditLedger,
+    sanitize_phi_structure,
+    sanitize_phi_text,
 )
 
 logger = logging.getLogger("qflex.providers.registry")
@@ -288,18 +290,33 @@ class ProviderRegistry:
         )
         is_primary_local = self._is_local_name(cfg.provider)
 
+        provider = self.get_provider(cfg.provider)
+        primary_ep = str(
+            getattr(provider, "endpoint", "") or getattr(provider, "base_url", "") or ""
+        )
+
         # Enforce cloud egress restriction before touching non-local providers for regulated tiers
         if not is_primary_local and eff_cls != DataClassification.PUBLIC:
             self.egress_enforcer.evaluate(
                 eff_cls,
                 provider_name=cfg.provider,
                 is_local=False,
+                endpoint=primary_ep,
                 task_id=task_id,
                 stage=f"model_request:{role.value}",
                 enforce=True,
             )
 
         if is_primary_local:
+            self.egress_enforcer.evaluate(
+                eff_cls,
+                provider_name=cfg.provider,
+                is_local=True,
+                endpoint=primary_ep,
+                task_id=task_id,
+                stage=f"pre_dispatch_endpoint:{role.value}",
+                enforce=True,
+            )
             self._enforce_local_policy(
                 eff_cls,
                 provider_name=cfg.provider,
@@ -312,7 +329,6 @@ class ProviderRegistry:
 
         primary_error: Optional[ProviderError] = None
         try:
-            provider = self.get_provider(cfg.provider)
             result = await self._invoke_provider(
                 provider,
                 prompt,
@@ -323,7 +339,17 @@ class ProviderRegistry:
                 timeout_sec=timeout_sec,
                 agent_id=agent_id,
             )
+            res_ep = str(result.details.get("endpoint", "") or primary_ep)
             if result.is_local:
+                self.egress_enforcer.evaluate(
+                    eff_cls,
+                    provider_name=result.provider,
+                    is_local=True,
+                    endpoint=res_ep,
+                    task_id=task_id,
+                    stage=f"post_dispatch_endpoint:{role.value}",
+                    enforce=True,
+                )
                 self._enforce_local_policy(
                     eff_cls,
                     provider_name=result.provider,
@@ -333,8 +359,16 @@ class ProviderRegistry:
                     task_id=task_id,
                     stage=f"post_dispatch:{role.value}",
                 )
-            elif eff_cls == DataClassification.PHI:
-                raise CloudEgressViolationError("PHI response from non-local provider rejected post-call")
+            elif eff_cls != DataClassification.PUBLIC:
+                self.egress_enforcer.evaluate(
+                    eff_cls,
+                    provider_name=result.provider,
+                    is_local=False,
+                    endpoint=res_ep,
+                    task_id=task_id,
+                    stage=f"post_dispatch_egress:{role.value}",
+                    enforce=True,
+                )
             result.role = role.value
             result.details["data_classification"] = eff_cls.value
             self._record(result, task_id)
@@ -342,13 +376,32 @@ class ProviderRegistry:
         except (ProviderConfigError, CloudEgressViolationError, LocalPolicyViolationError):
             raise
         except ProviderError as exc:
+            if eff_cls == DataClassification.PHI and not is_primary_local:
+                raise CloudEgressViolationError(
+                    "PHI primary non-local error cannot fall back; aborting fail-closed"
+                ) from exc
             primary_error = exc
-            logger.warning("[PROVIDER-FABRIC] %s via %s failed: %s", role.value, cfg.provider, exc)
+            safe_exc_msg = sanitize_phi_text(str(exc))[0] if eff_cls == DataClassification.PHI else str(exc)
+            logger.warning("[PROVIDER-FABRIC] %s via %s failed: %s", role.value, cfg.provider, safe_exc_msg)
 
         local = self.get_provider(LOCAL_PROVIDER_NAME)
+        if not bool(getattr(local, "is_local", False)):
+            raise CloudEgressViolationError(
+                f"Local fallback provider '{LOCAL_PROVIDER_NAME}' must report is_local=True"
+            )
         if not allow_fallback or (cfg.provider == LOCAL_PROVIDER_NAME and cfg.model == cfg.local_model):
             raise primary_error  # nothing different to fall back to
 
+        fb_ep = str(getattr(local, "endpoint", "") or getattr(local, "base_url", "") or "")
+        self.egress_enforcer.evaluate(
+            eff_cls,
+            provider_name=LOCAL_PROVIDER_NAME,
+            is_local=True,
+            endpoint=fb_ep,
+            task_id=task_id,
+            stage=f"fallback_pre_dispatch_endpoint:{role.value}",
+            enforce=True,
+        )
         self._enforce_local_policy(
             eff_cls,
             provider_name=LOCAL_PROVIDER_NAME,
@@ -368,6 +421,16 @@ class ProviderRegistry:
             timeout_sec=timeout_sec,
             agent_id=agent_id,
         )
+        fb_res_ep = str(result.details.get("endpoint", "") or fb_ep)
+        self.egress_enforcer.evaluate(
+            eff_cls,
+            provider_name=result.provider,
+            is_local=result.is_local,
+            endpoint=fb_res_ep,
+            task_id=task_id,
+            stage=f"fallback_post_dispatch_endpoint:{role.value}",
+            enforce=True,
+        )
         self._enforce_local_policy(
             eff_cls,
             provider_name=result.provider,
@@ -379,7 +442,10 @@ class ProviderRegistry:
         )
         result.role = role.value
         result.fallback_used = True
-        result.fallback_reason = f"{type(primary_error).__name__}: {primary_error}"
+        raw_fb_reason = f"{type(primary_error).__name__}: {primary_error}"
+        result.fallback_reason = (
+            sanitize_phi_text(raw_fb_reason)[0] if eff_cls == DataClassification.PHI else raw_fb_reason
+        )
         result.details["data_classification"] = eff_cls.value
         self._record(result, task_id)
         return result
@@ -397,7 +463,9 @@ class ProviderRegistry:
     # ── telemetry ──
     def _record(self, result: GenerationResult, task_id: Optional[str]) -> None:
         self.token_ledger.record(result)
-        rec = {"ts": time.time(), "task_id": task_id, **result.telemetry()}
+        rec: Dict[str, Any] = {"ts": time.time(), "task_id": task_id, **result.telemetry()}
+        if result.details.get("data_classification") == DataClassification.PHI.value:
+            rec = sanitize_phi_structure(rec)
         with self._telemetry_lock:
             self.records.append(rec)
             if self.telemetry_path:

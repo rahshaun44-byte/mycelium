@@ -25,6 +25,7 @@ Important scope note:
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -37,6 +38,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from urllib.parse import urlparse
 
 logger = logging.getLogger("qflex.security.data_classification")
 
@@ -61,6 +63,17 @@ class LocalPolicyViolationError(PermissionError):
 
 class ClassificationDowngradeError(PermissionError):
     """Raised on any attempt to downgrade classification below its high-water mark."""
+
+
+class LedgerIntegrityError(ClassificationError):
+    """Raised fail-closed when PHIAuditLedger detects corruption, truncation, or tampering."""
+
+
+STORAGE_ERASURE_LIMITATIONS = (
+    "Software zero-fill + fsync + truncate + unlink clears filesystem blocks and page cache "
+    "for user-space reads, but CANNOT guarantee physical NAND erasure on NVMe/SSD wear-leveling "
+    "(FTL) or journaled ext4 without full-disk encryption (dm-crypt/LUKS) or RAM-backed tmpfs."
+)
 
 
 # ── Classification Levels & Ordering ──────────────────────────────────────────
@@ -201,32 +214,121 @@ def _flatten_to_text(payload: Any) -> str:
         return str(payload)
 
 
+def _atomic_write_json(path: Path, payload: Mapping[str, Any]) -> None:
+    """Atomically persists JSON state with restrictive 0o600 mode and fsync durability."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp_path = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    fd = os.open(str(tmp_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(encoded)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+
+
 # ── Component 4: PHIAuditLedger ───────────────────────────────────────────────
 class PHIAuditLedger:
     """
     Tamper-evident, hash-chained security audit ledger.
     Sanitizes recorded metadata automatically to avoid persisting raw PHI.
+    Tracks monotonic `seq` + external `.anchor.json` tip seal so middle deletions,
+    reordering, tail truncation, and 0-byte wipes are detected fail-closed.
     """
 
     def __init__(self, ledger_path: Path = DEFAULT_PHI_AUDIT_LEDGER_PATH) -> None:
         self.ledger_path = Path(ledger_path).resolve()
+        self.anchor_path = self.ledger_path.with_suffix(self.ledger_path.suffix + ".anchor.json")
         self._lock = threading.Lock()
-        self._last_hash = self._read_tail_hash()
+        self._seq, self._last_hash = self._init_chain_state()
 
-    def _read_tail_hash(self) -> str:
-        if not self.ledger_path.exists() or self.ledger_path.stat().st_size == 0:
-            return GENESIS_PREV_HASH
-        last_line = ""
-        try:
-            with open(self.ledger_path, "r", encoding="utf-8") as f:
-                for line in f:
-                    if line.strip():
-                        last_line = line.strip()
-            if last_line:
-                return str(json.loads(last_line).get("record_hash", GENESIS_PREV_HASH))
-        except Exception:
-            pass
-        return GENESIS_PREV_HASH
+    def _inspect_chain_unlocked(
+        self,
+        *,
+        check_anchor: bool = True,
+        expected_min_seq: Optional[int] = None,
+        expected_tip_hash: Optional[str] = None,
+    ) -> Tuple[bool, int, str, Optional[str]]:
+        exists = self.ledger_path.exists()
+        raw_bytes = self.ledger_path.read_bytes() if exists else b""
+        text = raw_bytes.decode("utf-8", errors="replace") if raw_bytes else ""
+        expected_prev = GENESIS_PREV_HASH
+        count = 0
+
+        if text:
+            for idx, line in enumerate(text.splitlines(), start=1):
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                try:
+                    rec = json.loads(stripped)
+                except Exception as exc:
+                    return False, count, expected_prev, f"Line {idx}: invalid JSON ({exc})"
+                if not isinstance(rec, dict):
+                    return False, count, expected_prev, f"Line {idx}: record must be JSON object"
+                expected_seq = count + 1
+                if "seq" in rec and rec.get("seq") != expected_seq:
+                    return (
+                        False,
+                        count,
+                        expected_prev,
+                        f"Line {idx}: sequence mismatch (expected {expected_seq}, got {rec.get('seq')})",
+                    )
+                actual_hash = rec.get("record_hash")
+                if rec.get("prev_hash") != expected_prev:
+                    return False, count, expected_prev, f"Line {idx}: prev_hash mismatch"
+                body = {k: v for k, v in rec.items() if k != "record_hash"}
+                recomputed = hashlib.sha256(
+                    json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+                ).hexdigest()
+                if actual_hash != recomputed:
+                    return False, count, expected_prev, f"Line {idx}: record_hash mismatch"
+                expected_prev = str(actual_hash)
+                count += 1
+
+        if check_anchor and self.anchor_path.exists():
+            try:
+                anchor = json.loads(self.anchor_path.read_text(encoding="utf-8"))
+                a_seq = int(anchor["seq"])
+                a_tip = str(anchor["tip_hash"])
+                a_sha = str(anchor["ledger_sha256"])
+            except Exception as exc:
+                return False, count, expected_prev, f"Corrupt chain anchor: {exc}"
+            actual_sha = hashlib.sha256(raw_bytes).hexdigest()
+            if a_seq != count or a_tip != expected_prev or a_sha != actual_sha:
+                return (
+                    False,
+                    count,
+                    expected_prev,
+                    f"Truncation or tail tampering vs anchor (anchor seq={a_seq}, actual seq={count})",
+                )
+
+        if expected_min_seq is not None and count < expected_min_seq:
+            return (
+                False,
+                count,
+                expected_prev,
+                f"Ledger truncated below expected_min_seq ({count} < {expected_min_seq})",
+            )
+        if expected_tip_hash is not None and expected_prev != expected_tip_hash:
+            return (
+                False,
+                count,
+                expected_prev,
+                f"Ledger tip hash mismatch (expected {expected_tip_hash}, actual {expected_prev})",
+            )
+        return True, count, expected_prev, None
+
+    def _init_chain_state(self) -> Tuple[int, str]:
+        ok, count, tip_hash, err = self._inspect_chain_unlocked(check_anchor=True)
+        if not ok:
+            logger.error("[PHI-LEDGER] Existing ledger integrity violation on load: %s", err)
+            return -1, f"CORRUPT:{err}"
+        return count, tip_hash
 
     def record_event(
         self,
@@ -244,62 +346,71 @@ class PHIAuditLedger:
     ) -> Dict[str, Any]:
         safe_reason, _ = sanitize_phi_text(reason)
         safe_details = sanitize_phi_structure(details or {})
-        payload = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "event_type": event_type,
-            "task_id": task_id or "unspecified",
-            "stage": stage or "unspecified",
-            "classification": classification.value,
-            "decision": decision,
-            "provider": provider or "",
-            "model": model or "",
-            "target_node": target_node or "",
-            "reason": safe_reason,
-            "details": safe_details,
-        }
         with self._lock:
-            payload["prev_hash"] = self._last_hash
+            ok, count, tip_hash, err = self._inspect_chain_unlocked(check_anchor=True)
+            if not ok or self._seq < 0:
+                raise LedgerIntegrityError(
+                    f"Refusing to append to compromised PHIAuditLedger: {err or self._last_hash}"
+                )
+            self._seq = count
+            self._last_hash = tip_hash
+            next_seq = count + 1
+            payload = {
+                "seq": next_seq,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "event_type": event_type,
+                "task_id": task_id or "unspecified",
+                "stage": stage or "unspecified",
+                "classification": classification.value,
+                "decision": decision,
+                "provider": provider or "",
+                "model": model or "",
+                "target_node": target_node or "",
+                "reason": safe_reason,
+                "details": safe_details,
+                "prev_hash": self._last_hash,
+            }
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
             record_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             record = dict(payload)
             record["record_hash"] = record_hash
 
             self.ledger_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            with open(self.ledger_path, "a", encoding="utf-8") as f:
+            fd = os.open(str(self.ledger_path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(json.dumps(record, sort_keys=True) + "\n")
                 f.flush()
                 os.fsync(f.fileno())
+            self._seq = next_seq
             self._last_hash = record_hash
+
+            ledger_bytes = self.ledger_path.read_bytes()
+            _atomic_write_json(
+                self.anchor_path,
+                {
+                    "seq": self._seq,
+                    "tip_hash": self._last_hash,
+                    "file_size": len(ledger_bytes),
+                    "ledger_sha256": hashlib.sha256(ledger_bytes).hexdigest(),
+                },
+            )
             return record
 
-    def verify_chain_integrity(self) -> Tuple[bool, int, Optional[str]]:
-        """Verifies prev_hash links and SHA-256 record hashes from genesis to tip."""
+    def verify_chain_integrity(
+        self,
+        *,
+        check_anchor: bool = True,
+        expected_min_seq: Optional[int] = None,
+        expected_tip_hash: Optional[str] = None,
+    ) -> Tuple[bool, int, Optional[str]]:
+        """Verifies seq order, prev_hash links, SHA-256 record hashes, and chain tip anchor."""
         with self._lock:
-            if not self.ledger_path.exists() or self.ledger_path.stat().st_size == 0:
-                return True, 0, None
-            expected_prev = GENESIS_PREV_HASH
-            count = 0
-            with open(self.ledger_path, "r", encoding="utf-8") as f:
-                for idx, line in enumerate(f, start=1):
-                    stripped = line.strip()
-                    if not stripped:
-                        continue
-                    try:
-                        rec = json.loads(stripped)
-                    except Exception as exc:
-                        return False, count, f"Line {idx}: invalid JSON ({exc})"
-                    actual_hash = rec.get("record_hash")
-                    if rec.get("prev_hash") != expected_prev:
-                        return False, count, f"Line {idx}: prev_hash mismatch"
-                    body = {k: v for k, v in rec.items() if k != "record_hash"}
-                    recomputed = hashlib.sha256(
-                        json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
-                    ).hexdigest()
-                    if actual_hash != recomputed:
-                        return False, count, f"Line {idx}: record_hash mismatch"
-                    expected_prev = actual_hash
-                    count += 1
-            return True, count, None
+            ok, count, _tip, err = self._inspect_chain_unlocked(
+                check_anchor=check_anchor,
+                expected_min_seq=expected_min_seq,
+                expected_tip_hash=expected_tip_hash,
+            )
+            return ok, count, err
 
 
 # ── Component 1: DataClassificationGuard & Lifecycle Tracker ──────────────────
@@ -420,6 +531,8 @@ class LifecycleClassificationTracker:
     Follows a single task/data stream across its full lifecycle (prompts, code,
     tests, tracebacks, Athena retrieval, embeddings, shared memory, logs, backups).
     Classification is strictly monotonic: a model or stage can NEVER downgrade PHI.
+    Optional `state_path` persists sealed high-water classification across process restarts;
+    tampering or corruption in persisted state fails closed to PHI.
     """
 
     def __init__(
@@ -429,10 +542,12 @@ class LifecycleClassificationTracker:
         guard: DataClassificationGuard,
         initial_classification: Optional[Any] = None,
         audit_ledger: Optional[PHIAuditLedger] = None,
+        state_path: Optional[Path] = None,
     ) -> None:
         self.task_id = task_id
         self.guard = guard
         self.audit_ledger = audit_ledger or guard.audit_ledger
+        self.state_path = Path(state_path).resolve() if state_path is not None else None
         init_res = guard.classify(
             "",
             declared_classification=initial_classification,
@@ -442,6 +557,60 @@ class LifecycleClassificationTracker:
         self.classification: DataClassification = init_res.classification
         self.downgrade_attempts: int = 0
         self.stage_history: List[Dict[str, Any]] = []
+        if self.state_path is not None:
+            self._load_persisted_state()
+            self._save_persisted_state()
+
+    @staticmethod
+    def _compute_state_digest(body: Mapping[str, Any]) -> str:
+        return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    def _load_persisted_state(self) -> None:
+        if self.state_path is None or not self.state_path.exists():
+            return
+        try:
+            raw = json.loads(self.state_path.read_text(encoding="utf-8"))
+            body = {
+                "task_id": raw["task_id"],
+                "classification": raw["classification"],
+                "downgrade_attempts": int(raw.get("downgrade_attempts", 0)),
+                "stage_history": list(raw.get("stage_history", [])),
+            }
+            if raw.get("state_sha256") != self._compute_state_digest(body) or body["task_id"] != self.task_id:
+                raise ValueError("Persisted classification state digest or task_id mismatch")
+            persisted_cls, uncertain, _ = parse_classification(body["classification"], fail_closed_to=DataClassification.PHI)
+            if uncertain:
+                persisted_cls = DataClassification.PHI
+            self.classification = max_classification(self.classification, persisted_cls)
+            self.downgrade_attempts = max(self.downgrade_attempts, body["downgrade_attempts"])
+            if not self.stage_history:
+                self.stage_history = body["stage_history"]
+        except Exception as exc:
+            logger.error("[PHI-GUARD] Tampered/corrupt persisted state for %s (%s); failing closed to PHI", self.task_id, exc)
+            self.classification = DataClassification.PHI
+            self.downgrade_attempts += 1
+            if self.audit_ledger is not None:
+                self.audit_ledger.record_event(
+                    event_type="STATE_TAMPER_FAIL_CLOSED",
+                    classification=DataClassification.PHI,
+                    decision="ESCALATED_PHI",
+                    task_id=self.task_id,
+                    stage="process_restart_reload",
+                    reason=f"Corrupt or tampered classification state failed closed to PHI: {exc}",
+                )
+
+    def _save_persisted_state(self) -> None:
+        if self.state_path is None:
+            return
+        body = {
+            "task_id": self.task_id,
+            "classification": self.classification.value,
+            "downgrade_attempts": self.downgrade_attempts,
+            "stage_history": self.stage_history[-64:],
+        }
+        sealed = dict(body)
+        sealed["state_sha256"] = self._compute_state_digest(body)
+        _atomic_write_json(self.state_path, sealed)
 
     def record_stage(
         self,
@@ -473,6 +642,7 @@ class LifecycleClassificationTracker:
                         reason=msg,
                         details={"actor": actor, "attempted": requested.value},
                     )
+                self._save_persisted_state()
                 if raise_on_downgrade:
                     raise ClassificationDowngradeError(msg)
 
@@ -496,6 +666,7 @@ class LifecycleClassificationTracker:
             "uncertain": res.uncertain,
             "ts": time.time(),
         })
+        self._save_persisted_state()
         return self.classification
 
     def attempt_downgrade(self, target_classification: Any, *, actor: str = "model") -> None:
@@ -523,12 +694,26 @@ class EgressDecision:
 def _is_loopback_or_mesh_local(endpoint: str) -> bool:
     if not endpoint:
         return True
-    low = endpoint.strip().lower()
-    if any(h in low for h in ("127.0.0.1", "localhost", "::1", "qfx-yoga", "g6pro")):
+    raw = endpoint.strip()
+    if "://" not in raw:
+        raw = f"http://{raw}"
+    try:
+        parsed = urlparse(raw)
+        host = (parsed.hostname or "").strip().lower().rstrip(".")
+    except Exception:
+        return False
+    if not host:
+        return False
+    if host in ("localhost", "qfx-yoga", "g6pro", "100.72.3.123", "100.110.134.92"):
         return True
-    if any(ip in low for ip in ("100.72.3.123", "100.110.134.92", "192.168.")):
-        return True
-    return False
+    try:
+        ip = ipaddress.ip_address(host)
+        return ip.is_loopback or (
+            ip in ipaddress.ip_network("192.168.0.0/16")
+            or str(ip) in ("100.72.3.123", "100.110.134.92")
+        )
+    except ValueError:
+        return False
 
 
 class EgressPolicyEnforcer:
@@ -582,9 +767,12 @@ class EgressPolicyEnforcer:
                 and self._cloud_egress_opt_in()
             )
         )
+        effective_endpoint = endpoint or (
+            os.environ.get("OLLAMA_HOST", "") if (is_local and provider_name.strip().lower() == "ollama") else ""
+        )
 
         # Any local provider must actually resolve to local / customer-controlled endpoints
-        if is_local and _is_loopback_or_mesh_local(endpoint):
+        if is_local and _is_loopback_or_mesh_local(effective_endpoint):
             dec = EgressDecision(
                 allowed=True,
                 classification=classification,
@@ -796,6 +984,8 @@ class DataRetentionController:
     """
     Enforces customer-defined retention windows and secure deletion across
     worktrees, backups, embeddings, logs, and shared-memory entries.
+    Persists artifact metadata when `manifest_path` is provided so retention
+    schedules and PHI designations survive process restarts.
     """
 
     def __init__(
@@ -806,6 +996,7 @@ class DataRetentionController:
         purge_phi_scratch_on_completion: bool = False,
         audit_ledger: Optional[PHIAuditLedger] = None,
         guard: Optional[DataClassificationGuard] = None,
+        manifest_path: Optional[Path] = None,
     ) -> None:
         self.retention_seconds: Dict[DataClassification, float] = dict(DEFAULT_RETENTION_SECONDS)
         if retention_seconds:
@@ -814,7 +1005,62 @@ class DataRetentionController:
         self.purge_phi_scratch_on_completion = purge_phi_scratch_on_completion
         self.audit_ledger = audit_ledger
         self.guard = guard or DataClassificationGuard(audit_ledger=audit_ledger)
+        self.manifest_path = Path(manifest_path).resolve() if manifest_path is not None else None
         self._artifacts: Dict[str, TrackedArtifact] = {}
+        if self.manifest_path is not None:
+            self._load_manifest()
+
+    @staticmethod
+    def _manifest_digest(items: Mapping[str, Any]) -> str:
+        return hashlib.sha256(json.dumps(items, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    def _load_manifest(self) -> None:
+        if self.manifest_path is None or not self.manifest_path.exists():
+            return
+        try:
+            raw = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+            items = raw.get("artifacts", {})
+            if raw.get("manifest_sha256") != self._manifest_digest(items):
+                raise ValueError("Retention manifest integrity digest mismatch")
+            for art_id, entry in items.items():
+                cls, _, _ = parse_classification(entry["classification"], fail_closed_to=DataClassification.PHI)
+                self._artifacts[art_id] = TrackedArtifact(
+                    artifact_id=str(entry["artifact_id"]),
+                    path=Path(entry["path"]) if entry.get("path") else None,
+                    classification=cls,
+                    kind=str(entry["kind"]),
+                    created_at=float(entry["created_at"]),
+                    expires_at=float(entry["expires_at"]),
+                    purged=bool(entry.get("purged", False)),
+                    purged_at=float(entry["purged_at"]) if entry.get("purged_at") is not None else None,
+                    memory_key=entry.get("memory_key"),
+                )
+        except Exception as exc:
+            raise LedgerIntegrityError(f"Failed loading retention manifest '{self.manifest_path}': {exc}") from exc
+
+    def _save_manifest(self) -> None:
+        if self.manifest_path is None:
+            return
+        items: Dict[str, Any] = {}
+        for art_id, art in self._artifacts.items():
+            items[art_id] = {
+                "artifact_id": art.artifact_id,
+                "path": str(art.path) if art.path is not None else None,
+                "classification": art.classification.value,
+                "kind": art.kind,
+                "created_at": art.created_at,
+                "expires_at": art.expires_at,
+                "purged": art.purged,
+                "purged_at": art.purged_at,
+                "memory_key": art.memory_key,
+            }
+        _atomic_write_json(
+            self.manifest_path,
+            {
+                "artifacts": items,
+                "manifest_sha256": self._manifest_digest(items),
+            },
+        )
 
     def register_artifact(
         self,
@@ -845,6 +1091,7 @@ class DataRetentionController:
             memory_key=memory_key,
         )
         self._artifacts[artifact_id] = art
+        self._save_manifest()
         return art
 
     def validate_backup_artifact(
@@ -905,12 +1152,24 @@ class DataRetentionController:
 
     @staticmethod
     def _zero_file(file_path: Path) -> None:
+        """
+        Best-effort zero-fill + flush + os.fsync + truncate before unlink.
+        Note: On journaled ext4 / NVMe SSDs with FTL wear-leveling, physical NAND blocks
+        previously holding data may persist until trimmed or hardware-erased unless backed
+        by dm-crypt/LUKS or RAM-only tmpfs.
+        """
         if file_path.is_file() and not file_path.is_symlink():
             try:
                 size = file_path.stat().st_size
                 with open(file_path, "r+b") as f:
-                    f.write(b"\x00" * size)
+                    if size > 0:
+                        f.write(b"\x00" * size)
+                        f.flush()
+                        os.fsync(f.fileno())
+                    f.seek(0)
+                    f.truncate(0)
                     f.flush()
+                    os.fsync(f.fileno())
             except Exception:
                 pass
 
@@ -926,6 +1185,17 @@ class DataRetentionController:
             if self.secure_wipe_before_unlink:
                 self._zero_file(target)
             target.unlink(missing_ok=True)
+
+    def cleanup_worktree_caches(self, worktree_path: Path) -> int:
+        """Removes pytest/python cache directories inside a worktree so synthetic PHI literals cannot linger."""
+        removed = 0
+        if not worktree_path.exists():
+            return 0
+        for cache_name in (".pytest_cache", "__pycache__"):
+            for p in list(worktree_path.rglob(cache_name)):
+                self._wipe_path(p)
+                removed += 1
+        return removed
 
     def purge_expired(
         self,
@@ -955,7 +1225,40 @@ class DataRetentionController:
                         stage=art.kind,
                         reason=f"Retention TTL expired for {art.kind} ({art.classification.value})",
                     )
+        if purged_ids:
+            self._save_manifest()
         return purged_ids
 
     def list_active(self) -> List[TrackedArtifact]:
         return [a for a in self._artifacts.values() if not a.purged]
+
+    @staticmethod
+    def scan_tree_for_raw_phi(
+        root: Path,
+        *,
+        forbidden_literals: Sequence[str] = (),
+        skip_dirs: Sequence[str] = (),
+    ) -> List[Dict[str, str]]:
+        """Scans all readable files under `root` for raw PHI patterns or forbidden synthetic markers."""
+        findings: List[Dict[str, str]] = []
+        if not root.exists():
+            return findings
+        targets = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file() and not p.is_symlink()]
+        skip_set = set(skip_dirs)
+        for path in targets:
+            if skip_set and any(part in skip_set for part in path.parts):
+                continue
+            try:
+                raw_bytes = path.read_bytes()
+            except Exception:
+                continue
+            text = raw_bytes.decode("utf-8", errors="ignore")
+            _, hits = sanitize_phi_text(text)
+            if hits > 0:
+                findings.append({"path": str(path), "reason": f"sanitize_phi_text detected {hits} PHI/secret token(s)"})
+                continue
+            for literal in forbidden_literals:
+                if literal and literal in text:
+                    findings.append({"path": str(path), "reason": f"Matched forbidden synthetic PHI literal"})
+                    break
+        return findings

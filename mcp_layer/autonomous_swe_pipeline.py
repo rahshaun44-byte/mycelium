@@ -190,6 +190,7 @@ class AutonomousSWEPipeline:
         egress_enforcer: Optional[EgressPolicyEnforcer] = None,
         local_model_policy: Optional[LocalModelPolicy] = None,
         retention_controller: Optional[DataRetentionController] = None,
+        classification_state_dir: Optional[Path] = None,
     ) -> None:
         self.router = router or mesh_router
         self.workspace_root = workspace_root.resolve()
@@ -198,6 +199,12 @@ class AutonomousSWEPipeline:
         self.memory = memory or shared_working_memory
         self.ast_guard = ast_guard_inst or ast_guard
         self.reference_oracle = reference_oracle_inst or reference_oracle
+        self.audit_log = Path(audit_log)
+        self.classification_state_dir = (
+            Path(classification_state_dir)
+            if classification_state_dir is not None
+            else self.audit_log.parent / f"{self.audit_log.stem}_classification_state"
+        )
         if provider_registry is not None:
             self.provider_registry = provider_registry
             self.phi_ledger = phi_ledger or self.provider_registry.phi_audit_ledger
@@ -221,13 +228,13 @@ class AutonomousSWEPipeline:
         self.retention_controller = retention_controller or DataRetentionController(
             audit_ledger=self.phi_ledger,
             guard=self.data_guard,
+            manifest_path=self.audit_log.parent / f"{self.audit_log.stem}_retention_manifest.json",
         )
         self.oracle_auditor = oracle_auditor or OracleAuditor(
             provider_registry=self.provider_registry,
             reference_oracle_inst=self.reference_oracle,
             ast_guard_inst=self.ast_guard,
         )
-        self.audit_log = audit_log
 
     def diagnose_test_failure(
         self,
@@ -381,6 +388,28 @@ class AutonomousSWEPipeline:
             return bool(self.egress_enforcer.allow_internal_cloud)
         return True
 
+    def _purge_phi_scratch(self, clean_task_id: str, wt_path: Optional[Path]) -> None:
+        if wt_path is not None:
+            self.retention_controller.cleanup_worktree_caches(wt_path)
+            self.retention_controller.register_artifact(
+                artifact_id=f"wt::{clean_task_id}",
+                classification=DataClassification.PHI,
+                kind="worktree",
+                path=wt_path,
+                ttl_override_sec=0.0,
+            )
+        self.retention_controller.register_artifact(
+            artifact_id=f"mem::{clean_task_id}::plan",
+            classification=DataClassification.PHI,
+            kind="shared_memory",
+            memory_key=f"swe::{clean_task_id}::plan",
+            ttl_override_sec=0.0,
+        )
+        self.retention_controller.purge_expired(
+            now=time.time() + 1.0,
+            memory_purge_fn=lambda k: self.memory._store.pop(k, None) if hasattr(self.memory, "_store") else None,
+        )
+
     def _abort_report(
         self,
         *,
@@ -402,6 +431,18 @@ class AutonomousSWEPipeline:
         eval_model, eval_node = self._evaluator_identity()
         safe_directive, d_hits = self._sanitize_if_phi(directive, data_classification)
         safe_summary, s_hits = self._sanitize_if_phi(summary, data_classification)
+        safe_oracle_audit = (
+            sanitize_phi_structure(oracle_audit)
+            if (oracle_audit is not None and data_classification == DataClassification.PHI.value)
+            else oracle_audit
+        )
+        safe_tel = (
+            sanitize_phi_structure(provider_telemetry or {})
+            if data_classification == DataClassification.PHI.value
+            else (provider_telemetry or {})
+        )
+        if data_classification == DataClassification.PHI.value and self.retention_controller.purge_phi_scratch_on_completion:
+            self._purge_phi_scratch(task_id, Path(worktree_path) if worktree_path else None)
         return SWEPipelineReport(
             task_id=task_id,
             directive=safe_directive,
@@ -422,8 +463,8 @@ class AutonomousSWEPipeline:
             ast_guarded=ast_guarded,
             oracle_prevalidated=oracle_prevalidated,
             oracle_verdict=oracle_verdict,
-            oracle_audit=oracle_audit,
-            provider_telemetry=provider_telemetry or {},
+            oracle_audit=safe_oracle_audit,
+            provider_telemetry=safe_tel,
             data_classification=data_classification,
             downgrade_attempts_blocked=downgrade_attempts_blocked,
             phi_redactions_applied=phi_redactions_applied + d_hits + s_hits,
@@ -444,12 +485,14 @@ class AutonomousSWEPipeline:
         clean_task_id = "".join(c for c in task_id if c.isalnum() or c in ("-", "_"))
         tracker: Optional[LifecycleClassificationTracker] = None
         redaction_state: Dict[str, int] = {"count": 0}
+        wt_ref: Dict[str, Optional[Path]] = {"path": None}
         try:
             tracker = LifecycleClassificationTracker(
                 task_id=clean_task_id,
                 guard=self.data_guard,
                 initial_classification=data_classification,
                 audit_ledger=self.phi_ledger,
+                state_path=self.classification_state_dir / f"{clean_task_id}.json",
             )
             tracker.record_stage(
                 "ingress",
@@ -468,16 +511,20 @@ class AutonomousSWEPipeline:
                 t0=t0,
                 tracker=tracker,
                 redaction_state=redaction_state,
+                wt_ref=wt_ref,
             )
         except Exception as exc:
             cls_val = tracker.classification.value if tracker is not None else DataClassification.PHI.value
             downgrades = tracker.downgrade_attempts if tracker is not None else 0
             safe_exc, _ = self._sanitize_if_phi(str(exc), cls_val)
             logger.error("[SWE-PIPELINE] Execution failed for task %s: %s", clean_task_id, safe_exc)
+            wt_str = str(wt_ref["path"]) if wt_ref["path"] is not None else ""
+            if cls_val == DataClassification.PHI.value and wt_ref["path"] is not None:
+                self.retention_controller.cleanup_worktree_caches(wt_ref["path"])
             return self._abort_report(
                 task_id=clean_task_id,
                 directive=directive,
-                worktree_path="",
+                worktree_path=wt_str,
                 branch_name="",
                 summary=f"Task aborted: {safe_exc}",
                 t0=t0,
@@ -508,12 +555,14 @@ class AutonomousSWEPipeline:
         t0: float,
         tracker: Optional[LifecycleClassificationTracker] = None,
         redaction_state: Optional[Dict[str, int]] = None,
+        wt_ref: Optional[Dict[str, Optional[Path]]] = None,
     ) -> SWEPipelineReport:
         if tracker is None:
             tracker = LifecycleClassificationTracker(
                 task_id=clean_task_id,
                 guard=self.data_guard,
                 audit_ledger=self.phi_ledger,
+                state_path=self.classification_state_dir / f"{clean_task_id}.json",
             )
             tracker.record_stage("ingress", directive, actor="user")
         if redaction_state is None:
@@ -563,6 +612,8 @@ class AutonomousSWEPipeline:
         logger.info("[SWE-PIPELINE] Provisioning isolated worktree for task %s (%s)...", clean_task_id, component_name)
         wt_info = self.tx_manager.create_worktree(clean_task_id)
         wt_path = Path(wt_info["worktree_path"])
+        if wt_ref is not None:
+            wt_ref["path"] = wt_path
         branch_name = wt_info["branch"]
         self.retention_controller.register_artifact(
             artifact_id=f"wt::{clean_task_id}",
@@ -872,14 +923,19 @@ class AutonomousSWEPipeline:
         tests_passed = False
         rework_count = 0
 
-        cmd = test_command or [
+        default_cmd = [
             "/home/quant/mycelium/venv/bin/python3", "-m", "pytest", str(test_file_path.relative_to(wt_path))
         ]
+        if tracker.classification == DataClassification.PHI:
+            default_cmd.extend(["-p", "no:cacheprovider"])
+        cmd = test_command or default_cmd
 
         while rework_count <= max_rework_attempts:
             t_test_0 = time.monotonic()
             test_run = self.tx_manager.run_isolated_tests(task_id=clean_task_id, test_command=cmd, timeout_sec=20)
             t_test_dt = round((time.monotonic() - t_test_0) * 1000.0, 2)
+            if tracker.classification == DataClassification.PHI:
+                self.retention_controller.cleanup_worktree_caches(wt_path)
 
             if test_run.get("status") == "PASSED":
                 tests_passed = True
@@ -1027,7 +1083,7 @@ class AutonomousSWEPipeline:
         tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
         tel_state["downgrade_attempts_blocked"] = tracker.downgrade_attempts
 
-        # Step 7: Controlled Git Commit & Audit Recording
+        # Step 7: Controlled Git Commit & Pre-Commit Raw PHI Gate
         safe_directive, c_dir_final = self._sanitize_if_phi(directive, tracker.classification)
         redaction_state["count"] += c_dir_final
         self.retention_controller.register_artifact(
@@ -1043,8 +1099,43 @@ class AutonomousSWEPipeline:
             memory_key=f"swe::{clean_task_id}::plan",
         )
 
+        _, code_phi_hits = sanitize_phi_text(current_code)
+        _, test_phi_hits = sanitize_phi_text(current_test)
+        _, msg_phi_hits = sanitize_phi_text(safe_directive)
+        wt_phi_findings = (
+            DataRetentionController.scan_tree_for_raw_phi(wt_path, skip_dirs=(".git",))
+            if tracker.classification == DataClassification.PHI
+            else []
+        )
+        raw_phi_in_commit = (code_phi_hits + test_phi_hits + msg_phi_hits) > 0 or len(wt_phi_findings) > 0
+
         commit_hash = None
-        if tests_passed and verdict.verified:
+        if raw_phi_in_commit:
+            redaction_state["count"] += code_phi_hits + test_phi_hits
+            if tracker.classification != DataClassification.PHI:
+                tracker.record_stage("pre_commit_phi_gate", f"{current_code}\n{current_test}", actor="pre_commit_gate")
+            block_reason = "Refused git commit: raw PHI tokens detected in generated code, tests, or worktree scratch"
+            logger.error("[SWE-PIPELINE] %s for task %s", block_reason, clean_task_id)
+            if self.phi_ledger is not None:
+                self.phi_ledger.record_event(
+                    event_type="PHI_GIT_COMMIT_BLOCKED",
+                    classification=tracker.classification,
+                    decision="DENIED",
+                    task_id=clean_task_id,
+                    stage="git_commit",
+                    reason=block_reason,
+                    details={"code_hits": code_phi_hits, "test_hits": test_phi_hits, "wt_findings": len(wt_phi_findings)},
+                )
+            verdict.verified = False
+            verdict.score = 0.0
+            verdict.summary = block_reason
+            self._purge_phi_scratch(clean_task_id, wt_path)
+            if hasattr(self.tx_manager, "remove_worktree"):
+                try:
+                    self.tx_manager.remove_worktree(clean_task_id, force=True)
+                except Exception:
+                    pass
+        elif tests_passed and verdict.verified:
             commit_res = self.tx_manager.commit_worktree(
                 task_id=clean_task_id,
                 commit_message=f"feat({clean_task_id}): {safe_directive} [automated verified]",
@@ -1052,6 +1143,11 @@ class AutonomousSWEPipeline:
             )
             if commit_res.get("status") == "COMMITTED":
                 commit_hash = commit_res.get("commit_sha") or commit_res.get("commit_hash")
+
+        oracle_audit_dict = audit_res.to_dict()
+        if tracker.classification == DataClassification.PHI:
+            tel_state = sanitize_phi_structure(tel_state)
+            oracle_audit_dict = sanitize_phi_structure(oracle_audit_dict)
 
         tracker.record_stage("audit_log", directive, actor="audit_logger")
         dt_total = round((time.monotonic() - t0) * 1000.0, 2)
@@ -1070,7 +1166,7 @@ class AutonomousSWEPipeline:
             ast_guarded=True,
             oracle_prevalidated=oracle_validated,
             oracle_verdict=audit_res.verdict.value,
-            oracle_audit=audit_res.to_dict(),
+            oracle_audit=oracle_audit_dict,
             provider_telemetry=tel_state,
             data_classification=tracker.classification.value,
             downgrade_attempts_blocked=tracker.downgrade_attempts,
@@ -1108,24 +1204,7 @@ class AutonomousSWEPipeline:
         self._append_to_audit_log(audit_entry)
 
         if self.retention_controller.purge_phi_scratch_on_completion and tracker.classification == DataClassification.PHI:
-            self.retention_controller.register_artifact(
-                artifact_id=f"wt::{clean_task_id}",
-                classification=tracker.classification,
-                kind="worktree",
-                path=wt_path,
-                ttl_override_sec=0.0,
-            )
-            self.retention_controller.register_artifact(
-                artifact_id=f"mem::{clean_task_id}::plan",
-                classification=tracker.classification,
-                kind="shared_memory",
-                memory_key=f"swe::{clean_task_id}::plan",
-                ttl_override_sec=0.0,
-            )
-            self.retention_controller.purge_expired(
-                now=time.time() + 1.0,
-                memory_purge_fn=lambda k: self.memory._store.pop(k, None) if hasattr(self.memory, "_store") else None,
-            )
+            self._purge_phi_scratch(clean_task_id, wt_path)
 
         return report
 
