@@ -129,7 +129,7 @@ household_private/
 /agent/
 /CLAUDE.md
 /amara/
-/mcp_layer/
+# /mcp_layer/ selectively un-ignored for v3.4/v3.5 verification & provider provenance
 /modelfiles/
 /models/
 /n8n_workflows/
