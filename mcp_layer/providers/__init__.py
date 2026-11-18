@@ -19,11 +19,15 @@ from mcp_layer.providers.base import (
     RetryPolicy,
     TokenLedger,
 )
+from mcp_layer.providers.oracle_auditor import OracleAuditor, OracleAuditResult, OracleVerdict
 from mcp_layer.providers.provider_registry import ProviderRegistry, RoleConfig, load_role_configs
 
 __all__ = [
     "GenerationResult",
     "LLMProvider",
+    "OracleAuditResult",
+    "OracleAuditor",
+    "OracleVerdict",
     "ProviderAuthError",
     "ProviderBadRequestError",
     "ProviderConfigError",

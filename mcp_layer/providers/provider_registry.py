@@ -22,6 +22,7 @@ LLM roles and never pass through this registry.
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import os
@@ -29,7 +30,7 @@ import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from mcp_layer.providers.base import (
     GenerationResult,
@@ -163,6 +164,32 @@ class ProviderRegistry:
         return name == LOCAL_PROVIDER_NAME
 
     # ── generation ──
+    @staticmethod
+    async def _invoke_provider(
+        provider: LLMProvider,
+        prompt: str,
+        system: str,
+        temperature: float,
+        *,
+        model: Optional[str],
+        max_tokens: int,
+        timeout_sec: Optional[float],
+        agent_id: Optional[str],
+    ) -> GenerationResult:
+        kwargs: Dict[str, Any] = {
+            "model": model,
+            "max_tokens": max_tokens,
+            "timeout_sec": timeout_sec,
+        }
+        if agent_id is not None:
+            try:
+                params = inspect.signature(provider.generate).parameters
+                if "agent_id" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                    kwargs["agent_id"] = agent_id
+            except (TypeError, ValueError):
+                pass
+        return await provider.generate(prompt, system, temperature, **kwargs)
+
     async def generate_for_role(
         self,
         role: ProviderRole,
@@ -174,6 +201,7 @@ class ProviderRegistry:
         timeout_sec: Optional[float] = None,
         task_id: Optional[str] = None,
         allow_fallback: bool = True,
+        agent_id: Optional[str] = None,
     ) -> GenerationResult:
         cfg = self.role_configs[role]
 
@@ -183,8 +211,15 @@ class ProviderRegistry:
         primary_error: Optional[ProviderError] = None
         try:
             provider = self.get_provider(cfg.provider)
-            result = await provider.generate(
-                prompt, system, temperature, model=cfg.model, max_tokens=max_tokens, timeout_sec=timeout_sec
+            result = await self._invoke_provider(
+                provider,
+                prompt,
+                system,
+                temperature,
+                model=cfg.model,
+                max_tokens=max_tokens,
+                timeout_sec=timeout_sec,
+                agent_id=agent_id,
             )
             result.role = role.value
             self._record(result, task_id)
@@ -199,8 +234,15 @@ class ProviderRegistry:
         if not allow_fallback or (cfg.provider == LOCAL_PROVIDER_NAME and cfg.model == cfg.local_model):
             raise primary_error  # nothing different to fall back to
 
-        result = await local.generate(
-            prompt, system, temperature, model=cfg.local_model, max_tokens=max_tokens, timeout_sec=timeout_sec
+        result = await self._invoke_provider(
+            local,
+            prompt,
+            system,
+            temperature,
+            model=cfg.local_model,
+            max_tokens=max_tokens,
+            timeout_sec=timeout_sec,
+            agent_id=agent_id,
         )
         result.role = role.value
         result.fallback_used = True

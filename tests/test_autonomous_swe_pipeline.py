@@ -132,11 +132,16 @@ async def test_swe_pipeline_rework_loop_recovers(tmp_path, mock_tx_manager):
     mock_router = MagicMock()
 
     async def mock_dispatch(agent_id, prompt, priority, requested_model, system_prompt=None, timeout_sec=None):
+        resp = (
+            "def test_token_bucket(): assert True"
+            if "qwen_test" in agent_id
+            else "def token_bucket(): return True"
+        )
         return InferenceResult(
             status="OK",
             target_node="g6pro" if "qwen" in agent_id else "qfx-yoga",
             model=requested_model or "default",
-            response_text="def token_bucket(): return True",
+            response_text=resp,
             latency_ms=10.0,
             tokens_evaluated=15,
             eval_duration_ms=5.0,

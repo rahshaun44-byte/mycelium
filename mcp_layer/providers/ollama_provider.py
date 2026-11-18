@@ -68,7 +68,9 @@ class OllamaProvider:
     def _priority_for(model: str) -> Any:
         from mcp_layer.dispatcher import WorkloadPriority
 
-        # Same pinning rule as v3.4: 7B/Amara never routed to g6pro (8 GB).
+        # Preserve Athena routing on qfx-yoga and 7B/Amara pinning (never thrash g6pro 8 GB).
+        if "athena" in model.lower():
+            return WorkloadPriority.ATHENA_RAG
         return WorkloadPriority.AGENT_EXECUTION if _is_heavy_model(model) else WorkloadPriority.INTERACTIVE_IDE
 
     async def generate(
