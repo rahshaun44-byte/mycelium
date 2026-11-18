@@ -41,6 +41,16 @@ from mcp_layer.providers.base import (
     ProviderRole,
     TokenLedger,
 )
+from mcp_layer.security.data_classification_guard import (
+    CloudEgressViolationError,
+    DataClassification,
+    DataClassificationGuard,
+    EgressPolicyEnforcer,
+    LifecycleClassificationTracker,
+    LocalModelPolicy,
+    LocalPolicyViolationError,
+    PHIAuditLedger,
+)
 
 logger = logging.getLogger("qflex.providers.registry")
 
@@ -115,6 +125,11 @@ class ProviderRegistry:
         providers: Optional[Dict[str, LLMProvider]] = None,
         factories: Optional[Dict[str, ProviderFactory]] = None,
         telemetry_path: Optional[Path] = None,
+        phi_audit_ledger: Optional[PHIAuditLedger] = None,
+        classification_guard: Optional[DataClassificationGuard] = None,
+        egress_enforcer: Optional[EgressPolicyEnforcer] = None,
+        local_model_policy: Optional[LocalModelPolicy] = None,
+        enforce_local_policy_always: bool = False,
     ) -> None:
         self.role_configs = role_configs if role_configs is not None else load_role_configs()
         self._providers: Dict[str, LLMProvider] = dict(providers or {})
@@ -123,6 +138,11 @@ class ProviderRegistry:
         self.telemetry_path = telemetry_path
         self._telemetry_lock = threading.Lock()
         self.records: List[Dict[str, object]] = []
+        self.phi_audit_ledger = phi_audit_ledger or PHIAuditLedger()
+        self.classification_guard = classification_guard or DataClassificationGuard(audit_ledger=self.phi_audit_ledger)
+        self.egress_enforcer = egress_enforcer or EgressPolicyEnforcer(audit_ledger=self.phi_audit_ledger)
+        self.local_model_policy = local_model_policy or LocalModelPolicy(audit_ledger=self.phi_audit_ledger)
+        self.enforce_local_policy_always = enforce_local_policy_always
 
     # ── provider instances ──
     def get_provider(self, name: str) -> LLMProvider:
@@ -190,6 +210,54 @@ class ProviderRegistry:
                 pass
         return await provider.generate(prompt, system, temperature, **kwargs)
 
+    def _resolve_request_classification(
+        self,
+        *,
+        role: ProviderRole,
+        prompt: str,
+        system: str,
+        task_id: Optional[str],
+        classification_context: Optional[LifecycleClassificationTracker],
+        declared_classification: Optional[Any],
+    ) -> DataClassification:
+        combined = f"{system}\n{prompt}" if system else prompt
+        if classification_context is not None:
+            return classification_context.record_stage(
+                f"model_request:{role.value}",
+                combined,
+                declared_classification=declared_classification,
+                actor=f"role:{role.value}",
+            )
+        return self.classification_guard.classify(
+            combined,
+            declared_classification=declared_classification,
+            stage=f"model_request:{role.value}",
+            task_id=task_id,
+        ).classification
+
+    def _enforce_local_policy(
+        self,
+        eff_cls: DataClassification,
+        *,
+        provider_name: str,
+        is_local: bool,
+        model_name: str,
+        target_node: Optional[str],
+        task_id: Optional[str],
+        stage: str,
+    ) -> None:
+        if eff_cls in (DataClassification.PHI, DataClassification.CONFIDENTIAL) or self.enforce_local_policy_always:
+            self.local_model_policy.validate(
+                eff_cls,
+                provider_name=provider_name,
+                is_local=is_local,
+                model_name=model_name,
+                target_node=target_node,
+                task_id=task_id,
+                stage=stage,
+                enforce=True,
+            )
+
     async def generate_for_role(
         self,
         role: ProviderRole,
@@ -202,11 +270,45 @@ class ProviderRegistry:
         task_id: Optional[str] = None,
         allow_fallback: bool = True,
         agent_id: Optional[str] = None,
+        classification_context: Optional[LifecycleClassificationTracker] = None,
+        declared_classification: Optional[Any] = None,
     ) -> GenerationResult:
         cfg = self.role_configs[role]
 
         if role is ProviderRole.VERIFICATION and not self._is_local_name(cfg.provider):
             raise ProviderConfigError("I1: verification role refuses non-local provider", provider=cfg.provider)
+
+        eff_cls = self._resolve_request_classification(
+            role=role,
+            prompt=prompt,
+            system=system,
+            task_id=task_id,
+            classification_context=classification_context,
+            declared_classification=declared_classification,
+        )
+        is_primary_local = self._is_local_name(cfg.provider)
+
+        # Enforce cloud egress restriction before touching non-local providers for regulated tiers
+        if not is_primary_local and eff_cls != DataClassification.PUBLIC:
+            self.egress_enforcer.evaluate(
+                eff_cls,
+                provider_name=cfg.provider,
+                is_local=False,
+                task_id=task_id,
+                stage=f"model_request:{role.value}",
+                enforce=True,
+            )
+
+        if is_primary_local:
+            self._enforce_local_policy(
+                eff_cls,
+                provider_name=cfg.provider,
+                is_local=True,
+                model_name=cfg.model or cfg.local_model,
+                target_node=None,
+                task_id=task_id,
+                stage=f"pre_dispatch:{role.value}",
+            )
 
         primary_error: Optional[ProviderError] = None
         try:
@@ -221,10 +323,23 @@ class ProviderRegistry:
                 timeout_sec=timeout_sec,
                 agent_id=agent_id,
             )
+            if result.is_local:
+                self._enforce_local_policy(
+                    eff_cls,
+                    provider_name=result.provider,
+                    is_local=True,
+                    model_name=result.model,
+                    target_node=result.target_node,
+                    task_id=task_id,
+                    stage=f"post_dispatch:{role.value}",
+                )
+            elif eff_cls == DataClassification.PHI:
+                raise CloudEgressViolationError("PHI response from non-local provider rejected post-call")
             result.role = role.value
+            result.details["data_classification"] = eff_cls.value
             self._record(result, task_id)
             return result
-        except ProviderConfigError:
+        except (ProviderConfigError, CloudEgressViolationError, LocalPolicyViolationError):
             raise
         except ProviderError as exc:
             primary_error = exc
@@ -234,6 +349,15 @@ class ProviderRegistry:
         if not allow_fallback or (cfg.provider == LOCAL_PROVIDER_NAME and cfg.model == cfg.local_model):
             raise primary_error  # nothing different to fall back to
 
+        self._enforce_local_policy(
+            eff_cls,
+            provider_name=LOCAL_PROVIDER_NAME,
+            is_local=True,
+            model_name=cfg.local_model,
+            target_node=None,
+            task_id=task_id,
+            stage=f"fallback_pre_dispatch:{role.value}",
+        )
         result = await self._invoke_provider(
             local,
             prompt,
@@ -244,9 +368,19 @@ class ProviderRegistry:
             timeout_sec=timeout_sec,
             agent_id=agent_id,
         )
+        self._enforce_local_policy(
+            eff_cls,
+            provider_name=result.provider,
+            is_local=result.is_local,
+            model_name=result.model,
+            target_node=result.target_node,
+            task_id=task_id,
+            stage=f"fallback_post_dispatch:{role.value}",
+        )
         result.role = role.value
         result.fallback_used = True
         result.fallback_reason = f"{type(primary_error).__name__}: {primary_error}"
+        result.details["data_classification"] = eff_cls.value
         self._record(result, task_id)
         return result
 

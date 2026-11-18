@@ -44,6 +44,11 @@ from mcp_layer.ast_guard import ASTGuard, ASTValidationResult, ast_guard
 from mcp_layer.providers.base import ProviderConfigError, ProviderError, ProviderRole
 from mcp_layer.providers.provider_registry import ProviderRegistry
 from mcp_layer.reference_oracle import ReferenceOracle, ReferenceValidationResult, reference_oracle
+from mcp_layer.security.data_classification_guard import (
+    DataClassification,
+    LifecycleClassificationTracker,
+    sanitize_phi_text,
+)
 
 logger = logging.getLogger("qflex.providers.oracle_auditor")
 
@@ -276,6 +281,7 @@ class OracleAuditor:
         qa_model: Optional[str] = None,
         ast_result: Optional[ASTValidationResult] = None,
         timeout_sec: float = 15.0,
+        classification_context: Optional[LifecycleClassificationTracker] = None,
     ) -> OracleAuditResult:
         t0 = time.monotonic()
         eff_qa_provider, eff_qa_model = self._resolve_qa_identity(qa_provider, qa_model)
@@ -411,6 +417,9 @@ class OracleAuditor:
                 oracle_result=oracle_res,
             )
 
+        if classification_context is not None:
+            classification_context.record_stage("oracle_execution", f"{oracle_res.stdout}\n{oracle_res.traceback}")
+
         # 5. Independent LLM Specification Audit (directive + ref_code + test_code + outcome only)
         audit_prompt = self._build_audit_prompt(directive, ref_code, test_code, oracle_res)
         agent_id = f"{task_id}::oracle_auditor" if task_id else "oracle_auditor"
@@ -425,6 +434,7 @@ class OracleAuditor:
                 timeout_sec=120.0,
                 task_id=task_id,
                 agent_id=agent_id,
+                classification_context=classification_context,
             )
         except ProviderConfigError:
             raise
@@ -490,6 +500,11 @@ class OracleAuditor:
                         if raw_verdict is OracleVerdict.VALID
                         else "Deterministic ReferenceOracle passed (auditor response unstructured)."
                     )
+
+        if classification_context is not None and classification_context.classification == DataClassification.PHI:
+            summary, _ = sanitize_phi_text(summary)
+            reasoning, _ = sanitize_phi_text(reasoning)
+            hint, _ = sanitize_phi_text(hint)
 
         return OracleAuditResult(
             verdict=final_verdict,

@@ -43,6 +43,17 @@ from mcp_layer.providers.ollama_provider import OllamaProvider
 from mcp_layer.providers.oracle_auditor import OracleAuditor, OracleAuditResult, OracleVerdict
 from mcp_layer.providers.provider_registry import ProviderRegistry
 from mcp_layer.reference_oracle import ReferenceOracle, reference_oracle
+from mcp_layer.security.data_classification_guard import (
+    DataClassification,
+    DataClassificationGuard,
+    DataRetentionController,
+    EgressPolicyEnforcer,
+    LifecycleClassificationTracker,
+    LocalModelPolicy,
+    PHIAuditLedger,
+    sanitize_phi_structure,
+    sanitize_phi_text,
+)
 from mcp_layer.shared_working_memory import SharedWorkingMemory, shared_working_memory
 
 logger = logging.getLogger("qflex.swe_pipeline")
@@ -106,6 +117,9 @@ class SWEPipelineReport:
     oracle_verdict: str = OracleVerdict.VALID.value
     oracle_audit: Optional[Dict[str, Any]] = None
     provider_telemetry: Dict[str, Any] = field(default_factory=dict)
+    data_classification: str = DataClassification.PUBLIC.value
+    downgrade_attempts_blocked: int = 0
+    phi_redactions_applied: int = 0
 
     @property
     def fully_certified(self) -> bool:
@@ -120,6 +134,12 @@ class SWEPipelineReport:
         """Builds the provider-independent v3.5 verification contract record."""
         tel = self.provider_telemetry or {}
         audit = self.oracle_audit or {}
+        cls_val = self.data_classification or DataClassification.PUBLIC.value
+        cloud_permitted = (
+            bool(tel["cloud_egress_permitted"])
+            if "cloud_egress_permitted" in tel
+            else cls_val == DataClassification.PUBLIC.value
+        )
         return {
             "task_id": self.task_id,
             "architect_provider": tel.get("architect_provider", "ollama"),
@@ -142,6 +162,9 @@ class SWEPipelineReport:
                 "verification": self.verification_verdict.evaluator_model,
             },
             "fallbacks_used": list(tel.get("fallbacks_used", [])),
+            "data_classification": cls_val,
+            "cloud_egress_permitted": cloud_permitted,
+            "downgrade_attempts_blocked": self.downgrade_attempts_blocked,
         }
 
 
@@ -162,6 +185,11 @@ class AutonomousSWEPipeline:
         oracle_auditor: Optional[OracleAuditor] = None,
         audit_log: Path = DEFAULT_SWE_AUDIT_LOG,
         workspace_root: Path = Path("/home/quant/mycelium"),
+        phi_ledger: Optional[PHIAuditLedger] = None,
+        data_guard: Optional[DataClassificationGuard] = None,
+        egress_enforcer: Optional[EgressPolicyEnforcer] = None,
+        local_model_policy: Optional[LocalModelPolicy] = None,
+        retention_controller: Optional[DataRetentionController] = None,
     ) -> None:
         self.router = router or mesh_router
         self.workspace_root = workspace_root.resolve()
@@ -172,12 +200,28 @@ class AutonomousSWEPipeline:
         self.reference_oracle = reference_oracle_inst or reference_oracle
         if provider_registry is not None:
             self.provider_registry = provider_registry
+            self.phi_ledger = phi_ledger or self.provider_registry.phi_audit_ledger
+            self.data_guard = data_guard or self.provider_registry.classification_guard
+            self.egress_enforcer = egress_enforcer or self.provider_registry.egress_enforcer
+            self.local_model_policy = local_model_policy or self.provider_registry.local_model_policy
         else:
+            self.phi_ledger = phi_ledger or PHIAuditLedger()
+            self.data_guard = data_guard or DataClassificationGuard(audit_ledger=self.phi_ledger)
+            self.egress_enforcer = egress_enforcer or EgressPolicyEnforcer(audit_ledger=self.phi_ledger)
+            self.local_model_policy = local_model_policy or LocalModelPolicy(audit_ledger=self.phi_ledger)
             # Bind the default local Ollama provider to self.router so existing
             # router injections and mesh failover remain preserved.
             self.provider_registry = ProviderRegistry(
-                providers={"ollama": OllamaProvider(router=self.router)}
+                providers={"ollama": OllamaProvider(router=self.router)},
+                phi_audit_ledger=self.phi_ledger,
+                classification_guard=self.data_guard,
+                egress_enforcer=self.egress_enforcer,
+                local_model_policy=self.local_model_policy,
             )
+        self.retention_controller = retention_controller or DataRetentionController(
+            audit_ledger=self.phi_ledger,
+            guard=self.data_guard,
+        )
         self.oracle_auditor = oracle_auditor or OracleAuditor(
             provider_registry=self.provider_registry,
             reference_oracle_inst=self.reference_oracle,
@@ -321,6 +365,22 @@ class AutonomousSWEPipeline:
         ver_cfg = self.provider_registry.role_configs[ProviderRole.VERIFICATION]
         return (ver_cfg.model or ver_cfg.local_model, "qfx-yoga")
 
+    @staticmethod
+    def _sanitize_if_phi(text: str, classification: str | DataClassification) -> Tuple[str, int]:
+        cls_val = classification.value if isinstance(classification, DataClassification) else str(classification)
+        if cls_val == DataClassification.PHI.value and text:
+            return sanitize_phi_text(text)
+        return text, 0
+
+    def _cloud_permitted_for(self, cls: DataClassification) -> bool:
+        if cls == DataClassification.PHI:
+            return False
+        if cls == DataClassification.CONFIDENTIAL:
+            return bool(self.egress_enforcer.allow_confidential_cloud)
+        if cls == DataClassification.INTERNAL:
+            return bool(self.egress_enforcer.allow_internal_cloud)
+        return True
+
     def _abort_report(
         self,
         *,
@@ -335,11 +395,16 @@ class AutonomousSWEPipeline:
         oracle_verdict: str,
         oracle_audit: Optional[Dict[str, Any]] = None,
         provider_telemetry: Optional[Dict[str, Any]] = None,
+        data_classification: str = DataClassification.PUBLIC.value,
+        downgrade_attempts_blocked: int = 0,
+        phi_redactions_applied: int = 0,
     ) -> SWEPipelineReport:
         eval_model, eval_node = self._evaluator_identity()
+        safe_directive, d_hits = self._sanitize_if_phi(directive, data_classification)
+        safe_summary, s_hits = self._sanitize_if_phi(summary, data_classification)
         return SWEPipelineReport(
             task_id=task_id,
-            directive=directive,
+            directive=safe_directive,
             worktree_path=worktree_path,
             branch_name=branch_name,
             tests_passed=False,
@@ -349,7 +414,7 @@ class AutonomousSWEPipeline:
                 score=0.0,
                 evaluator_model=eval_model,
                 evaluator_node=eval_node,
-                summary=summary,
+                summary=safe_summary,
             ),
             commit_hash=None,
             audit_digest="",
@@ -359,6 +424,9 @@ class AutonomousSWEPipeline:
             oracle_verdict=oracle_verdict,
             oracle_audit=oracle_audit,
             provider_telemetry=provider_telemetry or {},
+            data_classification=data_classification,
+            downgrade_attempts_blocked=downgrade_attempts_blocked,
+            phi_redactions_applied=phi_redactions_applied + d_hits + s_hits,
         )
 
     async def execute_task(
@@ -370,10 +438,25 @@ class AutonomousSWEPipeline:
         component_name: Optional[str] = None,
         test_command: Optional[List[str]] = None,
         max_rework_attempts: int = MAX_REWORK_ATTEMPTS,
+        data_classification: Optional[Any] = None,
     ) -> SWEPipelineReport:
         t0 = time.monotonic()
         clean_task_id = "".join(c for c in task_id if c.isalnum() or c in ("-", "_"))
+        tracker: Optional[LifecycleClassificationTracker] = None
+        redaction_state: Dict[str, int] = {"count": 0}
         try:
+            tracker = LifecycleClassificationTracker(
+                task_id=clean_task_id,
+                guard=self.data_guard,
+                initial_classification=data_classification,
+                audit_ledger=self.phi_ledger,
+            )
+            tracker.record_stage(
+                "ingress",
+                directive,
+                declared_classification=data_classification,
+                actor="user",
+            )
             return await self._execute_task_internal(
                 clean_task_id=clean_task_id,
                 directive=directive,
@@ -383,20 +466,34 @@ class AutonomousSWEPipeline:
                 test_command=test_command,
                 max_rework_attempts=max_rework_attempts,
                 t0=t0,
+                tracker=tracker,
+                redaction_state=redaction_state,
             )
         except Exception as exc:
-            logger.error("[SWE-PIPELINE] Execution failed for task %s: %s", clean_task_id, exc)
+            cls_val = tracker.classification.value if tracker is not None else DataClassification.PHI.value
+            downgrades = tracker.downgrade_attempts if tracker is not None else 0
+            safe_exc, _ = self._sanitize_if_phi(str(exc), cls_val)
+            logger.error("[SWE-PIPELINE] Execution failed for task %s: %s", clean_task_id, safe_exc)
             return self._abort_report(
                 task_id=clean_task_id,
                 directive=directive,
                 worktree_path="",
                 branch_name="",
-                summary=f"Task aborted: {exc}",
+                summary=f"Task aborted: {safe_exc}",
                 t0=t0,
                 ast_guarded=False,
                 oracle_prevalidated=False,
                 oracle_verdict=OracleVerdict.INVALID_TEST.value,
-                provider_telemetry={"configured": self.provider_registry.provider_map()},
+                provider_telemetry={
+                    "configured": self.provider_registry.provider_map(),
+                    "data_classification": cls_val,
+                    "cloud_egress_permitted": (
+                        self._cloud_permitted_for(tracker.classification) if tracker is not None else False
+                    ),
+                },
+                data_classification=cls_val,
+                downgrade_attempts_blocked=downgrades,
+                phi_redactions_applied=redaction_state["count"],
             )
 
     async def _execute_task_internal(
@@ -409,7 +506,19 @@ class AutonomousSWEPipeline:
         test_command: Optional[List[str]],
         max_rework_attempts: int,
         t0: float,
+        tracker: Optional[LifecycleClassificationTracker] = None,
+        redaction_state: Optional[Dict[str, int]] = None,
     ) -> SWEPipelineReport:
+        if tracker is None:
+            tracker = LifecycleClassificationTracker(
+                task_id=clean_task_id,
+                guard=self.data_guard,
+                audit_ledger=self.phi_ledger,
+            )
+            tracker.record_stage("ingress", directive, actor="user")
+        if redaction_state is None:
+            redaction_state = {"count": 0}
+
         # Step 0: Enforce Provider Fabric invariants (I1 local verification, I2 independent auditor)
         self.provider_registry.assert_valid()
 
@@ -423,6 +532,8 @@ class AutonomousSWEPipeline:
             "configured": self.provider_registry.provider_map(),
             "fallbacks_used": [],
             "role_calls": [],
+            "data_classification": tracker.classification.value,
+            "cloud_egress_permitted": self._cloud_permitted_for(tracker.classification),
         }
 
         def _track(role: ProviderRole, res: GenerationResult) -> None:
@@ -453,28 +564,51 @@ class AutonomousSWEPipeline:
         wt_info = self.tx_manager.create_worktree(clean_task_id)
         wt_path = Path(wt_info["worktree_path"])
         branch_name = wt_info["branch"]
+        self.retention_controller.register_artifact(
+            artifact_id=f"wt::{clean_task_id}",
+            classification=tracker.classification,
+            kind="worktree",
+            path=wt_path,
+        )
 
         target_file_path = wt_path / target_file_rel
         test_file_path = wt_path / test_file_rel
 
         # Step 2: Architect plans the implementation (routed by ProviderRole.ARCHITECT)
-        logger.info("[SWE-PIPELINE] Architect planning for directive: %s", directive)
+        safe_log_dir, _ = self._sanitize_if_phi(directive, tracker.classification)
+        logger.info("[SWE-PIPELINE] Architect planning for directive: %s", safe_log_dir)
         plan_res = await self.provider_registry.generate_for_role(
             ProviderRole.ARCHITECT,
             prompt=f"Architectural Plan for directive: {directive}\nIn 3 concise bullet points, define the class methods and edge-case invariants. Keep response under 150 words.",
             timeout_sec=120.0,
             task_id=clean_task_id,
             agent_id=f"{clean_task_id}::athena_planner",
+            classification_context=tracker,
         )
         _track(ProviderRole.ARCHITECT, plan_res)
         plan_text = plan_res.text
+        tracker.record_stage("athena_retrieval", plan_text, actor="architect")
+        _, _ = self.retention_controller.prepare_embedding_text(
+            plan_text, tracker, redact_for_index=(tracker.classification == DataClassification.PHI)
+        )
 
-        # Record in Shared Working Memory (read/append interface preserved)
+        # Record in Shared Working Memory (sanitized when classified PHI)
+        tracker.record_stage("shared_memory", {"plan": plan_text, "directive": directive}, actor="pipeline")
+        mem_plan, c_plan = self._sanitize_if_phi(plan_text, tracker.classification)
+        mem_directive, c_dir = self._sanitize_if_phi(directive, tracker.classification)
+        redaction_state["count"] += c_plan + c_dir
         self.memory.set(
             key=f"swe::{clean_task_id}::plan",
-            value={"plan": plan_text, "directive": directive},
+            value={"plan": mem_plan, "directive": mem_directive},
             origin_node=plan_res.target_node or plan_res.provider,
             origin_model=plan_res.model,
+            classification=tracker.classification.value,
+        )
+        self.retention_controller.register_artifact(
+            artifact_id=f"mem::{clean_task_id}::plan",
+            classification=tracker.classification,
+            kind="shared_memory",
+            memory_key=f"swe::{clean_task_id}::plan",
         )
 
         # Step 3: Developer & QA Generator generate initial implementation and unit tests by role
@@ -495,9 +629,11 @@ class AutonomousSWEPipeline:
             timeout_sec=120.0,
             task_id=clean_task_id,
             agent_id=f"{clean_task_id}::qwen_dev",
+            classification_context=tracker,
         )
         _track(ProviderRole.DEVELOPER, code_res)
         current_code = self._clean_code_snippet(code_res.text)
+        tracker.record_stage("generated_code", current_code, actor="developer")
         dev_model = code_res.model
         dev_node = code_res.target_node or code_res.provider
 
@@ -526,6 +662,7 @@ class AutonomousSWEPipeline:
             timeout_sec=120.0,
             task_id=clean_task_id,
             agent_id=f"{clean_task_id}::qwen_test",
+            classification_context=tracker,
         )
         _track(ProviderRole.QA_GENERATOR, test_res)
         current_test = self._clean_code_snippet(test_res.text)
@@ -549,6 +686,7 @@ class AutonomousSWEPipeline:
             return cleaned
 
         current_test = _ensure_test_imports(current_test)
+        tracker.record_stage("test_fixture", current_test, actor="qa_generator")
 
         # Gate A: Deterministic AST Guard Verification (never weakened or overridden)
         ast_result = self.ast_guard.validate_test_code(
@@ -584,10 +722,12 @@ class AutonomousSWEPipeline:
                 timeout_sec=120.0,
                 task_id=clean_task_id,
                 agent_id=f"{clean_task_id}::ast_guard_repair_{ast_attempts}",
+                classification_context=tracker,
             )
             _track(ProviderRole.QA_GENERATOR, regen_res)
             qa_provider, qa_model = regen_res.provider, regen_res.model
             current_test = _ensure_test_imports(self._clean_code_snippet(regen_res.text))
+            tracker.record_stage("test_fixture", current_test, actor="qa_generator")
             ast_result = self.ast_guard.validate_test_code(
                 test_code=current_test,
                 target_component_name=component_name,
@@ -596,6 +736,8 @@ class AutonomousSWEPipeline:
 
         if not ast_result.valid:
             logger.error("[SWE-PIPELINE] Task %s aborted: Tests failed AST Guard validation (%s: %s)", clean_task_id, ast_result.violation_type, ast_result.reason)
+            tel_state["data_classification"] = tracker.classification.value
+            tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
             return self._abort_report(
                 task_id=clean_task_id,
                 directive=directive,
@@ -607,6 +749,9 @@ class AutonomousSWEPipeline:
                 oracle_prevalidated=False,
                 oracle_verdict=OracleVerdict.INVALID_TEST.value,
                 provider_telemetry=tel_state,
+                data_classification=tracker.classification.value,
+                downgrade_attempts_blocked=tracker.downgrade_attempts,
+                phi_redactions_applied=redaction_state["count"],
             )
 
         # Gate B: Independent Oracle Auditor + Reference Oracle Pre-Validation
@@ -620,6 +765,7 @@ class AutonomousSWEPipeline:
             qa_model=qa_model,
             ast_result=ast_result,
             timeout_sec=15.0,
+            classification_context=tracker,
         )
         oracle_attempts = 0
         while (
@@ -658,6 +804,7 @@ class AutonomousSWEPipeline:
                 timeout_sec=120.0,
                 task_id=clean_task_id,
                 agent_id=f"{clean_task_id}::oracle_repair_{oracle_attempts}",
+                classification_context=tracker,
             )
             _track(ProviderRole.QA_GENERATOR, oracle_repair_res)
             qa_provider, qa_model = oracle_repair_res.provider, oracle_repair_res.model
@@ -667,6 +814,7 @@ class AutonomousSWEPipeline:
                 logger.warning("[SWE-PIPELINE] Oracle repair %d failed AST guard: %s (%s)", oracle_attempts, ast_check.violation_type, ast_check.reason)
                 continue
             current_test = candidate_test
+            tracker.record_stage("test_fixture", current_test, actor="qa_generator")
             audit_res = await self.oracle_auditor.audit(
                 directive=directive,
                 test_code=current_test,
@@ -677,6 +825,7 @@ class AutonomousSWEPipeline:
                 qa_model=qa_model,
                 ast_result=ast_check,
                 timeout_sec=15.0,
+                classification_context=tracker,
             )
 
         if not audit_res.reference_skipped:
@@ -693,6 +842,8 @@ class AutonomousSWEPipeline:
                 "[SWE-PIPELINE] Task %s aborted: OracleAuditor returned %s (%s).",
                 clean_task_id, audit_res.verdict.value, audit_res.summary,
             )
+            tel_state["data_classification"] = tracker.classification.value
+            tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
             return self._abort_report(
                 task_id=clean_task_id,
                 directive=directive,
@@ -705,6 +856,9 @@ class AutonomousSWEPipeline:
                 oracle_verdict=audit_res.verdict.value,
                 oracle_audit=audit_res.to_dict(),
                 provider_telemetry=tel_state,
+                data_classification=tracker.classification.value,
+                downgrade_attempts_blocked=tracker.downgrade_attempts,
+                phi_redactions_applied=redaction_state["count"],
             )
 
         # Write code and validated test to isolated worktree filesystem
@@ -732,6 +886,11 @@ class AutonomousSWEPipeline:
                 logger.info("[SWE-PIPELINE] Isolated test suite passed on attempt %d!", rework_count)
                 break
 
+            tracker.record_stage(
+                "traceback",
+                f"{test_run.get('stdout', '')}\n{test_run.get('stderr', '')}",
+                actor="test_runner",
+            )
             logger.warning(
                 "[SWE-PIPELINE] Tests failed on attempt %d (Exit: %s). Engaging repair loop...",
                 rework_count, test_run.get("exit_code")
@@ -783,6 +942,7 @@ class AutonomousSWEPipeline:
                     timeout_sec=180.0,
                     task_id=clean_task_id,
                     agent_id=f"{clean_task_id}::test_repair_{rework_count}",
+                    classification_context=tracker,
                 )
                 _track(ProviderRole.QA_GENERATOR, repair_res)
                 qa_provider, qa_model = repair_res.provider, repair_res.model
@@ -790,6 +950,7 @@ class AutonomousSWEPipeline:
                 ast_res = self.ast_guard.validate_test_code(candidate_test, component_name, module_name)
                 if ast_res.valid:
                     current_test = candidate_test
+                    tracker.record_stage("test_fixture", current_test, actor="qa_generator")
                 test_file_path.write_text(current_test, encoding="utf-8")
             else:
                 timeout_note = ""
@@ -818,20 +979,30 @@ class AutonomousSWEPipeline:
                     timeout_sec=180.0,
                     task_id=clean_task_id,
                     agent_id=f"{clean_task_id}::code_repair_{rework_count}",
+                    classification_context=tracker,
                 )
                 _track(ProviderRole.DEVELOPER, repair_res)
                 dev_model = repair_res.model
                 dev_node = repair_res.target_node or repair_res.provider
                 current_code = self._clean_code_snippet(repair_res.text)
+                tracker.record_stage("generated_code", current_code, actor="developer")
                 target_file_path.write_text(current_code, encoding="utf-8")
+
+            safe_stdout, r1 = self._sanitize_if_phi(test_run.get("stdout", "")[:500], tracker.classification)
+            safe_stderr, r2 = self._sanitize_if_phi(test_run.get("stderr", "")[:500], tracker.classification)
+            safe_rprompt, r3 = self._sanitize_if_phi(repair_prompt[:300], tracker.classification)
+            safe_snippet, r4 = self._sanitize_if_phi(current_code[:300], tracker.classification)
+            diag.evidence, r5 = self._sanitize_if_phi(diag.evidence, tracker.classification)
+            diag.traceback_snippet, r6 = self._sanitize_if_phi(diag.traceback_snippet, tracker.classification)
+            redaction_state["count"] += r1 + r2 + r3 + r4 + r5 + r6
 
             rework_history.append(
                 ReworkAttempt(
                     attempt_number=rework_count,
-                    test_stdout=test_run.get("stdout", "")[:500],
-                    test_stderr=test_run.get("stderr", "")[:500],
-                    rework_prompt=repair_prompt[:300],
-                    fixed_code_snippet=current_code[:300],
+                    test_stdout=safe_stdout,
+                    test_stderr=safe_stderr,
+                    rework_prompt=safe_rprompt,
+                    fixed_code_snippet=safe_snippet,
                     passed=False,
                     duration_ms=t_test_dt,
                     diagnostic=diag,
@@ -851,21 +1022,42 @@ class AutonomousSWEPipeline:
             test_results_passed=tests_passed,
         )
 
+        # Update final telemetry classification state before commit and audit
+        tel_state["data_classification"] = tracker.classification.value
+        tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
+        tel_state["downgrade_attempts_blocked"] = tracker.downgrade_attempts
+
         # Step 7: Controlled Git Commit & Audit Recording
+        safe_directive, c_dir_final = self._sanitize_if_phi(directive, tracker.classification)
+        redaction_state["count"] += c_dir_final
+        self.retention_controller.register_artifact(
+            artifact_id=f"wt::{clean_task_id}",
+            classification=tracker.classification,
+            kind="worktree",
+            path=wt_path,
+        )
+        self.retention_controller.register_artifact(
+            artifact_id=f"mem::{clean_task_id}::plan",
+            classification=tracker.classification,
+            kind="shared_memory",
+            memory_key=f"swe::{clean_task_id}::plan",
+        )
+
         commit_hash = None
         if tests_passed and verdict.verified:
             commit_res = self.tx_manager.commit_worktree(
                 task_id=clean_task_id,
-                commit_message=f"feat({clean_task_id}): {directive} [automated verified]",
+                commit_message=f"feat({clean_task_id}): {safe_directive} [automated verified]",
                 require_tests=False,
             )
             if commit_res.get("status") == "COMMITTED":
                 commit_hash = commit_res.get("commit_sha") or commit_res.get("commit_hash")
 
+        tracker.record_stage("audit_log", directive, actor="audit_logger")
         dt_total = round((time.monotonic() - t0) * 1000.0, 2)
         report = SWEPipelineReport(
             task_id=clean_task_id,
-            directive=directive,
+            directive=safe_directive,
             worktree_path=str(wt_path),
             branch_name=branch_name,
             tests_passed=tests_passed,
@@ -880,13 +1072,16 @@ class AutonomousSWEPipeline:
             oracle_verdict=audit_res.verdict.value,
             oracle_audit=audit_res.to_dict(),
             provider_telemetry=tel_state,
+            data_classification=tracker.classification.value,
+            downgrade_attempts_blocked=tracker.downgrade_attempts,
+            phi_redactions_applied=redaction_state["count"],
         )
 
-        # Step 8: Cryptographic Engineering Audit Ledger
-        audit_entry = {
+        # Step 8: Cryptographic Engineering Audit Ledger (backup/audit hygiene checked)
+        audit_entry: Dict[str, Any] = {
             "task_id": clean_task_id,
             "timestamp": time.time(),
-            "directive": directive,
+            "directive": safe_directive,
             "branch": branch_name,
             "tests_passed": tests_passed,
             "rework_attempts": rework_count,
@@ -894,11 +1089,43 @@ class AutonomousSWEPipeline:
             "verdict": verdict.to_dict(),
             "verification_contract": report.to_verification_contract(),
             "provider_telemetry": tel_state,
+            "data_classification": tracker.classification.value,
+            "downgrade_attempts_blocked": tracker.downgrade_attempts,
         }
+        if tracker.classification == DataClassification.PHI:
+            audit_entry = sanitize_phi_structure(audit_entry)
+            backup_ok, backup_reason = self.retention_controller.validate_backup_artifact(
+                backup_path=self.audit_log,
+                content=json.dumps(audit_entry, sort_keys=True),
+                classification=tracker.classification,
+                task_id=clean_task_id,
+            )
+            if not backup_ok:
+                raise PermissionError(backup_reason)
         audit_digest = hashlib.sha256(json.dumps(audit_entry, sort_keys=True).encode("utf-8")).hexdigest()
         audit_entry["audit_digest"] = audit_digest
         report.audit_digest = audit_digest
         self._append_to_audit_log(audit_entry)
+
+        if self.retention_controller.purge_phi_scratch_on_completion and tracker.classification == DataClassification.PHI:
+            self.retention_controller.register_artifact(
+                artifact_id=f"wt::{clean_task_id}",
+                classification=tracker.classification,
+                kind="worktree",
+                path=wt_path,
+                ttl_override_sec=0.0,
+            )
+            self.retention_controller.register_artifact(
+                artifact_id=f"mem::{clean_task_id}::plan",
+                classification=tracker.classification,
+                kind="shared_memory",
+                memory_key=f"swe::{clean_task_id}::plan",
+                ttl_override_sec=0.0,
+            )
+            self.retention_controller.purge_expired(
+                now=time.time() + 1.0,
+                memory_purge_fn=lambda k: self.memory._store.pop(k, None) if hasattr(self.memory, "_store") else None,
+            )
 
         return report
 

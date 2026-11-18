@@ -74,6 +74,7 @@ class GenerationResult:
             "stop_reason": self.stop_reason,
             "fallback_used": self.fallback_used,
             "fallback_reason": self.fallback_reason,
+            "data_classification": self.details.get("data_classification"),
         }
 
 
