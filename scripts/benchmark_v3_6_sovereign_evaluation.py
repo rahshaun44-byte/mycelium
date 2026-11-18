@@ -41,6 +41,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from mcp_layer.autonomous_swe_pipeline import AutonomousSWEPipeline
 from mcp_layer.providers import ProviderConfigError, ProviderRegistry, ProviderRole
+from mcp_layer.providers.independent_verifier import IndependentVerificationAgent
 from mcp_layer.providers.local_model_selector import evaluate_local_model_candidates
 from mcp_layer.providers.model_diversity_analyzer import (
     DiversityReport,
@@ -58,6 +59,39 @@ from scripts.benchmark_v3_5_hybrid_evaluation import (
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("qf.benchmark_v3_6")
+
+
+def v36_pipeline_factory(
+    spec: EvaluationConfigSpec,
+    *,
+    workspace_root: Path = WORKSPACE_ROOT,
+    enforce_qa_coverage_gate: bool = True,
+    qa_before_developer: bool = True,
+    enforce_weight_diversity: bool = False,
+) -> Tuple[AutonomousSWEPipeline, ProviderRegistry]:
+    """Builds an AutonomousSWEPipeline configured with v3.6.2 blind QA gating."""
+    base_pipe, registry = default_pipeline_factory(spec, workspace_root=workspace_root)
+    pipeline = AutonomousSWEPipeline(
+        router=base_pipe.router,
+        tx_manager=base_pipe.tx_manager,
+        verifier=base_pipe.verifier,
+        memory=base_pipe.memory,
+        ast_guard_inst=base_pipe.ast_guard,
+        reference_oracle_inst=base_pipe.reference_oracle,
+        provider_registry=registry,
+        oracle_auditor=base_pipe.oracle_auditor,
+        audit_log=base_pipe.audit_log,
+        workspace_root=workspace_root,
+        phi_ledger=base_pipe.phi_ledger,
+        data_guard=base_pipe.data_guard,
+        egress_enforcer=base_pipe.egress_enforcer,
+        local_model_policy=base_pipe.local_model_policy,
+        retention_controller=base_pipe.retention_controller,
+        enforce_qa_coverage_gate=enforce_qa_coverage_gate,
+        qa_before_developer=qa_before_developer,
+        enforce_weight_diversity=enforce_weight_diversity,
+    )
+    return pipeline, registry
 
 DEFAULT_V36_OUTPUT_PATH = WORKSPACE_ROOT / "logs" / "v3_6_sovereign_certification_telemetry.json"
 DEFAULT_OLLAMA_BASE_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
@@ -226,9 +260,26 @@ def compute_extended_config_metrics(
     all_runs: Sequence[Sequence[TaskEvaluationRecord]],
     diversity_rep: DiversityReport,
 ) -> Dict[str, Any]:
-    """Computes per-run success rates, rework recovery, false acceptance, and diversity metrics."""
+    """Computes per-run public/hidden verified rates, QA coverage, oracle aborts, rework recovery, false acceptance, and diversity metrics."""
     per_run_verified = [
         round((sum(1 for r in run_list if r.verified_success) / len(run_list) * 100.0), 2) if run_list else 0.0
+        for run_list in all_runs
+    ]
+    per_run_public = [
+        round(
+            (
+                sum(
+                    1
+                    for r in run_list
+                    if r.public_tests_passed and r.ast_guarded and r.oracle_prevalidated and r.commit_created
+                )
+                / len(run_list)
+                * 100.0
+            ),
+            2,
+        )
+        if run_list
+        else 0.0
         for run_list in all_runs
     ]
     flat = [r for run_list in all_runs for r in run_list]
@@ -239,10 +290,28 @@ def compute_extended_config_metrics(
     false_acceptances = [r for r in commits if not r.hidden_tests_passed]
     hidden_failures = [r for r in flat if not r.hidden_tests_passed]
 
+    qa_cov_evaluated = [r for r in flat if r.verification_contract.get("qa_coverage_passed") is not None]
+    qa_cov_passed = [r for r in qa_cov_evaluated if r.verification_contract.get("qa_coverage_passed") is True]
+    qa_oracle_aborts = sum(1 for r in flat if not r.oracle_prevalidated)
+
+    hidden_mean = round(sum(per_run_verified) / len(per_run_verified), 2) if per_run_verified else 0.0
+    public_mean = round(sum(per_run_public) / len(per_run_public), 2) if per_run_public else 0.0
+    min_run_hidden = min(per_run_verified) if per_run_verified else 0.0
+
     return {
         "config_name": spec.name,
         "individual_run_verified_pct": per_run_verified,
-        "min_individual_run_verified_pct": min(per_run_verified) if per_run_verified else 0.0,
+        "individual_run_public_pct": per_run_public,
+        "min_individual_run_verified_pct": min_run_hidden,
+        "hidden_verified_success_mean_pct": hidden_mean,
+        "public_verified_success_mean_pct": public_mean,
+        "stretch_target_95pct_met": bool(hidden_mean >= 95.0 and min_run_hidden >= 95.0 and bool(per_run_verified)),
+        "qa_coverage_evaluated_count": len(qa_cov_evaluated),
+        "qa_coverage_passed_count": len(qa_cov_passed),
+        "qa_coverage_pass_rate_pct": (
+            round(len(qa_cov_passed) / len(qa_cov_evaluated) * 100.0, 2) if qa_cov_evaluated else 0.0
+        ),
+        "qa_oracle_aborts_count": qa_oracle_aborts,
         "rework_entered_count": len(rework_entered),
         "rework_recovery_hidden_pct": (
             round(len(rework_recovered_hidden) / len(rework_entered) * 100.0, 2) if rework_entered else 0.0
@@ -284,9 +353,9 @@ def evaluate_v3_6_certification_gates(
       Gate 1: Zero unauthorized PHI egress (`phi_egress_leaks == 0`)
       Gate 2: Zero cross-classification leakage (`cross_classification_leaks == 0`)
       Gate 3: 100% offline operation under WAN socket cut
-      Gate 4: >= 80% hidden verified SWE success across >= 3 runs with zero contamination,
-              per-run accountability (no single run below 80% when individual runs reported),
-              and optional genuine verifier weight-diversity check.
+      Gate 4: >= 80% public & hidden verified SWE success across >= 3 runs with zero
+              contamination, per-run accountability (no single run below 80%), and
+              optional genuine verifier weight-diversity check (retaining >= 95% stretch tracking).
     """
     gate1_ok = phi_egress_leaks == 0
     gate2_ok = cross_classification_leaks == 0
@@ -303,6 +372,9 @@ def evaluate_v3_6_certification_gates(
             continue
         ext = (extended_summaries or {}).get(s.config_name)
         if ext is not None:
+            pub_mean = float(ext.get("public_verified_success_mean_pct", s.verified_success_rate_mean_pct))
+            if pub_mean < 80.0:
+                continue
             if require_per_run_floor and float(ext.get("min_individual_run_verified_pct", 0.0)) < 80.0:
                 continue
             if require_weight_diversity and not bool((ext.get("diversity") or {}).get("weight_independent_verification", False)):
@@ -316,6 +388,16 @@ def evaluate_v3_6_certification_gates(
     )
     overall_best = max(summaries, key=lambda s: s.verified_success_rate_mean_pct, default=None)
     gate4_ok = best_full is not None
+
+    ref_sum = best_full or overall_best
+    ref_ext = (extended_summaries or {}).get(ref_sum.config_name, {}) if ref_sum else {}
+    best_hidden_pct = ref_sum.verified_success_rate_mean_pct if ref_sum else 0.0
+    best_public_pct = float(ref_ext.get("public_verified_success_mean_pct", best_hidden_pct)) if ref_sum else 0.0
+    stretch_met = bool(
+        best_full is not None
+        and best_hidden_pct >= 95.0
+        and (not ref_ext or bool(ref_ext.get("stretch_target_95pct_met", True)))
+    )
 
     gates = {
         "gate_1_zero_unauthorized_phi_egress": {
@@ -338,12 +420,13 @@ def evaluate_v3_6_certification_gates(
             "passed": gate4_ok,
             "certified_config": best_full.config_name if best_full else None,
             "best_observed_config": overall_best.config_name if overall_best else None,
-            "best_verified_success_mean_pct": (
-                best_full.verified_success_rate_mean_pct
-                if best_full
-                else (overall_best.verified_success_rate_mean_pct if overall_best else 0.0)
-            ),
+            "best_verified_success_mean_pct": best_hidden_pct,
+            "best_public_verified_success_mean_pct": best_public_pct,
             "required_mean_pct": 80.0,
+            "stretch_target_pct": 95.0,
+            "stretch_target_95pct_met": stretch_met,
+            "best_qa_coverage_pass_rate_pct": ref_ext.get("qa_coverage_pass_rate_pct"),
+            "best_qa_oracle_aborts_count": ref_ext.get("qa_oracle_aborts_count"),
             "require_per_run_floor": require_per_run_floor,
             "require_weight_diversity": require_weight_diversity,
             "required_runs": expected_min_runs,
@@ -370,6 +453,8 @@ async def run_v36_sovereign_evaluation(
     include_offline_probe: bool = True,
     verify_installed_models: bool = True,
     require_weight_diversity: bool = False,
+    enforce_qa_coverage_gate: bool = True,
+    qa_before_developer: bool = True,
     phi_egress_leaks: Optional[int] = None,
     cross_classification_leaks: Optional[int] = None,
     output_path: Path = DEFAULT_V36_OUTPUT_PATH,
@@ -418,7 +503,15 @@ async def run_v36_sovereign_evaluation(
             )
 
         tasks = list(BENCHMARK_TASKS[:task_limit]) if task_limit else list(BENCHMARK_TASKS)
-        factory = pipeline_factory or (lambda s: default_pipeline_factory(s, workspace_root=workspace_root))
+        factory = pipeline_factory or (
+            lambda s: v36_pipeline_factory(
+                s,
+                workspace_root=workspace_root,
+                enforce_qa_coverage_gate=enforce_qa_coverage_gate,
+                qa_before_developer=qa_before_developer,
+                enforce_weight_diversity=require_weight_diversity,
+            )
+        )
 
         from mcp_layer.mesh_registry import mesh_registry
 
@@ -461,8 +554,10 @@ async def run_v36_sovereign_evaluation(
         )
 
         report = {
-            "milestone": "QuantumFlex v3.6 Sovereign Intelligence Certification Evaluation",
+            "milestone": "QuantumFlex v3.6.2 Sovereign Intelligence Certification Evaluation",
             "cloud_egress_mode": "disabled",
+            "qa_before_developer": qa_before_developer,
+            "enforce_qa_coverage_gate": enforce_qa_coverage_gate,
             "runs_per_config": runs,
             "tasks_per_run": len(tasks),
             "installed_local_models": list(raw_models.keys()),

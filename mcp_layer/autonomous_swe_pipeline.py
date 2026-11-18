@@ -38,10 +38,13 @@ from mcp_layer.dispatcher import WorkloadPriority
 from mcp_layer.execution.filesystem_executor import FilesystemExecutor
 from mcp_layer.execution.transaction_manager import WorktreeTransactionManager
 from mcp_layer.mesh_router import InferenceResult, MeshRouter, mesh_router
+from mcp_layer.providers.autonomous_failure_recovery import AutonomousFailureRecoveryEngine
 from mcp_layer.providers.base import GenerationResult, ProviderConfigError, ProviderRole
+from mcp_layer.providers.independent_verifier import IndependentVerificationAgent
 from mcp_layer.providers.ollama_provider import OllamaProvider
 from mcp_layer.providers.oracle_auditor import OracleAuditor, OracleAuditResult, OracleVerdict
 from mcp_layer.providers.provider_registry import ProviderRegistry
+from mcp_layer.providers.qa_test_architect import QATestArchitect
 from mcp_layer.reference_oracle import ReferenceOracle, reference_oracle
 from mcp_layer.security.data_classification_guard import (
     DataClassification,
@@ -120,6 +123,10 @@ class SWEPipelineReport:
     data_classification: str = DataClassification.PUBLIC.value
     downgrade_attempts_blocked: int = 0
     phi_redactions_applied: int = 0
+    qa_coverage: Optional[Dict[str, Any]] = None
+    independent_verification: Optional[Dict[str, Any]] = None
+    recovery_diagnostics: List[Dict[str, Any]] = field(default_factory=list)
+    qa_before_developer: bool = True
 
     @property
     def fully_certified(self) -> bool:
@@ -131,7 +138,7 @@ class SWEPipelineReport:
         hidden_tests_passed: Optional[bool] = None,
         workspace_clean: Optional[bool] = None,
     ) -> Dict[str, Any]:
-        """Builds the provider-independent v3.5 verification contract record."""
+        """Builds the provider-independent v3.5+ verification contract record."""
         tel = self.provider_telemetry or {}
         audit = self.oracle_audit or {}
         cls_val = self.data_classification or DataClassification.PUBLIC.value
@@ -165,6 +172,15 @@ class SWEPipelineReport:
             "data_classification": cls_val,
             "cloud_egress_permitted": cloud_permitted,
             "downgrade_attempts_blocked": self.downgrade_attempts_blocked,
+            "qa_before_developer": self.qa_before_developer,
+            "qa_coverage_passed": (
+                bool(self.qa_coverage.get("passed")) if self.qa_coverage is not None else None
+            ),
+            "verifier_weight_diverse": (
+                bool(self.independent_verification.get("weight_independent_verification"))
+                if self.independent_verification is not None
+                else None
+            ),
         }
 
 
@@ -191,6 +207,13 @@ class AutonomousSWEPipeline:
         local_model_policy: Optional[LocalModelPolicy] = None,
         retention_controller: Optional[DataRetentionController] = None,
         classification_state_dir: Optional[Path] = None,
+        qa_architect: Optional[QATestArchitect] = None,
+        independent_verifier: Optional[IndependentVerificationAgent] = None,
+        recovery_engine: Optional[AutonomousFailureRecoveryEngine] = None,
+        enforce_qa_coverage_gate: bool = False,
+        qa_before_developer: bool = True,
+        enforce_weight_diversity: bool = False,
+        run_llm_verifier_review: bool = False,
     ) -> None:
         self.router = router or mesh_router
         self.workspace_root = workspace_root.resolve()
@@ -235,6 +258,18 @@ class AutonomousSWEPipeline:
             reference_oracle_inst=self.reference_oracle,
             ast_guard_inst=self.ast_guard,
         )
+        self.enforce_qa_coverage_gate = bool(enforce_qa_coverage_gate)
+        self.qa_before_developer = bool(qa_before_developer)
+        self.enforce_weight_diversity = bool(enforce_weight_diversity)
+        self.qa_architect = qa_architect or QATestArchitect()
+        self.independent_verifier = independent_verifier or IndependentVerificationAgent(
+            provider_registry=self.provider_registry,
+            ast_guard=self.ast_guard,
+            deterministic_verifier=self.verifier,
+            run_llm_review=run_llm_verifier_review,
+            enforce_weight_diversity=self.enforce_weight_diversity,
+        )
+        self.recovery_engine = recovery_engine or AutonomousFailureRecoveryEngine()
 
     def diagnose_test_failure(
         self,
@@ -427,6 +462,10 @@ class AutonomousSWEPipeline:
         data_classification: str = DataClassification.PUBLIC.value,
         downgrade_attempts_blocked: int = 0,
         phi_redactions_applied: int = 0,
+        qa_coverage: Optional[Dict[str, Any]] = None,
+        independent_verification: Optional[Dict[str, Any]] = None,
+        recovery_diagnostics: Optional[List[Dict[str, Any]]] = None,
+        qa_before_developer: bool = True,
     ) -> SWEPipelineReport:
         eval_model, eval_node = self._evaluator_identity()
         safe_directive, d_hits = self._sanitize_if_phi(directive, data_classification)
@@ -440,6 +479,21 @@ class AutonomousSWEPipeline:
             sanitize_phi_structure(provider_telemetry or {})
             if data_classification == DataClassification.PHI.value
             else (provider_telemetry or {})
+        )
+        safe_qa_cov = (
+            sanitize_phi_structure(qa_coverage)
+            if (qa_coverage is not None and data_classification == DataClassification.PHI.value)
+            else qa_coverage
+        )
+        safe_indep = (
+            sanitize_phi_structure(independent_verification)
+            if (independent_verification is not None and data_classification == DataClassification.PHI.value)
+            else independent_verification
+        )
+        safe_rec = (
+            sanitize_phi_structure(recovery_diagnostics or [])
+            if data_classification == DataClassification.PHI.value
+            else list(recovery_diagnostics or [])
         )
         if data_classification == DataClassification.PHI.value and self.retention_controller.purge_phi_scratch_on_completion:
             self._purge_phi_scratch(task_id, Path(worktree_path) if worktree_path else None)
@@ -468,6 +522,10 @@ class AutonomousSWEPipeline:
             data_classification=data_classification,
             downgrade_attempts_blocked=downgrade_attempts_blocked,
             phi_redactions_applied=phi_redactions_applied + d_hits + s_hits,
+            qa_coverage=safe_qa_cov,
+            independent_verification=safe_indep,
+            recovery_diagnostics=safe_rec,
+            qa_before_developer=qa_before_developer,
         )
 
     async def execute_task(
@@ -662,62 +720,12 @@ class AutonomousSWEPipeline:
             memory_key=f"swe::{clean_task_id}::plan",
         )
 
-        # Step 3: Developer & QA Generator generate initial implementation and unit tests by role
-        logger.info("[SWE-PIPELINE] Developer generating initial implementation for %s...", component_name)
-        code_prompt = (
-            f"You are a Python software engineer. Implement clean, correct Python code for the following directive:\n"
-            f"Directive: {directive}\n"
-            f"Architectural guidance: {plan_text}\n"
-            f"Requirements:\n"
-            f"- Define all necessary classes and functions.\n"
-            f"- In `__init__`, ALWAYS initialize all instance attributes (dictionaries, lists, counters, balances) under ALL conditions, even if capacity <= 0 or on boundary inputs.\n"
-            f"- Do NOT include tests in this file.\n"
-            f"- Output ONLY Python code within a ```python block."
+        # Step 2.5: Extract Specification Contract deterministically from Directive (blind to Developer code)
+        spec_contract = self.qa_architect.extract_specification_contract(
+            directive=directive,
+            component_name=component_name,
+            module_name=module_name,
         )
-        code_res = await self.provider_registry.generate_for_role(
-            ProviderRole.DEVELOPER,
-            prompt=code_prompt,
-            timeout_sec=120.0,
-            task_id=clean_task_id,
-            agent_id=f"{clean_task_id}::qwen_dev",
-            classification_context=tracker,
-        )
-        _track(ProviderRole.DEVELOPER, code_res)
-        current_code = self._clean_code_snippet(code_res.text)
-        tracker.record_stage("generated_code", current_code, actor="developer")
-        dev_model = code_res.model
-        dev_node = code_res.target_node or code_res.provider
-
-        test_prompt = (
-            f"You are a QA automation engineer. Write pytest unit tests for the following module:\n"
-            f"Module to test: {module_name}\n"
-            f"Target component: {component_name}\n"
-            f"Directive: {directive}\n"
-            f"Implementation:\n```python\n{current_code}\n```\n"
-            f"Requirements:\n"
-            f"- Always import any needed standard libraries (e.g., `import time`, `import math`, `import pytest`).\n"
-            f"- All classes and functions from `{module_name}` (including `{component_name}`) are ALREADY imported into the test scope via `from {module_name} import *`.\n"
-            f"- Do NOT import internal private helper classes that might not exist.\n"
-            f"- Test ONLY through the public methods specified in the directive. Do NOT assert internal private attributes.\n"
-            f"- CRITICAL: Do NOT redeclare, redefine, mock, or reimplement `{component_name}` in this test file!\n"
-            f"- Do NOT use pytest fixtures. In each test function, instantiate `{component_name}` directly (e.g. `obj = {component_name}(...)`).\n"
-            f"- Define ONLY test functions starting with `def test_` or test classes starting with `class Test...`.\n"
-            f"- You MUST write tests covering standard usage AND edge cases specified in the directive (e.g. zero/negative capacities, boundary conditions, empty containers, eviction).\n"
-            f"- When testing operations that raise exceptions (e.g. `raises IndexError if empty`), you MUST wrap the call in `with pytest.raises(IndexError):`. Do NOT call methods that raise on empty containers without `pytest.raises()`!\n"
-            f"- CRITICAL: Do NOT invent, assume, or assert unprompted exceptions (such as ValueError or TypeError) unless explicitly specified in the directive! If the directive does NOT say a method raises ValueError on negative or invalid inputs, do NOT write `with pytest.raises(...)` for it.\n"
-            f"- Output ONLY valid pytest code within a ```python block."
-        )
-        test_res = await self.provider_registry.generate_for_role(
-            ProviderRole.QA_GENERATOR,
-            prompt=test_prompt,
-            timeout_sec=120.0,
-            task_id=clean_task_id,
-            agent_id=f"{clean_task_id}::qwen_test",
-            classification_context=tracker,
-        )
-        _track(ProviderRole.QA_GENERATOR, test_res)
-        current_test = self._clean_code_snippet(test_res.text)
-        qa_provider, qa_model = test_res.provider, test_res.model
 
         # Standard header ensuring target module resolution
         import_stmt = (
@@ -736,181 +744,317 @@ class AutonomousSWEPipeline:
                 return import_stmt + "\n".join(lines).strip()
             return cleaned
 
-        current_test = _ensure_test_imports(current_test)
-        tracker.record_stage("test_fixture", current_test, actor="qa_generator")
-
-        # Gate A: Deterministic AST Guard Verification (never weakened or overridden)
-        ast_result = self.ast_guard.validate_test_code(
-            test_code=current_test,
-            target_component_name=component_name,
-            module_name=module_name,
-        )
-        ast_attempts = 0
-        while not ast_result.valid and ast_attempts < 2:
-            ast_attempts += 1
-            logger.warning(
-                "[SWE-PIPELINE] AST Guard violation (%s): %s. Triggering remediation attempt %d...",
-                ast_result.violation_type, ast_result.reason, ast_attempts
+        async def _run_developer_phase() -> Tuple[str, str, str]:
+            logger.info("[SWE-PIPELINE] Developer generating initial implementation for %s...", component_name)
+            methods_summary = "\n".join(
+                f"- `{m.signature}`" + (f" ({m.notes})" if m.notes else "")
+                for m in spec_contract.methods
             )
-            regen_prompt = (
-                f"You are a QA automation engineer fixing a pytest unit test file that failed static AST validation.\n"
-                f"Violation Type: {ast_result.violation_type}\n"
-                f"Reason: {ast_result.reason}\n"
-                f"Remediation Requirement: {ast_result.remediation_instruction}\n"
-                f"Module: {module_name}\n"
-                f"Target component: {component_name}\n"
+            api_section = (
+                f"Public API Contract:\n- Constructor: `{spec_contract.constructor_sig}`\n{methods_summary}\n"
+                if methods_summary
+                else ""
+            )
+            exc_section = (
+                f"- Required exceptions: {', '.join(spec_contract.explicit_exceptions)}\n"
+                if spec_contract.explicit_exceptions
+                else ""
+            )
+            code_prompt = (
+                f"You are a Python software engineer. Implement clean, correct Python code for the following directive:\n"
                 f"Directive: {directive}\n"
-                f"Current Defective Test Code:\n```python\n{current_test}\n```\n"
+                f"Architectural guidance: {plan_text}\n"
+                f"{api_section}"
                 f"Requirements:\n"
-                f"- Ensure valid Python syntax! Never write pseudo-code like `.raises ValueError`.\n"
-                f"- Do NOT redeclare, mock, or redefine `{component_name}`.\n"
-                f"- Write at least 3 valid pytest test functions starting with `def test_`.\n"
-                f"- Output ONLY valid pytest code inside a ```python block."
+                f"- Define all necessary classes and functions.\n"
+                f"- In `__init__`, ALWAYS initialize all instance attributes (dictionaries, lists, counters, balances) under ALL conditions, even if capacity <= 0 or on boundary inputs.\n"
+                f"{exc_section}"
+                f"- Do NOT include tests in this file.\n"
+                f"- Output ONLY Python code within a ```python block."
             )
-            regen_res = await self.provider_registry.generate_for_role(
-                ProviderRole.QA_GENERATOR,
-                prompt=regen_prompt,
+            code_res = await self.provider_registry.generate_for_role(
+                ProviderRole.DEVELOPER,
+                prompt=code_prompt,
                 timeout_sec=120.0,
                 task_id=clean_task_id,
-                agent_id=f"{clean_task_id}::ast_guard_repair_{ast_attempts}",
+                agent_id=f"{clean_task_id}::qwen_dev",
                 classification_context=tracker,
             )
-            _track(ProviderRole.QA_GENERATOR, regen_res)
-            qa_provider, qa_model = regen_res.provider, regen_res.model
-            current_test = _ensure_test_imports(self._clean_code_snippet(regen_res.text))
-            tracker.record_stage("test_fixture", current_test, actor="qa_generator")
-            ast_result = self.ast_guard.validate_test_code(
-                test_code=current_test,
+            _track(ProviderRole.DEVELOPER, code_res)
+            code_out = self._clean_code_snippet(code_res.text)
+            tracker.record_stage("generated_code", code_out, actor="developer")
+            return code_out, code_res.model, (code_res.target_node or code_res.provider)
+
+        async def _run_qa_and_gate_a_phase(
+            legacy_dev_code: Optional[str] = None,
+        ) -> Tuple[str, str, str, Any, Any, Optional[SWEPipelineReport]]:
+            # QA Test Architect designs tests blindly from SpecificationContract when legacy_dev_code is None
+            base_test_prompt = self.qa_architect.build_qa_generation_prompt(spec_contract, directive)
+            if legacy_dev_code is not None:
+                base_test_prompt = (
+                    f"{base_test_prompt}\n"
+                    f"Reference Implementation Draft (legacy context):\n```python\n{legacy_dev_code}\n```"
+                )
+            test_res = await self.provider_registry.generate_for_role(
+                ProviderRole.QA_GENERATOR,
+                prompt=base_test_prompt,
+                timeout_sec=120.0,
+                task_id=clean_task_id,
+                agent_id=f"{clean_task_id}::qwen_test",
+                classification_context=tracker,
+            )
+            _track(ProviderRole.QA_GENERATOR, test_res)
+            cur_test = _ensure_test_imports(self._clean_code_snippet(test_res.text))
+            cur_qa_prov, cur_qa_mod = test_res.provider, test_res.model
+            tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
+
+            # Gate A: Deterministic AST Guard + Specification Coverage Gate
+            cur_ast = self.ast_guard.validate_test_code(
+                test_code=cur_test,
                 target_component_name=component_name,
                 module_name=module_name,
             )
+            cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+            ast_attempts = 0
+            while (
+                not cur_ast.valid or (self.enforce_qa_coverage_gate and not cur_cov.passed)
+            ) and ast_attempts < 2:
+                ast_attempts += 1
+                logger.warning(
+                    "[SWE-PIPELINE] Gate A remediation attempt %d (ast_valid=%s, cov_passed=%s, missing=%s)",
+                    ast_attempts, cur_ast.valid, cur_cov.passed, cur_cov.missing_methods,
+                )
+                regen_prompt = self.qa_architect.build_qa_repair_prompt(
+                    contract=spec_contract,
+                    directive=directive,
+                    current_test=cur_test,
+                    coverage_report=cur_cov if self.enforce_qa_coverage_gate else None,
+                    ast_result=cur_ast if not cur_ast.valid else None,
+                )
+                regen_res = await self.provider_registry.generate_for_role(
+                    ProviderRole.QA_GENERATOR,
+                    prompt=regen_prompt,
+                    timeout_sec=120.0,
+                    task_id=clean_task_id,
+                    agent_id=f"{clean_task_id}::ast_guard_repair_{ast_attempts}",
+                    classification_context=tracker,
+                )
+                _track(ProviderRole.QA_GENERATOR, regen_res)
+                cur_qa_prov, cur_qa_mod = regen_res.provider, regen_res.model
+                cur_test = _ensure_test_imports(self._clean_code_snippet(regen_res.text))
+                tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
+                cur_ast = self.ast_guard.validate_test_code(
+                    test_code=cur_test,
+                    target_component_name=component_name,
+                    module_name=module_name,
+                )
+                cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
 
-        if not ast_result.valid:
-            logger.error("[SWE-PIPELINE] Task %s aborted: Tests failed AST Guard validation (%s: %s)", clean_task_id, ast_result.violation_type, ast_result.reason)
-            tel_state["data_classification"] = tracker.classification.value
-            tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
-            return self._abort_report(
-                task_id=clean_task_id,
-                directive=directive,
-                worktree_path=str(wt_path),
-                branch_name=branch_name,
-                summary=f"Task aborted: QA tests failed AST Guard ({ast_result.violation_type}: {ast_result.reason})",
-                t0=t0,
-                ast_guarded=False,
-                oracle_prevalidated=False,
-                oracle_verdict=OracleVerdict.INVALID_TEST.value,
-                provider_telemetry=tel_state,
-                data_classification=tracker.classification.value,
-                downgrade_attempts_blocked=tracker.downgrade_attempts,
-                phi_redactions_applied=redaction_state["count"],
-            )
+            if not cur_ast.valid:
+                logger.error("[SWE-PIPELINE] Task %s aborted: Tests failed AST Guard validation (%s: %s)", clean_task_id, cur_ast.violation_type, cur_ast.reason)
+                tel_state["data_classification"] = tracker.classification.value
+                tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
+                tel_state["qa_coverage_passed"] = cur_cov.passed
+                return (
+                    cur_test, cur_qa_prov, cur_qa_mod, cur_ast, cur_cov,
+                    self._abort_report(
+                        task_id=clean_task_id,
+                        directive=directive,
+                        worktree_path=str(wt_path),
+                        branch_name=branch_name,
+                        summary=f"Task aborted: QA tests failed AST Guard ({cur_ast.violation_type}: {cur_ast.reason})",
+                        t0=t0,
+                        ast_guarded=False,
+                        oracle_prevalidated=False,
+                        oracle_verdict=OracleVerdict.INVALID_TEST.value,
+                        provider_telemetry=tel_state,
+                        data_classification=tracker.classification.value,
+                        downgrade_attempts_blocked=tracker.downgrade_attempts,
+                        phi_redactions_applied=redaction_state["count"],
+                        qa_coverage=cur_cov.to_dict(),
+                        qa_before_developer=self.qa_before_developer,
+                    ),
+                )
 
-        # Gate B: Independent Oracle Auditor + Reference Oracle Pre-Validation
-        audit_res = await self.oracle_auditor.audit(
-            directive=directive,
-            test_code=current_test,
-            module_name=module_name,
-            target_component_name=component_name,
-            task_id=clean_task_id,
-            qa_provider=qa_provider,
-            qa_model=qa_model,
-            ast_result=ast_result,
-            timeout_sec=15.0,
-            classification_context=tracker,
-        )
-        oracle_attempts = 0
-        while (
-            audit_res.verdict == OracleVerdict.INVALID_TEST
-            and not audit_res.auditor_error
-            and oracle_attempts < 3
-        ):
-            oracle_attempts += 1
-            logger.warning(
-                "[SWE-PIPELINE] OracleAuditor rejected test suite for %s (attempt %d/3, verdict=%s). Repairing tests...",
-                module_name, oracle_attempts, audit_res.verdict.value,
-            )
-            failure_details = (audit_res.oracle_result.traceback if audit_res.oracle_result else "") or audit_res.remediation_hint or audit_res.summary
-            oracle_prompt = (
-                f"You are a QA automation engineer fixing unit tests that failed against the certified reference implementation.\n"
-                f"Your test assertions contradict the specification or public API of `{component_name}`.\n"
-                f"Module: {module_name}\n"
-                f"Component: {component_name}\n"
-                f"Directive: {directive}\n"
-                f"Current Tests:\n```python\n{current_test}\n```\n"
-                f"Auditor Feedback: {audit_res.summary}\n"
-                f"Execution Failure against Reference Implementation:\n{failure_details}\n"
-                f"Requirements:\n"
-                f"- The reference implementation is 100% certified correct ground truth.\n"
-                f"- For any AssertionError where the traceback shows `assert <actual> == <expected>` (or diff), update your test's expected value to match `<actual>` from the reference implementation!\n"
-                f"- If an exception like `IndexError` was raised on an empty container, wrap the call in `with pytest.raises(IndexError):` or enqueue/insert items beforehand!\n"
-                f"- If the failure is `Failed: DID NOT RAISE ValueError` or similar, remove `with pytest.raises(...)`! Do NOT assert unprompted exceptions unless explicitly commanded in the directive.\n"
-                f"- If the error is an AttributeError, do NOT assert private or internal attributes (e.g. `obj._*` or `obj.tasks`). Test ONLY through public methods in the directive.\n"
-                f"- Do NOT declare `class {component_name}` or mock classes in the test file.\n"
-                f"- Write valid pytest tests.\n"
-                f"Output ONLY valid pytest code inside a ```python block."
-            )
-            oracle_repair_res = await self.provider_registry.generate_for_role(
-                ProviderRole.QA_GENERATOR,
-                prompt=oracle_prompt,
-                timeout_sec=120.0,
-                task_id=clean_task_id,
-                agent_id=f"{clean_task_id}::oracle_repair_{oracle_attempts}",
-                classification_context=tracker,
-            )
-            _track(ProviderRole.QA_GENERATOR, oracle_repair_res)
-            qa_provider, qa_model = oracle_repair_res.provider, oracle_repair_res.model
-            candidate_test = _ensure_test_imports(self._clean_code_snippet(oracle_repair_res.text))
-            ast_check = self.ast_guard.validate_test_code(candidate_test, component_name, module_name)
-            if not ast_check.valid:
-                logger.warning("[SWE-PIPELINE] Oracle repair %d failed AST guard: %s (%s)", oracle_attempts, ast_check.violation_type, ast_check.reason)
-                continue
-            current_test = candidate_test
-            tracker.record_stage("test_fixture", current_test, actor="qa_generator")
-            audit_res = await self.oracle_auditor.audit(
+            if self.enforce_qa_coverage_gate and not cur_cov.passed:
+                logger.error(
+                    "[SWE-PIPELINE] Task %s aborted: QA tests failed Coverage Gate (%s)",
+                    clean_task_id, cur_cov.remediation_instruction,
+                )
+                tel_state["data_classification"] = tracker.classification.value
+                tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
+                tel_state["qa_coverage_passed"] = False
+                return (
+                    cur_test, cur_qa_prov, cur_qa_mod, cur_ast, cur_cov,
+                    self._abort_report(
+                        task_id=clean_task_id,
+                        directive=directive,
+                        worktree_path=str(wt_path),
+                        branch_name=branch_name,
+                        summary=f"Task aborted: QA tests failed Coverage Gate ({cur_cov.remediation_instruction})",
+                        t0=t0,
+                        ast_guarded=True,
+                        oracle_prevalidated=False,
+                        oracle_verdict=OracleVerdict.INVALID_TEST.value,
+                        provider_telemetry=tel_state,
+                        data_classification=tracker.classification.value,
+                        downgrade_attempts_blocked=tracker.downgrade_attempts,
+                        phi_redactions_applied=redaction_state["count"],
+                        qa_coverage=cur_cov.to_dict(),
+                        qa_before_developer=self.qa_before_developer,
+                    ),
+                )
+
+            return cur_test, cur_qa_prov, cur_qa_mod, cur_ast, cur_cov, None
+
+        async def _run_gate_b_oracle_phase(
+            cur_test: str,
+            cur_qa_prov: str,
+            cur_qa_mod: str,
+            cur_ast: Any,
+            cur_cov: Any,
+        ) -> Tuple[str, str, str, Any, Any, bool, Optional[SWEPipelineReport]]:
+            # Gate B: Independent Oracle Auditor + Non-Collapsing Oracle Repair
+            cur_audit = await self.oracle_auditor.audit(
                 directive=directive,
-                test_code=current_test,
+                test_code=cur_test,
                 module_name=module_name,
                 target_component_name=component_name,
                 task_id=clean_task_id,
-                qa_provider=qa_provider,
-                qa_model=qa_model,
-                ast_result=ast_check,
+                qa_provider=cur_qa_prov,
+                qa_model=cur_qa_mod,
+                ast_result=cur_ast,
                 timeout_sec=15.0,
                 classification_context=tracker,
             )
+            oracle_attempts = 0
+            collapse_feedback = ""
+            while (
+                cur_audit.verdict == OracleVerdict.INVALID_TEST
+                and not cur_audit.auditor_error
+                and oracle_attempts < 3
+            ):
+                oracle_attempts += 1
+                logger.warning(
+                    "[SWE-PIPELINE] OracleAuditor rejected test suite for %s (attempt %d/3, verdict=%s). Repairing tests...",
+                    module_name, oracle_attempts, cur_audit.verdict.value,
+                )
+                failure_details = (
+                    (cur_audit.oracle_result.traceback if cur_audit.oracle_result else "")
+                    or cur_audit.remediation_hint
+                    or cur_audit.summary
+                )
+                if collapse_feedback:
+                    failure_details = f"{failure_details}\n{collapse_feedback}"
+                oracle_prompt = self.qa_architect.build_qa_repair_prompt(
+                    contract=spec_contract,
+                    directive=directive,
+                    current_test=cur_test,
+                    coverage_report=cur_cov if self.enforce_qa_coverage_gate else None,
+                    oracle_feedback=cur_audit.summary or "OracleAuditor rejected test suite",
+                    failure_details=failure_details,
+                )
+                oracle_repair_res = await self.provider_registry.generate_for_role(
+                    ProviderRole.QA_GENERATOR,
+                    prompt=oracle_prompt,
+                    timeout_sec=120.0,
+                    task_id=clean_task_id,
+                    agent_id=f"{clean_task_id}::oracle_repair_{oracle_attempts}",
+                    classification_context=tracker,
+                )
+                _track(ProviderRole.QA_GENERATOR, oracle_repair_res)
+                cur_qa_prov, cur_qa_mod = oracle_repair_res.provider, oracle_repair_res.model
+                candidate_test = _ensure_test_imports(self._clean_code_snippet(oracle_repair_res.text))
+                ast_check = self.ast_guard.validate_test_code(candidate_test, component_name, module_name)
+                if not ast_check.valid:
+                    logger.warning("[SWE-PIPELINE] Oracle repair %d failed AST guard: %s (%s)", oracle_attempts, ast_check.violation_type, ast_check.reason)
+                    continue
+                cov_check = self.qa_architect.evaluate_test_coverage(candidate_test, spec_contract)
+                if self.enforce_qa_coverage_gate and not cov_check.passed:
+                    collapse_feedback = (
+                        f"Previous repair candidate collapsed QA coverage and was rejected: "
+                        f"{cov_check.remediation_instruction}"
+                    )
+                    logger.warning("[SWE-PIPELINE] Oracle repair %d collapsed coverage: %s", oracle_attempts, cov_check.remediation_instruction)
+                    continue
+                collapse_feedback = ""
+                cur_test = candidate_test
+                cur_cov = cov_check
+                tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
+                cur_audit = await self.oracle_auditor.audit(
+                    directive=directive,
+                    test_code=cur_test,
+                    module_name=module_name,
+                    target_component_name=component_name,
+                    task_id=clean_task_id,
+                    qa_provider=cur_qa_prov,
+                    qa_model=cur_qa_mod,
+                    ast_result=ast_check,
+                    timeout_sec=15.0,
+                    classification_context=tracker,
+                )
 
-        if not audit_res.reference_skipped:
-            tel_state["oracle_auditor_provider"] = audit_res.auditor_provider
-            tel_state["oracle_auditor_model"] = audit_res.auditor_model
+            if not cur_audit.reference_skipped:
+                tel_state["oracle_auditor_provider"] = cur_audit.auditor_provider
+                tel_state["oracle_auditor_model"] = cur_audit.auditor_model
+            else:
+                aud_cfg = self.provider_registry.role_configs[ProviderRole.ORACLE_AUDITOR]
+                tel_state["oracle_auditor_provider"] = aud_cfg.provider
+                tel_state["oracle_auditor_model"] = aud_cfg.model or aud_cfg.local_model
+            tel_state["qa_coverage_passed"] = cur_cov.passed
+
+            is_oracle_valid = cur_audit.verdict == OracleVerdict.VALID and cur_audit.reference_passed
+            if not is_oracle_valid:
+                logger.error(
+                    "[SWE-PIPELINE] Task %s aborted: OracleAuditor returned %s (%s).",
+                    clean_task_id, cur_audit.verdict.value, cur_audit.summary,
+                )
+                tel_state["data_classification"] = tracker.classification.value
+                tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
+                return (
+                    cur_test, cur_qa_prov, cur_qa_mod, cur_cov, cur_audit, False,
+                    self._abort_report(
+                        task_id=clean_task_id,
+                        directive=directive,
+                        worktree_path=str(wt_path),
+                        branch_name=branch_name,
+                        summary=f"Task aborted: OracleAuditor {cur_audit.verdict.value} ({cur_audit.summary})",
+                        t0=t0,
+                        ast_guarded=cur_audit.ast_guarded,
+                        oracle_prevalidated=False,
+                        oracle_verdict=cur_audit.verdict.value,
+                        oracle_audit=cur_audit.to_dict(),
+                        provider_telemetry=tel_state,
+                        data_classification=tracker.classification.value,
+                        downgrade_attempts_blocked=tracker.downgrade_attempts,
+                        phi_redactions_applied=redaction_state["count"],
+                        qa_coverage=cur_cov.to_dict(),
+                        qa_before_developer=self.qa_before_developer,
+                    ),
+                )
+            return cur_test, cur_qa_prov, cur_qa_mod, cur_cov, cur_audit, True, None
+
+        # Step 3: Execute Blind QA-First (default v3.6.2) or Legacy Developer-First order
+        if self.qa_before_developer:
+            current_test, qa_provider, qa_model, ast_result, cov_report, abort_rep = await _run_qa_and_gate_a_phase(
+                legacy_dev_code=None
+            )
+            if abort_rep is not None:
+                return abort_rep
+            current_code, dev_model, dev_node = await _run_developer_phase()
         else:
-            aud_cfg = self.provider_registry.role_configs[ProviderRole.ORACLE_AUDITOR]
-            tel_state["oracle_auditor_provider"] = aud_cfg.provider
-            tel_state["oracle_auditor_model"] = aud_cfg.model or aud_cfg.local_model
+            current_code, dev_model, dev_node = await _run_developer_phase()
+            current_test, qa_provider, qa_model, ast_result, cov_report, abort_rep = await _run_qa_and_gate_a_phase(
+                legacy_dev_code=current_code
+            )
+            if abort_rep is not None:
+                return abort_rep
 
-        oracle_validated = audit_res.verdict == OracleVerdict.VALID and audit_res.reference_passed
-        if not oracle_validated:
-            logger.error(
-                "[SWE-PIPELINE] Task %s aborted: OracleAuditor returned %s (%s).",
-                clean_task_id, audit_res.verdict.value, audit_res.summary,
-            )
-            tel_state["data_classification"] = tracker.classification.value
-            tel_state["cloud_egress_permitted"] = self._cloud_permitted_for(tracker.classification)
-            return self._abort_report(
-                task_id=clean_task_id,
-                directive=directive,
-                worktree_path=str(wt_path),
-                branch_name=branch_name,
-                summary=f"Task aborted: OracleAuditor {audit_res.verdict.value} ({audit_res.summary})",
-                t0=t0,
-                ast_guarded=audit_res.ast_guarded,
-                oracle_prevalidated=False,
-                oracle_verdict=audit_res.verdict.value,
-                oracle_audit=audit_res.to_dict(),
-                provider_telemetry=tel_state,
-                data_classification=tracker.classification.value,
-                downgrade_attempts_blocked=tracker.downgrade_attempts,
-                phi_redactions_applied=redaction_state["count"],
-            )
+        current_test, qa_provider, qa_model, cov_report, audit_res, oracle_validated, abort_rep = (
+            await _run_gate_b_oracle_phase(current_test, qa_provider, qa_model, ast_result, cov_report)
+        )
+        if abort_rep is not None:
+            return abort_rep
 
         # Write code and validated test to isolated worktree filesystem
         target_file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -920,8 +1064,10 @@ class AutonomousSWEPipeline:
 
         # Step 4 & 5: Isolated Test Runner & Bounded Self-Correction Loop
         rework_history: List[ReworkAttempt] = []
+        recovery_diagnostics: List[Dict[str, Any]] = []
         tests_passed = False
         rework_count = 0
+        last_test_output = ""
 
         default_cmd = [
             "/home/quant/mycelium/venv/bin/python3", "-m", "pytest", str(test_file_path.relative_to(wt_path))
@@ -934,6 +1080,7 @@ class AutonomousSWEPipeline:
             t_test_0 = time.monotonic()
             test_run = self.tx_manager.run_isolated_tests(task_id=clean_task_id, test_command=cmd, timeout_sec=20)
             t_test_dt = round((time.monotonic() - t_test_0) * 1000.0, 2)
+            last_test_output = f"{test_run.get('stdout', '')}\n{test_run.get('stderr', '')}".strip()
             if tracker.classification == DataClassification.PHI:
                 self.retention_controller.cleanup_worktree_caches(wt_path)
 
@@ -944,7 +1091,7 @@ class AutonomousSWEPipeline:
 
             tracker.record_stage(
                 "traceback",
-                f"{test_run.get('stdout', '')}\n{test_run.get('stderr', '')}",
+                last_test_output,
                 actor="test_runner",
             )
             logger.warning(
@@ -1013,21 +1160,22 @@ class AutonomousSWEPipeline:
                 if diag.classification == FailureClassification.TIMEOUT_OR_HANG:
                     timeout_note = "CRITICAL: The previous implementation caused an infinite loop, unbounded recursion, or hang. Ensure all loops have terminating conditions!\n"
 
+                rec_dir = self.recovery_engine.build_recovery_directive(
+                    task_id=clean_task_id,
+                    attempt=rework_count,
+                    directive=directive,
+                    contract=spec_contract,
+                    code_text=current_code,
+                    failure_output=last_test_output or diag.traceback_snippet or diag.evidence,
+                    failure_stage="public_test",
+                )
+                recovery_diagnostics.append(rec_dir.to_dict())
+                safe_pub_tests, r_pub = self._sanitize_if_phi(current_test, tracker.classification)
+                redaction_state["count"] += r_pub
                 repair_prompt = (
-                    f"You are a Senior Python Engineer diagnosing and fixing a defective implementation.\n"
-                    f"Diagnostic Classification: {diag.classification.value}\n"
-                    f"Evidence: {diag.evidence}\n"
                     f"{timeout_note}"
-                    f"Directive: {directive}\n"
-                    f"Target file: {target_file_rel}\n"
-                    f"Target component: {component_name}\n"
-                    f"Current Code:\n```python\n{current_code}\n```\n"
-                    f"Tests:\n```python\n{current_test}\n```\n"
-                    f"Failure Traceback:\n{diag.traceback_snippet}\n"
-                    f"Requirements:\n"
-                    f"- Follow ONLY the directive specifications. Do NOT add unprompted constraints or defensive checks.\n"
-                    f"- Fix the implementation in `{module_name}` so that all tests pass without errors or hangs.\n"
-                    f"Output ONLY the corrected Python implementation inside a ```python block."
+                    f"{rec_dir.developer_repair_prompt}\n\n"
+                    f"PUBLIC TESTS THAT MUST PASS:\n```python\n{safe_pub_tests}\n```"
                 )
                 repair_res = await self.provider_registry.generate_for_role(
                     ProviderRole.DEVELOPER,
@@ -1065,17 +1213,40 @@ class AutonomousSWEPipeline:
                 )
             )
 
-        # Step 6: Local Deterministic Verification Gate (verification never outsourced)
+        # Step 6: Independent Verification Gate (strict non-override over deterministic gates)
         eval_model, eval_node = self._evaluator_identity()
         diff_text = self.tx_manager.get_worktree_diff(clean_task_id)
-        verdict = self.verifier.verify_execution_result(
+        indep_res = await self.independent_verifier.verify(
+            task_id=clean_task_id,
+            component_name=component_name,
+            directive=directive,
+            code_text=current_code,
+            test_code=current_test,
+            public_tests_passed=tests_passed,
+            execution_output=last_test_output or current_code,
+            module_name=module_name,
+            contract=spec_contract,
+            ast_result=ast_result,
+            coverage_report=cov_report,
+            enforce_coverage_gate=self.enforce_qa_coverage_gate,
             author_model=dev_model,
             author_node=dev_node,
             evaluator_model=eval_model,
             evaluator_node=eval_node,
             task_type="CODE_GEN",
-            output_text=current_code,
-            test_results_passed=tests_passed,
+            classification_context=tracker,
+        )
+        redaction_state["count"] += indep_res.phi_redactions_applied
+        verdict = VerificationVerdict(
+            verified=indep_res.verified,
+            score=indep_res.score,
+            evaluator_model=eval_model,
+            evaluator_node=eval_node,
+            summary=(
+                "VERIFIED"
+                if indep_res.verified
+                else f"BLOCKED: {'; '.join(indep_res.blocking_reasons)[:240]}"
+            ),
         )
 
         # Update final telemetry classification state before commit and audit
@@ -1145,9 +1316,18 @@ class AutonomousSWEPipeline:
                 commit_hash = commit_res.get("commit_sha") or commit_res.get("commit_hash")
 
         oracle_audit_dict = audit_res.to_dict()
+        qa_cov_dict = cov_report.to_dict() if cov_report is not None else None
+        indep_dict = indep_res.to_dict() if indep_res is not None else None
+        rec_diag_list = list(recovery_diagnostics)
         if tracker.classification == DataClassification.PHI:
             tel_state = sanitize_phi_structure(tel_state)
             oracle_audit_dict = sanitize_phi_structure(oracle_audit_dict)
+            if qa_cov_dict is not None:
+                qa_cov_dict = sanitize_phi_structure(qa_cov_dict)
+            if indep_dict is not None:
+                indep_dict = sanitize_phi_structure(indep_dict)
+            if rec_diag_list:
+                rec_diag_list = sanitize_phi_structure(rec_diag_list)
 
         tracker.record_stage("audit_log", directive, actor="audit_logger")
         dt_total = round((time.monotonic() - t0) * 1000.0, 2)
@@ -1171,6 +1351,10 @@ class AutonomousSWEPipeline:
             data_classification=tracker.classification.value,
             downgrade_attempts_blocked=tracker.downgrade_attempts,
             phi_redactions_applied=redaction_state["count"],
+            qa_coverage=qa_cov_dict,
+            independent_verification=indep_dict,
+            recovery_diagnostics=rec_diag_list,
+            qa_before_developer=self.qa_before_developer,
         )
 
         # Step 8: Cryptographic Engineering Audit Ledger (backup/audit hygiene checked)
@@ -1187,6 +1371,10 @@ class AutonomousSWEPipeline:
             "provider_telemetry": tel_state,
             "data_classification": tracker.classification.value,
             "downgrade_attempts_blocked": tracker.downgrade_attempts,
+            "qa_coverage": qa_cov_dict,
+            "independent_verification": indep_dict,
+            "recovery_diagnostics": rec_diag_list,
+            "qa_before_developer": self.qa_before_developer,
         }
         if tracker.classification == DataClassification.PHI:
             audit_entry = sanitize_phi_structure(audit_entry)
