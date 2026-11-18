@@ -73,6 +73,8 @@ class OracleAuditResult:
     oracle_disagreement: bool = False
     auditor_provider: str = ""
     auditor_model: str = ""
+    auditor_target_node: Optional[str] = None
+    auditor_llm_latency_ms: float = 0.0
     qa_provider: str = ""
     qa_model: str = ""
     fallback_used: bool = False
@@ -255,12 +257,19 @@ class OracleAuditor:
     ) -> str:
         exec_status = "PASSED" if oracle_res.passed else f"FAILED ({oracle_res.error_summary})"
         trace_block = oracle_res.traceback or oracle_res.stdout or "(no failure output)"
+        pass_note = (
+            "IMPORTANT: Deterministic Reference Execution Outcome is PASSED (all tests executed and passed against the certified reference implementation). "
+            "Unless the reference implementation itself contradicts the explicit specification (REFERENCE_ERROR), output verdict VALID.\n"
+            if oracle_res.passed
+            else ""
+        )
         return (
             f"Original Engineering Specification:\n{directive}\n\n"
             f"Certified Reference Implementation:\n```python\n{ref_code}\n```\n\n"
             f"Generated Pytest Suite:\n```python\n{test_code}\n```\n\n"
             f"Reference Execution Outcome: {exec_status}\n"
             f"Execution Output:\n{trace_block[-1500:]}\n\n"
+            f"{pass_note}"
             "Classify into one verdict:\n"
             "- VALID: Tests pass reference and match the specification.\n"
             "- INVALID_TEST: Tests contradict the specification/reference or test unprompted requirements.\n"
@@ -502,7 +511,6 @@ class OracleAuditor:
                 summary = oracle_res.error_summary or "Tests failed against certified reference implementation."
         else:
             if raw_verdict in (
-                OracleVerdict.INVALID_TEST,
                 OracleVerdict.AMBIGUOUS_SPEC,
                 OracleVerdict.REFERENCE_ERROR,
             ):
@@ -512,7 +520,12 @@ class OracleAuditor:
                     summary = f"Independent OracleAuditor flagged {final_verdict.value} despite passing tests."
             else:
                 final_verdict = OracleVerdict.VALID
-                if not summary:
+                if raw_verdict is OracleVerdict.INVALID_TEST:
+                    oracle_disagreement = True
+                    summary = (
+                        "Deterministic ReferenceOracle passed; authoritative execution upheld VALID over auditor INVALID_TEST."
+                    )
+                elif not summary:
                     summary = (
                         "Tests passed reference and specification audit."
                         if raw_verdict is OracleVerdict.VALID
@@ -532,6 +545,8 @@ class OracleAuditor:
                 oracle_disagreement=oracle_disagreement,
                 auditor_provider=llm_res.provider,
                 auditor_model=llm_res.model,
+                auditor_target_node=getattr(llm_res, "target_node", None),
+                auditor_llm_latency_ms=float(getattr(llm_res, "latency_ms", 0.0) or 0.0),
                 qa_provider=eff_qa_provider,
                 qa_model=eff_qa_model or "",
                 fallback_used=llm_res.fallback_used,

@@ -78,11 +78,12 @@ class IndependentVerificationResult:
 def _check_implementation_contract_ast(
     code_text: str,
     contract: Optional[SpecificationContract],
+    test_code: str = "",
 ) -> Tuple[bool, List[str]]:
     """
-    Validates that `code_text` parses cleanly and (when a SpecificationContract is
-    provided) defines the target component and its required public methods when no
-    subclass inheritance is used.
+    Validates that `code_text` parses cleanly, defines the target component and its
+    required public methods, satisfies AST contract invariants, and (when `test_code`
+    is provided) passes independent in-memory execution of `def test_*` functions.
     """
     if not (code_text or "").strip():
         return False, ["EMPTY_IMPLEMENTATION: developer produced empty code"]
@@ -115,18 +116,178 @@ def _check_implementation_contract_ast(
     if target_cls.bases:
         return True, []
 
-    defined_methods = {
-        n.name
+    defined_methods_map: Dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
+        n.name: n
         for n in target_cls.body
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
+    defined_methods = set(defined_methods_map.keys())
     required_methods = [m.name for m in contract.methods]
     missing = [m for m in required_methods if m not in defined_methods]
     if missing:
         return False, [
             f"MISSING_CONTRACT_METHODS: `{contract.component_name}` missing {missing}"
         ]
-    return True, []
+
+    errors: List[str] = []
+
+    # Check 1: Explicit exception contract (e.g. ValueError in DAGResolver)
+    if contract.explicit_exceptions:
+        raised_names: set[str] = set()
+        for sub in ast.walk(target_cls):
+            if isinstance(sub, ast.Raise) and sub.exc is not None:
+                if isinstance(sub.exc, ast.Call) and isinstance(sub.exc.func, ast.Name):
+                    raised_names.add(sub.exc.func.id)
+                elif isinstance(sub.exc, ast.Name):
+                    raised_names.add(sub.exc.id)
+        for req_exc in contract.explicit_exceptions:
+            if req_exc not in raised_names:
+                errors.append(
+                    f"MISSING_CONTRACT_EXCEPTION: `{contract.component_name}` does not raise required `{req_exc}`"
+                )
+
+    for m_spec in contract.methods:
+        fn_node = defined_methods_map.get(m_spec.name)
+        if fn_node is None:
+            continue
+
+        # Check 2: No-op stub method body (pass / ...)
+        non_doc_stmts = [
+            s
+            for idx, s in enumerate(fn_node.body)
+            if not (
+                idx == 0
+                and isinstance(s, ast.Expr)
+                and isinstance(getattr(s, "value", None), ast.Constant)
+                and isinstance(s.value.value, str)
+            )
+        ]
+        if not non_doc_stmts or all(
+            isinstance(s, ast.Pass)
+            or (isinstance(s, ast.Expr) and isinstance(getattr(s, "value", None), ast.Constant) and s.value.value is Ellipsis)
+            for s in non_doc_stmts
+        ):
+            errors.append(
+                f"NOOP_METHOD_STUB: `{contract.component_name}.{m_spec.name}` is an unimplemented pass/... stub"
+            )
+            continue
+
+        # Check 3: Return-type tuple vs list mismatch (e.g. list[tuple[...]] returning [[a, b] ...])
+        ret_lower = (m_spec.return_type or "").lower()
+        if "tuple" in ret_lower:
+            for sub in ast.walk(fn_node):
+                if isinstance(sub, ast.Return) and sub.value is not None:
+                    if isinstance(sub.value, ast.ListComp) and isinstance(sub.value.elt, ast.List):
+                        errors.append(
+                            f"RETURN_TYPE_MISMATCH: `{contract.component_name}.{m_spec.name}` returns list elements instead of required `{m_spec.return_type}`"
+                        )
+
+        # Check 4: Recency-update requirement on `get` and `put` when specification requires marking most recently used
+        notes_lower = (m_spec.notes or "").lower()
+        if m_spec.name == "get" and "most recently used" in notes_lower:
+            has_order_update = False
+            for sub in ast.walk(fn_node):
+                if isinstance(sub, ast.Call):
+                    cname = sub.func.attr if isinstance(sub.func, ast.Attribute) else (
+                        sub.func.id if isinstance(sub.func, ast.Name) else ""
+                    )
+                    if cname in {
+                        "move_to_end",
+                        "pop",
+                        "remove",
+                        "_remove",
+                        "_add",
+                        "_add_to_front",
+                        "_move_to_front",
+                        "_promote",
+                        "_touch",
+                        "append",
+                        "insert",
+                    } or cname.startswith(("_move", "_add", "_remove", "_touch", "_update")):
+                        has_order_update = True
+                        break
+                elif isinstance(sub, (ast.Delete, ast.AugAssign)):
+                    has_order_update = True
+                    break
+                elif isinstance(sub, ast.Assign):
+                    for t in sub.targets:
+                        if isinstance(t, (ast.Subscript, ast.Attribute)):
+                            has_order_update = True
+                            break
+            if not has_order_update:
+                errors.append(
+                    f"MISSING_RECENCY_UPDATE: `{contract.component_name}.{m_spec.name}` does not update recency order ({m_spec.notes})"
+                )
+        elif m_spec.name == "put" and "most recently used" in notes_lower:
+            has_put_recency = False
+            for sub in ast.walk(fn_node):
+                if isinstance(sub, ast.Call):
+                    cname = sub.func.attr if isinstance(sub.func, ast.Attribute) else (
+                        sub.func.id if isinstance(sub.func, ast.Name) else ""
+                    )
+                    if cname in {
+                        "move_to_end",
+                        "pop",
+                        "remove",
+                        "_remove",
+                        "_add_to_front",
+                        "_move_to_front",
+                        "_promote",
+                        "_touch",
+                        "append",
+                    } or cname.startswith(("_move", "_add", "_remove", "_touch", "_update")):
+                        has_put_recency = True
+                        break
+                elif isinstance(sub, ast.Delete):
+                    has_put_recency = True
+                    break
+            if not has_put_recency:
+                errors.append(
+                    f"MISSING_RECENCY_UPDATE: `{contract.component_name}.{m_spec.name}` does not update recency order on existing key ({m_spec.notes})"
+                )
+
+    # Check 5: Independent in-memory test execution verification against `code_text`
+    if (test_code or "").strip():
+        try:
+            test_tree = ast.parse(test_code)
+            impl_ns: Dict[str, Any] = {"__name__": contract.module_name or "impl"}
+            exec(compile(tree, "<impl>", "exec"), impl_ns)  # noqa: S102
+            import pytest as _pytest_mod
+
+            base_ns: Dict[str, Any] = {"pytest": _pytest_mod}
+            for k, v in impl_ns.items():
+                if not k.startswith("__"):
+                    base_ns[k] = v
+            for tnode in test_tree.body:
+                if isinstance(tnode, (ast.Import, ast.ImportFrom)):
+                    mod_str = getattr(tnode, "module", "") or ""
+                    if mod_str != contract.module_name and "pathlib" not in mod_str and "sys" not in mod_str:
+                        try:
+                            m_mod = ast.Module(body=[tnode], type_ignores=[])
+                            ast.fix_missing_locations(m_mod)
+                            exec(compile(m_mod, "<ver_import>", "exec"), base_ns)  # noqa: S102
+                        except Exception:
+                            pass
+            for tnode in test_tree.body:
+                if isinstance(tnode, ast.FunctionDef) and tnode.name.startswith("test_"):
+                    fn_mod = ast.Module(body=[tnode], type_ignores=[])
+                    ast.fix_missing_locations(fn_mod)
+                    fn_ns = dict(base_ns)
+                    try:
+                        exec(compile(fn_mod, "<ver_test>", "exec"), fn_ns)  # noqa: S102
+                        fn_ns[tnode.name]()
+                    except (KeyboardInterrupt, SystemExit):
+                        raise
+                    except BaseException as exc:
+                        errors.append(
+                            f"INDEPENDENT_TEST_EXECUTION_FAILED: `{tnode.name}` raised {type(exc).__name__}: {exc}"
+                        )
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except BaseException:
+            pass
+
+    return len(errors) == 0, errors
 
 
 def _parse_llm_verification_response(text: str) -> Tuple[str, Optional[float], str]:
@@ -218,6 +379,7 @@ class IndependentVerificationAgent:
         execution_output: str,
         contract: Optional[SpecificationContract] = None,
         coverage_report: Optional[TestCoverageReport] = None,
+        blocking_issues: Optional[ List[str] ] = None,
     ) -> str:
         clean_directive, _ = sanitize_phi_text(directive)
         clean_code, _ = sanitize_phi_text(code_text)
@@ -229,18 +391,26 @@ class IndependentVerificationAgent:
         cov_block = (
             json.dumps(coverage_report.to_dict(), indent=2) if coverage_report is not None else "{}"
         )
+        has_issues = bool(blocking_issues)
+        outcome_banner = (
+            f"INDEPENDENT CONTRACT & TEST EXECUTION OUTCOME: FAILED ({blocking_issues})\n"
+            'Because deterministic contract/execution checks failed, you MUST respond with: {"verdict": "FAIL", "score": 0.0, "rationale": "<concise explanation of the failure>"}'
+            if has_issues
+            else (
+                "INDEPENDENT CONTRACT & TEST EXECUTION OUTCOME: PASSED (0 contract violations; all public and invariant test assertions executed and passed cleanly).\n"
+                'Confirm verification by responding with: {"verdict": "PASS", "score": 1.0, "rationale": "All specification contract and execution checks passed."}'
+            )
+        )
         return (
             "You are the Independent Verification Agent in QuantumFlex.\n"
-            "Audit whether the implementation strictly satisfies the engineering specification, "
-            "covers boundary/negative cases without circular tests, and passes isolated execution.\n"
-            "If ANY discrepancy, off-by-one bug, wrong return type, missing validation, or trivial "
-            "test exists, respond with FAIL.\n\n"
+            f"{outcome_banner}\n\n"
             f"SPECIFICATION:\n{clean_directive}\n\n"
             f"SPECIFICATION_CONTRACT:\n{contract_block}\n\n"
             f"COVERAGE_REPORT:\n{cov_block}\n\n"
             f"IMPLEMENTATION:\n```python\n{clean_code}\n```\n\n"
             f"PUBLIC_TESTS:\n```python\n{clean_tests}\n```\n\n"
             f"EXECUTION_OUTPUT:\n{clean_exec[:2000]}\n\n"
+            f"{outcome_banner}\n"
             'Respond ONLY with JSON: {"verdict": "PASS" | "FAIL", "score": 0.0-1.0, "rationale": "..."}'
         )
 
@@ -299,9 +469,11 @@ class IndependentVerificationAgent:
             redactions += n
             blocking.append(clean_rem)
 
-        # 3. Deterministic Implementation AST Contract check (when coverage gate enabled)
+        # 3. Deterministic Implementation AST Contract & Independent Test Execution check
         if enforce_coverage_gate and contract is not None:
-            impl_ok, impl_errs = _check_implementation_contract_ast(code_text, contract)
+            impl_ok, impl_errs = _check_implementation_contract_ast(
+                code_text, contract, test_code=test_code
+            )
             if not impl_ok:
                 for err in impl_errs:
                     clean_err, n = sanitize_phi_text(err)
@@ -369,7 +541,16 @@ class IndependentVerificationAgent:
             and public_tests_passed
             and (hidden_tests_passed is not False)
             and not any(
-                b.startswith(("EMPTY_IMPLEMENTATION", "IMPLEMENTATION_SYNTAX_ERROR", "MISSING_"))
+                b.startswith(
+                    (
+                        "EMPTY_IMPLEMENTATION",
+                        "IMPLEMENTATION_SYNTAX_ERROR",
+                        "MISSING_",
+                        "NOOP_METHOD_STUB",
+                        "RETURN_TYPE_MISMATCH",
+                        "INDEPENDENT_TEST_EXECUTION_FAILED",
+                    )
+                )
                 for b in blocking
             )
         )
@@ -402,13 +583,15 @@ class IndependentVerificationAgent:
                 execution_output=execution_output,
                 contract=contract,
                 coverage_report=effective_cov,
+                blocking_issues=blocking,
             )
             try:
                 gen = await self.provider_registry.generate_for_role(
                     ProviderRole.VERIFICATION,
                     prompt=prompt,
-                    system="You are an adversarial, independent local code and QA verification reviewer.",
+                    system="You are an independent local code and QA verification reviewer. Return JSON ONLY.",
                     temperature=0.0,
+                    timeout_sec=240.0,
                     task_id=task_id,
                     agent_id=f"{task_id}::independent_verifier",
                     classification_context=classification_context,

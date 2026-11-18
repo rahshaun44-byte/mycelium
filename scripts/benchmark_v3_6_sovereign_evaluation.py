@@ -90,6 +90,7 @@ def v36_pipeline_factory(
         enforce_qa_coverage_gate=enforce_qa_coverage_gate,
         qa_before_developer=qa_before_developer,
         enforce_weight_diversity=enforce_weight_diversity,
+        deterministic_qa_repair=True,
     )
     return pipeline, registry
 

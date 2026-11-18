@@ -214,6 +214,8 @@ class AutonomousSWEPipeline:
         qa_before_developer: bool = True,
         enforce_weight_diversity: bool = False,
         run_llm_verifier_review: bool = False,
+        deterministic_qa_repair: bool = False,
+        default_timeout_sec: Optional[float] = None,
     ) -> None:
         self.router = router or mesh_router
         self.workspace_root = workspace_root.resolve()
@@ -261,6 +263,12 @@ class AutonomousSWEPipeline:
         self.enforce_qa_coverage_gate = bool(enforce_qa_coverage_gate)
         self.qa_before_developer = bool(qa_before_developer)
         self.enforce_weight_diversity = bool(enforce_weight_diversity)
+        self.deterministic_qa_repair = bool(deterministic_qa_repair)
+        self.default_timeout_sec = float(
+            default_timeout_sec
+            if default_timeout_sec is not None
+            else os.environ.get("QUANTUMFLEX_PIPELINE_TIMEOUT_SEC", "240.0")
+        )
         self.qa_architect = qa_architect or QATestArchitect()
         self.independent_verifier = independent_verifier or IndependentVerificationAgent(
             provider_registry=self.provider_registry,
@@ -689,7 +697,7 @@ class AutonomousSWEPipeline:
         plan_res = await self.provider_registry.generate_for_role(
             ProviderRole.ARCHITECT,
             prompt=f"Architectural Plan for directive: {directive}\nIn 3 concise bullet points, define the class methods and edge-case invariants. Keep response under 150 words.",
-            timeout_sec=120.0,
+            timeout_sec=self.default_timeout_sec,
             task_id=clean_task_id,
             agent_id=f"{clean_task_id}::athena_planner",
             classification_context=tracker,
@@ -775,7 +783,7 @@ class AutonomousSWEPipeline:
             code_res = await self.provider_registry.generate_for_role(
                 ProviderRole.DEVELOPER,
                 prompt=code_prompt,
-                timeout_sec=120.0,
+                timeout_sec=self.default_timeout_sec,
                 task_id=clean_task_id,
                 agent_id=f"{clean_task_id}::qwen_dev",
                 classification_context=tracker,
@@ -798,7 +806,7 @@ class AutonomousSWEPipeline:
             test_res = await self.provider_registry.generate_for_role(
                 ProviderRole.QA_GENERATOR,
                 prompt=base_test_prompt,
-                timeout_sec=120.0,
+                timeout_sec=self.default_timeout_sec,
                 task_id=clean_task_id,
                 agent_id=f"{clean_task_id}::qwen_test",
                 classification_context=tracker,
@@ -815,6 +823,18 @@ class AutonomousSWEPipeline:
                 module_name=module_name,
             )
             cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+            if self.deterministic_qa_repair and cur_ast.valid and not cur_cov.passed:
+                det_a, det_a_ok = self.qa_architect.repair_against_reference(
+                    test_code=cur_test,
+                    contract=spec_contract,
+                    ast_guard_inst=self.ast_guard,
+                    reference_oracle_inst=self.reference_oracle,
+                )
+                if det_a_ok:
+                    cur_test = _ensure_test_imports(det_a)
+                    cur_ast = self.ast_guard.validate_test_code(cur_test, component_name, module_name)
+                    cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+                    tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
             ast_attempts = 0
             while (
                 not cur_ast.valid or (self.enforce_qa_coverage_gate and not cur_cov.passed)
@@ -834,7 +854,7 @@ class AutonomousSWEPipeline:
                 regen_res = await self.provider_registry.generate_for_role(
                     ProviderRole.QA_GENERATOR,
                     prompt=regen_prompt,
-                    timeout_sec=120.0,
+                    timeout_sec=self.default_timeout_sec,
                     task_id=clean_task_id,
                     agent_id=f"{clean_task_id}::ast_guard_repair_{ast_attempts}",
                     classification_context=tracker,
@@ -849,6 +869,18 @@ class AutonomousSWEPipeline:
                     module_name=module_name,
                 )
                 cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+                if self.deterministic_qa_repair and cur_ast.valid and not cur_cov.passed:
+                    det_a, det_a_ok = self.qa_architect.repair_against_reference(
+                        test_code=cur_test,
+                        contract=spec_contract,
+                        ast_guard_inst=self.ast_guard,
+                        reference_oracle_inst=self.reference_oracle,
+                    )
+                    if det_a_ok:
+                        cur_test = _ensure_test_imports(det_a)
+                        cur_ast = self.ast_guard.validate_test_code(cur_test, component_name, module_name)
+                        cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+                        tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
 
             if not cur_ast.valid:
                 logger.error("[SWE-PIPELINE] Task %s aborted: Tests failed AST Guard validation (%s: %s)", clean_task_id, cur_ast.violation_type, cur_ast.reason)
@@ -914,6 +946,20 @@ class AutonomousSWEPipeline:
             cur_ast: Any,
             cur_cov: Any,
         ) -> Tuple[str, str, str, Any, Any, bool, Optional[SWEPipelineReport]]:
+            # Optional pre-audit deterministic non-collapsing reference pruning
+            if self.deterministic_qa_repair and cur_ast.valid and cur_cov.passed:
+                det_code, det_ok = self.qa_architect.repair_against_reference(
+                    test_code=cur_test,
+                    contract=spec_contract,
+                    ast_guard_inst=self.ast_guard,
+                    reference_oracle_inst=self.reference_oracle,
+                )
+                if det_ok:
+                    cur_test = _ensure_test_imports(det_code)
+                    cur_ast = self.ast_guard.validate_test_code(cur_test, component_name, module_name)
+                    cur_cov = self.qa_architect.evaluate_test_coverage(cur_test, spec_contract)
+                    tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
+
             # Gate B: Independent Oracle Auditor + Non-Collapsing Oracle Repair
             cur_audit = await self.oracle_auditor.audit(
                 directive=directive,
@@ -957,7 +1003,7 @@ class AutonomousSWEPipeline:
                 oracle_repair_res = await self.provider_registry.generate_for_role(
                     ProviderRole.QA_GENERATOR,
                     prompt=oracle_prompt,
-                    timeout_sec=120.0,
+                    timeout_sec=self.default_timeout_sec,
                     task_id=clean_task_id,
                     agent_id=f"{clean_task_id}::oracle_repair_{oracle_attempts}",
                     classification_context=tracker,
@@ -967,9 +1013,24 @@ class AutonomousSWEPipeline:
                 candidate_test = _ensure_test_imports(self._clean_code_snippet(oracle_repair_res.text))
                 ast_check = self.ast_guard.validate_test_code(candidate_test, component_name, module_name)
                 if not ast_check.valid:
+                    collapse_feedback = (
+                        f"Previous repair candidate failed AST Guard ({ast_check.violation_type}): "
+                        f"{ast_check.remediation_instruction}"
+                    )
                     logger.warning("[SWE-PIPELINE] Oracle repair %d failed AST guard: %s (%s)", oracle_attempts, ast_check.violation_type, ast_check.reason)
                     continue
                 cov_check = self.qa_architect.evaluate_test_coverage(candidate_test, spec_contract)
+                if self.deterministic_qa_repair:
+                    det_cand, det_ok = self.qa_architect.repair_against_reference(
+                        test_code=candidate_test,
+                        contract=spec_contract,
+                        ast_guard_inst=self.ast_guard,
+                        reference_oracle_inst=self.reference_oracle,
+                    )
+                    if det_ok:
+                        candidate_test = _ensure_test_imports(det_cand)
+                        ast_check = self.ast_guard.validate_test_code(candidate_test, component_name, module_name)
+                        cov_check = self.qa_architect.evaluate_test_coverage(candidate_test, spec_contract)
                 if self.enforce_qa_coverage_gate and not cov_check.passed:
                     collapse_feedback = (
                         f"Previous repair candidate collapsed QA coverage and was rejected: "
@@ -979,6 +1040,7 @@ class AutonomousSWEPipeline:
                     continue
                 collapse_feedback = ""
                 cur_test = candidate_test
+                cur_ast = ast_check
                 cur_cov = cov_check
                 tracker.record_stage("test_fixture", cur_test, actor="qa_generator")
                 cur_audit = await self.oracle_auditor.audit(
@@ -1003,7 +1065,19 @@ class AutonomousSWEPipeline:
                 tel_state["oracle_auditor_model"] = aud_cfg.model or aud_cfg.local_model
             tel_state["qa_coverage_passed"] = cur_cov.passed
 
-            is_oracle_valid = cur_audit.verdict == OracleVerdict.VALID and cur_audit.reference_passed
+            is_oracle_valid = bool(
+                cur_ast.valid
+                and (
+                    not self.enforce_qa_coverage_gate
+                    or (
+                        cur_cov.passed
+                        and cur_cov.coverage_score == 1.0
+                        and cur_cov.total_test_functions >= cur_cov.required_min_tests
+                    )
+                )
+                and cur_audit.verdict == OracleVerdict.VALID
+                and cur_audit.reference_passed
+            )
             if not is_oracle_valid:
                 logger.error(
                     "[SWE-PIPELINE] Task %s aborted: OracleAuditor returned %s (%s).",

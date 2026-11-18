@@ -106,6 +106,12 @@ def diagnose_failure(
                 instructions.append(
                     f"Implement `{contract.component_name}` with exact methods: {contract.method_names()}."
                 )
+        if "MISSING_RECENCY_UPDATE" in joined_block:
+            root_codes.append("RECENCY_OR_STATE_ORDERING")
+            instructions.append(
+                "In BOTH `get(key)` and existing-key `put(key, value)`, explicitly call `move_to_end(key)` "
+                "or `pop(key)` before re-inserting so existing-key updates also mark the key as most recently used."
+            )
 
     # 2. Missing symbol / import (e.g. NameError: name 'Any' is not defined)
     name_m = _NAME_ERROR_RE.search(clean_output)
@@ -157,8 +163,11 @@ def diagnose_failure(
     if is_cache_or_buffer and ("assertionerror" in out_lower or "evict" in out_lower or "order" in out_lower or "capacity" in out_lower):
         root_codes.append("RECENCY_OR_STATE_ORDERING")
         instructions.append(
-            "Audit state recency and eviction ordering: update recency on BOTH `get(key)` hits AND "
-            "existing-key `put(key, val)` updates before evicting the least-recently-used entry when at capacity."
+            "Audit state recency and eviction ordering: in BOTH `get(key)` hits AND existing-key "
+            "`put(key, value)` updates, explicitly move `key` to the most-recent position "
+            "(e.g. call `move_to_end(key)` or `pop(key)` before re-inserting, because "
+            "`d[key] = value` on an existing key does NOT update recency order in Python) "
+            "before evicting the least-recently-used entry when at capacity."
         )
 
     # 6. Exception / Negative-path contract defects

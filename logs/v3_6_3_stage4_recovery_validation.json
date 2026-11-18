@@ -1,0 +1,50 @@
+{
+  "stage": "v3_6_3_stage4_recovery_validation",
+  "developer_model": "qwen2.5-coder:7b",
+  "verifier_model": "qwen2.5-coder:1.5b",
+  "scenarios_count": 2,
+  "recovery_succeeded_count": 2,
+  "all_initial_failures_preserved": true,
+  "scenarios": [
+    {
+      "scenario_id": "lru_hidden_recency_defect",
+      "initial_public_passed": false,
+      "initial_hidden_passed": false,
+      "initial_failure_preserved": true,
+      "recovery_attempted": true,
+      "recovery_attempts": 1,
+      "revalidated_public_passed": true,
+      "revalidated_verifier_passed": true,
+      "revalidated_hidden_passed": true,
+      "complete_suite_revalidated": true,
+      "recovery_succeeded": true,
+      "root_cause_codes": [
+        [
+          "RECENCY_OR_STATE_ORDERING",
+          "BOUNDARY_OR_FORMULA_DEFECT"
+        ]
+      ],
+      "summary": "Recovery succeeded after 1 attempt(s): initial_public=False, initial_hidden=False, revalidated_public=True, revalidated_verifier=True, revalidated_hidden=True."
+    },
+    {
+      "scenario_id": "interval_set_list_vs_tuple_and_remove_defect",
+      "initial_public_passed": false,
+      "initial_hidden_passed": false,
+      "initial_failure_preserved": true,
+      "recovery_attempted": true,
+      "recovery_attempts": 1,
+      "revalidated_public_passed": true,
+      "revalidated_verifier_passed": true,
+      "revalidated_hidden_passed": true,
+      "complete_suite_revalidated": true,
+      "recovery_succeeded": true,
+      "root_cause_codes": [
+        [
+          "TYPE_MISMATCH_RETURN_CONTAINER"
+        ]
+      ],
+      "summary": "Recovery succeeded after 1 attempt(s): initial_public=False, initial_hidden=False, revalidated_public=True, revalidated_verifier=True, revalidated_hidden=True."
+    }
+  ],
+  "hidden_suite_intact": true
+}
