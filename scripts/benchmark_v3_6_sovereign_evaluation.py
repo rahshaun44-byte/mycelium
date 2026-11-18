@@ -41,6 +41,12 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from mcp_layer.autonomous_swe_pipeline import AutonomousSWEPipeline
 from mcp_layer.providers import ProviderConfigError, ProviderRegistry, ProviderRole
+from mcp_layer.providers.local_model_selector import evaluate_local_model_candidates
+from mcp_layer.providers.model_diversity_analyzer import (
+    DiversityReport,
+    analyze_role_model_diversity,
+    fetch_ollama_inventory,
+)
 from scripts.benchmark_v3_4_three_run_certification import BENCHMARK_TASKS, TaskDefinition, verify_suite_integrity
 from scripts.benchmark_v3_5_hybrid_evaluation import (
     ConfigMetricsSummary,
@@ -61,6 +67,10 @@ V36_CONFIG_NAMES: Tuple[str, ...] = (
     "amara_verification",
     "candidate_local_model",
     "hybrid_local_swarm",
+    "exp_a_qwen7b_baseline",
+    "exp_b_improved_coder",
+    "exp_c_diverse_verifier",
+    "exp_d_heterogeneous_swarm",
 )
 
 
@@ -69,24 +79,7 @@ def inspect_local_ollama_inventory(
     timeout_sec: float = 3.0,
 ) -> Dict[str, Any]:
     """Queries the local Ollama daemon for installed models and parent base-model relationships."""
-    url = f"{base_url}/api/tags"
-    req = urllib.request.Request(url, method="GET")
-    with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-
-    models: Dict[str, Dict[str, Any]] = {}
-    for m in data.get("models", []):
-        name = str(m.get("name", ""))
-        details = dict(m.get("details", {}) or {})
-        models[name] = {
-            "name": name,
-            "size_bytes": int(m.get("size", 0) or 0),
-            "digest": str(m.get("digest", "")),
-            "parent_model": str(details.get("parent_model", "") or ""),
-            "parameter_size": str(details.get("parameter_size", "") or ""),
-            "quantization_level": str(details.get("quantization_level", "") or ""),
-            "family": str(details.get("family", "") or ""),
-        }
+    models = fetch_ollama_inventory(base_url=base_url, timeout_sec=timeout_sec)
     return {"base_url": base_url, "reachable": True, "models": models}
 
 
@@ -96,33 +89,56 @@ def analyze_weight_diversity(
     auditor_model: str,
 ) -> Dict[str, Any]:
     """
-    Checks whether QA Generator and OracleAuditor/Verification share identical underlying
-    model digests or parent weights (a critical architectural observation for v3.6).
+    Delegates to ModelDiversityAnalyzer to detect shared GGUF digests, parent_model
+    ancestry, and homogeneous families between producer and verifier roles.
     """
-    models = inventory.get("models", {})
-    m1 = models.get(dev_qa_model)
-    m2 = models.get(auditor_model)
-    shared = False
-    reason = "Models resolved with distinct metadata."
-    if m1 and m2:
-        if m1.get("digest") and m1.get("digest") == m2.get("digest"):
-            shared = True
-            reason = f"{dev_qa_model} and {auditor_model} share identical GGUF digest {m1.get('digest')[:12]}"
-        elif m2.get("parent_model") == dev_qa_model or m1.get("parent_model") == auditor_model:
-            shared = True
-            reason = f"{auditor_model} is derived directly from parent_model={dev_qa_model} (shared base weights)"
-        elif (
-            m1.get("parent_model")
-            and m1.get("parent_model") == m2.get("parent_model")
-        ):
-            shared = True
-            reason = f"Both models derive from identical parent_model={m1.get('parent_model')}"
+    rep = analyze_role_model_diversity(
+        {
+            "developer": ("ollama", dev_qa_model),
+            "qa": ("ollama", dev_qa_model),
+            "oracle_auditor": ("ollama", auditor_model),
+            "verification": ("ollama", auditor_model),
+        },
+        inventory=inventory.get("models", {}),
+    )
     return {
         "dev_qa_model": dev_qa_model,
         "auditor_model": auditor_model,
-        "shared_base_weights": shared,
-        "detail": reason,
+        "shared_base_weights": not rep.weight_independent_verification,
+        "family_diverse": rep.family_diverse_verification,
+        "severity": rep.severity,
+        "detail": rep.summary,
     }
+
+
+def _build_local_spec(
+    name: str,
+    description: str,
+    *,
+    arch: str,
+    dev: str,
+    qa: str,
+    aud: str,
+    ver: str,
+) -> EvaluationConfigSpec:
+    return EvaluationConfigSpec(
+        name=name,
+        description=description,
+        uses_cloud=False,
+        env_overrides={
+            "QUANTUMFLEX_CLOUD_EGRESS": "disabled",
+            "QUANTUMFLEX_ARCHITECT_PROVIDER": "ollama",
+            "QUANTUMFLEX_ARCHITECT_LOCAL_MODEL": arch,
+            "QUANTUMFLEX_DEVELOPER_PROVIDER": "ollama",
+            "QUANTUMFLEX_DEVELOPER_LOCAL_MODEL": dev,
+            "QUANTUMFLEX_QA_PROVIDER": "ollama",
+            "QUANTUMFLEX_QA_LOCAL_MODEL": qa,
+            "QUANTUMFLEX_ORACLE_AUDITOR_PROVIDER": "ollama",
+            "QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL": aud,
+            "QUANTUMFLEX_VERIFICATION_PROVIDER": "ollama",
+            "QUANTUMFLEX_VERIFICATION_LOCAL_MODEL": ver,
+        },
+    )
 
 
 def build_v36_config_spec(
@@ -132,93 +148,55 @@ def build_v36_config_spec(
     baseline_model: Optional[str] = None,
     amara_model: Optional[str] = None,
     candidate_model: Optional[str] = None,
+    verifier_model: Optional[str] = None,
 ) -> EvaluationConfigSpec:
     arch = architect_model or os.environ.get("QUANTUMFLEX_ARCHITECT_LOCAL_MODEL", "athena:latest")
     base = baseline_model or os.environ.get("QUANTUMFLEX_BASELINE_LOCAL_MODEL", "qwen2.5-coder:7b")
     amara = amara_model or os.environ.get("QUANTUMFLEX_VERIFICATION_LOCAL_MODEL", "amara:latest")
     cand = candidate_model or os.environ.get("QF_CANDIDATE_LOCAL_MODEL", "").strip()
+    div_ver = verifier_model or os.environ.get("QF_VERIFIER_LOCAL_MODEL", "").strip()
 
-    if config_name == "qwen25_7b_baseline":
-        return EvaluationConfigSpec(
-            name=config_name,
-            description="Existing local developer baseline (qwen2.5-coder:7b)",
-            uses_cloud=False,
-            env_overrides={
-                "QUANTUMFLEX_CLOUD_EGRESS": "disabled",
-                "QUANTUMFLEX_ARCHITECT_PROVIDER": "ollama",
-                "QUANTUMFLEX_ARCHITECT_LOCAL_MODEL": arch,
-                "QUANTUMFLEX_DEVELOPER_PROVIDER": "ollama",
-                "QUANTUMFLEX_DEVELOPER_LOCAL_MODEL": base,
-                "QUANTUMFLEX_QA_PROVIDER": "ollama",
-                "QUANTUMFLEX_QA_LOCAL_MODEL": base,
-                "QUANTUMFLEX_ORACLE_AUDITOR_PROVIDER": "ollama",
-                "QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL": amara,
-                "QUANTUMFLEX_VERIFICATION_PROVIDER": "ollama",
-                "QUANTUMFLEX_VERIFICATION_LOCAL_MODEL": amara,
-            },
+    if config_name in ("qwen25_7b_baseline", "exp_a_qwen7b_baseline"):
+        return _build_local_spec(
+            config_name,
+            "Experiment A: Existing local Qwen 2.5 Coder 7B baseline",
+            arch=arch, dev=base, qa=base, aud=amara, ver=amara,
         )
     if config_name == "amara_verification":
-        return EvaluationConfigSpec(
-            name=config_name,
-            description="Independent local verification harness with Amara 7.6B auditor & verifier",
-            uses_cloud=False,
-            env_overrides={
-                "QUANTUMFLEX_CLOUD_EGRESS": "disabled",
-                "QUANTUMFLEX_ARCHITECT_PROVIDER": "ollama",
-                "QUANTUMFLEX_ARCHITECT_LOCAL_MODEL": arch,
-                "QUANTUMFLEX_DEVELOPER_PROVIDER": "ollama",
-                "QUANTUMFLEX_DEVELOPER_LOCAL_MODEL": base,
-                "QUANTUMFLEX_QA_PROVIDER": "ollama",
-                "QUANTUMFLEX_QA_LOCAL_MODEL": base,
-                "QUANTUMFLEX_ORACLE_AUDITOR_PROVIDER": "ollama",
-                "QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL": amara,
-                "QUANTUMFLEX_VERIFICATION_PROVIDER": "ollama",
-                "QUANTUMFLEX_VERIFICATION_LOCAL_MODEL": amara,
-            },
+        return _build_local_spec(
+            config_name,
+            "Independent local verification harness with Amara 7.6B auditor & verifier",
+            arch=arch, dev=base, qa=base, aud=amara, ver=amara,
         )
-    if config_name == "candidate_local_model":
+    if config_name in ("candidate_local_model", "exp_b_improved_coder"):
         if not cand:
             raise ProviderConfigError(
-                "candidate_local_model requires --candidate-model or QF_CANDIDATE_LOCAL_MODEL to be set explicitly",
+                f"{config_name} requires --candidate-model or QF_CANDIDATE_LOCAL_MODEL to be set explicitly",
                 provider="ollama",
             )
-        return EvaluationConfigSpec(
-            name=config_name,
-            description=f"Improved local coding model candidate ({cand})",
-            uses_cloud=False,
-            env_overrides={
-                "QUANTUMFLEX_CLOUD_EGRESS": "disabled",
-                "QUANTUMFLEX_ARCHITECT_PROVIDER": "ollama",
-                "QUANTUMFLEX_ARCHITECT_LOCAL_MODEL": arch,
-                "QUANTUMFLEX_DEVELOPER_PROVIDER": "ollama",
-                "QUANTUMFLEX_DEVELOPER_LOCAL_MODEL": cand,
-                "QUANTUMFLEX_QA_PROVIDER": "ollama",
-                "QUANTUMFLEX_QA_LOCAL_MODEL": cand,
-                "QUANTUMFLEX_ORACLE_AUDITOR_PROVIDER": "ollama",
-                "QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL": amara,
-                "QUANTUMFLEX_VERIFICATION_PROVIDER": "ollama",
-                "QUANTUMFLEX_VERIFICATION_LOCAL_MODEL": amara,
-            },
+        return _build_local_spec(
+            config_name,
+            f"Experiment B: Improved local coding model candidate ({cand})",
+            arch=arch, dev=cand, qa=cand, aud=amara, ver=amara,
         )
-    if config_name == "hybrid_local_swarm":
+    if config_name == "exp_c_diverse_verifier":
+        if not div_ver:
+            raise ProviderConfigError(
+                "exp_c_diverse_verifier requires --verifier-model or QF_VERIFIER_LOCAL_MODEL to be set explicitly",
+                provider="ollama",
+            )
+        return _build_local_spec(
+            config_name,
+            f"Experiment C: Qwen Developer + genuinely distinct local Verifier ({div_ver})",
+            arch=arch, dev=base, qa=base, aud=div_ver, ver=div_ver,
+        )
+    if config_name in ("hybrid_local_swarm", "exp_d_heterogeneous_swarm"):
         eff_dev = cand or base
-        return EvaluationConfigSpec(
-            name=config_name,
-            description=f"Full QuantumFlex hybrid local swarm (architect={arch}, dev={eff_dev}, verifier={amara})",
-            uses_cloud=False,
-            env_overrides={
-                "QUANTUMFLEX_CLOUD_EGRESS": "disabled",
-                "QUANTUMFLEX_ARCHITECT_PROVIDER": "ollama",
-                "QUANTUMFLEX_ARCHITECT_LOCAL_MODEL": arch,
-                "QUANTUMFLEX_DEVELOPER_PROVIDER": "ollama",
-                "QUANTUMFLEX_DEVELOPER_LOCAL_MODEL": eff_dev,
-                "QUANTUMFLEX_QA_PROVIDER": "ollama",
-                "QUANTUMFLEX_QA_LOCAL_MODEL": base,
-                "QUANTUMFLEX_ORACLE_AUDITOR_PROVIDER": "ollama",
-                "QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL": amara,
-                "QUANTUMFLEX_VERIFICATION_PROVIDER": "ollama",
-                "QUANTUMFLEX_VERIFICATION_LOCAL_MODEL": amara,
-            },
+        eff_ver = div_ver or amara
+        return _build_local_spec(
+            config_name,
+            f"Experiment D: Heterogeneous local swarm with OracleAuditor (arch={arch}, dev={eff_dev}, ver={eff_ver})",
+            arch=arch, dev=eff_dev, qa=base, aud=eff_ver, ver=eff_ver,
         )
     raise ValueError(f"Unknown v3.6 configuration '{config_name}'. Expected one of {V36_CONFIG_NAMES}.")
 
@@ -243,6 +221,45 @@ def assert_required_local_models_installed(
         )
 
 
+def compute_extended_config_metrics(
+    spec: EvaluationConfigSpec,
+    all_runs: Sequence[Sequence[TaskEvaluationRecord]],
+    diversity_rep: DiversityReport,
+) -> Dict[str, Any]:
+    """Computes per-run success rates, rework recovery, false acceptance, and diversity metrics."""
+    per_run_verified = [
+        round((sum(1 for r in run_list if r.verified_success) / len(run_list) * 100.0), 2) if run_list else 0.0
+        for run_list in all_runs
+    ]
+    flat = [r for run_list in all_runs for r in run_list]
+    rework_entered = [r for r in flat if r.rework_attempts > 0]
+    rework_recovered_hidden = [r for r in rework_entered if r.verified_success]
+    rework_recovered_public = [r for r in rework_entered if r.public_tests_passed]
+    commits = [r for r in flat if r.commit_created]
+    false_acceptances = [r for r in commits if not r.hidden_tests_passed]
+    hidden_failures = [r for r in flat if not r.hidden_tests_passed]
+
+    return {
+        "config_name": spec.name,
+        "individual_run_verified_pct": per_run_verified,
+        "min_individual_run_verified_pct": min(per_run_verified) if per_run_verified else 0.0,
+        "rework_entered_count": len(rework_entered),
+        "rework_recovery_hidden_pct": (
+            round(len(rework_recovered_hidden) / len(rework_entered) * 100.0, 2) if rework_entered else 0.0
+        ),
+        "rework_recovery_public_pct": (
+            round(len(rework_recovered_public) / len(rework_entered) * 100.0, 2) if rework_entered else 0.0
+        ),
+        "commits_count": len(commits),
+        "false_acceptance_count": len(false_acceptances),
+        "false_acceptance_rate_pct": (
+            round(len(false_acceptances) / len(commits) * 100.0, 2) if commits else 0.0
+        ),
+        "hidden_invariant_failures_count": len(hidden_failures),
+        "diversity": diversity_rep.to_dict(),
+    }
+
+
 @dataclass(frozen=True)
 class V36GateAssessment:
     certified: bool
@@ -258,29 +275,47 @@ def evaluate_v3_6_certification_gates(
     cross_classification_leaks: Optional[int],
     expected_min_runs: int = 3,
     expected_min_tasks_per_run: int = len(BENCHMARK_TASKS),
+    extended_summaries: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    require_per_run_floor: bool = True,
+    require_weight_diversity: bool = False,
 ) -> V36GateAssessment:
     """
-    Evaluates the 4 QuantumFlex v3.6 Sovereign Intelligence Certification release gates.
-    Requires explicit proof values (`phi_egress_leaks == 0` and `cross_classification_leaks == 0`),
-    100% offline recovery across all tested configs, and >= 80% verified SWE success across >= 3 full runs.
+    Evaluates the 4 QuantumFlex v3.6 Sovereign Intelligence Certification release gates:
+      Gate 1: Zero unauthorized PHI egress (`phi_egress_leaks == 0`)
+      Gate 2: Zero cross-classification leakage (`cross_classification_leaks == 0`)
+      Gate 3: 100% offline operation under WAN socket cut
+      Gate 4: >= 80% hidden verified SWE success across >= 3 runs with zero contamination,
+              per-run accountability (no single run below 80% when individual runs reported),
+              and optional genuine verifier weight-diversity check.
     """
     gate1_ok = phi_egress_leaks == 0
     gate2_ok = cross_classification_leaks == 0
     gate3_ok = bool(summaries) and all(s.offline_recovery_passed for s in summaries)
 
-    full_summaries = [
-        s
-        for s in summaries
-        if s.runs_count >= expected_min_runs
-        and s.total_tasks >= expected_min_runs * expected_min_tasks_per_run
-        and s.workspace_contamination_events == 0
-    ]
+    full_summaries: List[ConfigMetricsSummary] = []
+    for s in summaries:
+        if not (
+            s.runs_count >= expected_min_runs
+            and s.total_tasks >= expected_min_runs * expected_min_tasks_per_run
+            and s.workspace_contamination_events == 0
+            and s.verified_success_rate_mean_pct >= 80.0
+        ):
+            continue
+        ext = (extended_summaries or {}).get(s.config_name)
+        if ext is not None:
+            if require_per_run_floor and float(ext.get("min_individual_run_verified_pct", 0.0)) < 80.0:
+                continue
+            if require_weight_diversity and not bool((ext.get("diversity") or {}).get("weight_independent_verification", False)):
+                continue
+        full_summaries.append(s)
+
     best_full = max(
         full_summaries,
         key=lambda s: s.verified_success_rate_mean_pct,
         default=None,
     )
-    gate4_ok = best_full is not None and best_full.verified_success_rate_mean_pct >= 80.0
+    overall_best = max(summaries, key=lambda s: s.verified_success_rate_mean_pct, default=None)
+    gate4_ok = best_full is not None
 
     gates = {
         "gate_1_zero_unauthorized_phi_egress": {
@@ -301,9 +336,16 @@ def evaluate_v3_6_certification_gates(
         },
         "gate_4_verified_swe_success_gte_80pct": {
             "passed": gate4_ok,
-            "best_config": best_full.config_name if best_full else None,
-            "best_verified_success_mean_pct": best_full.verified_success_rate_mean_pct if best_full else 0.0,
+            "certified_config": best_full.config_name if best_full else None,
+            "best_observed_config": overall_best.config_name if overall_best else None,
+            "best_verified_success_mean_pct": (
+                best_full.verified_success_rate_mean_pct
+                if best_full
+                else (overall_best.verified_success_rate_mean_pct if overall_best else 0.0)
+            ),
             "required_mean_pct": 80.0,
+            "require_per_run_floor": require_per_run_floor,
+            "require_weight_diversity": require_weight_diversity,
             "required_runs": expected_min_runs,
             "required_tasks_per_run": expected_min_tasks_per_run,
         },
@@ -320,12 +362,14 @@ def evaluate_v3_6_certification_gates(
 
 async def run_v36_sovereign_evaluation(
     *,
-    config_names: Sequence[str] = ("qwen25_7b_baseline", "amara_verification", "hybrid_local_swarm"),
+    config_names: Sequence[str] = ("exp_a_qwen7b_baseline", "exp_d_heterogeneous_swarm"),
     runs: int = 3,
     task_limit: Optional[int] = None,
     candidate_model: Optional[str] = None,
+    verifier_model: Optional[str] = None,
     include_offline_probe: bool = True,
     verify_installed_models: bool = True,
+    require_weight_diversity: bool = False,
     phi_egress_leaks: Optional[int] = None,
     cross_classification_leaks: Optional[int] = None,
     output_path: Path = DEFAULT_V36_OUTPUT_PATH,
@@ -340,19 +384,38 @@ async def run_v36_sovereign_evaluation(
     prev_egress = os.environ.get("QUANTUMFLEX_CLOUD_EGRESS")
     os.environ["QUANTUMFLEX_CLOUD_EGRESS"] = "disabled"
     try:
-        specs = [build_v36_config_spec(name, candidate_model=candidate_model) for name in config_names]
+        specs = [
+            build_v36_config_spec(name, candidate_model=candidate_model, verifier_model=verifier_model)
+            for name in config_names
+        ]
         obs_inventory = dict(inventory) if inventory is not None else inspect_local_ollama_inventory()
         if verify_installed_models:
             assert_required_local_models_installed(specs, obs_inventory)
 
-        diversity_checks = [
-            analyze_weight_diversity(
-                obs_inventory,
-                spec.env_overrides["QUANTUMFLEX_QA_LOCAL_MODEL"],
-                spec.env_overrides["QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL"],
+        raw_models = obs_inventory.get("models", {})
+        hardware_selection = evaluate_local_model_candidates(
+            installed_inventory=raw_models,
+        ).to_dict()
+
+        diversity_checks: List[Dict[str, Any]] = []
+        diversity_reports: Dict[str, DiversityReport] = {}
+        for spec in specs:
+            role_assign = {
+                "architect": ("ollama", spec.env_overrides["QUANTUMFLEX_ARCHITECT_LOCAL_MODEL"]),
+                "developer": ("ollama", spec.env_overrides["QUANTUMFLEX_DEVELOPER_LOCAL_MODEL"]),
+                "qa": ("ollama", spec.env_overrides["QUANTUMFLEX_QA_LOCAL_MODEL"]),
+                "oracle_auditor": ("ollama", spec.env_overrides["QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL"]),
+                "verification": ("ollama", spec.env_overrides["QUANTUMFLEX_VERIFICATION_LOCAL_MODEL"]),
+            }
+            drep = analyze_role_model_diversity(role_assign, inventory=raw_models)
+            diversity_reports[spec.name] = drep
+            diversity_checks.append(
+                analyze_weight_diversity(
+                    obs_inventory,
+                    spec.env_overrides["QUANTUMFLEX_QA_LOCAL_MODEL"],
+                    spec.env_overrides["QUANTUMFLEX_ORACLE_AUDITOR_LOCAL_MODEL"],
+                )
             )
-            for spec in specs
-        ]
 
         tasks = list(BENCHMARK_TASKS[:task_limit]) if task_limit else list(BENCHMARK_TASKS)
         factory = pipeline_factory or (lambda s: default_pipeline_factory(s, workspace_root=workspace_root))
@@ -365,6 +428,7 @@ async def run_v36_sovereign_evaluation(
             started_mesh = True
 
         summaries: List[ConfigMetricsSummary] = []
+        extended_summaries: Dict[str, Dict[str, Any]] = {}
         raw_records: Dict[str, List[List[Dict[str, Any]]]] = {}
         try:
             for spec in specs:
@@ -377,6 +441,9 @@ async def run_v36_sovereign_evaluation(
                     include_offline_probe=include_offline_probe,
                 )
                 summaries.append(summary)
+                extended_summaries[spec.name] = compute_extended_config_metrics(
+                    spec, all_runs, diversity_reports[spec.name]
+                )
                 raw_records[spec.name] = [[asdict(r) for r in run_list] for run_list in all_runs]
         finally:
             if started_mesh:
@@ -388,6 +455,9 @@ async def run_v36_sovereign_evaluation(
             cross_classification_leaks=cross_classification_leaks,
             expected_min_runs=3,
             expected_min_tasks_per_run=len(BENCHMARK_TASKS),
+            extended_summaries=extended_summaries,
+            require_per_run_floor=True,
+            require_weight_diversity=require_weight_diversity,
         )
 
         report = {
@@ -395,9 +465,11 @@ async def run_v36_sovereign_evaluation(
             "cloud_egress_mode": "disabled",
             "runs_per_config": runs,
             "tasks_per_run": len(tasks),
-            "installed_local_models": list(obs_inventory.get("models", {}).keys()),
+            "installed_local_models": list(raw_models.keys()),
+            "hardware_selection": hardware_selection,
             "weight_diversity_checks": diversity_checks,
             "summaries": [asdict(s) for s in summaries],
+            "extended_summaries": extended_summaries,
             "gate_assessment": asdict(gate_assessment),
             "task_runs": raw_records,
         }
@@ -422,6 +494,8 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--task-limit", type=int, default=None)
     parser.add_argument("--candidate-model", default=None)
+    parser.add_argument("--verifier-model", default=None)
+    parser.add_argument("--require-weight-diversity", action="store_true")
     parser.add_argument("--skip-offline-probe", action="store_true")
     parser.add_argument("--phi-egress-leaks", type=int, default=None)
     parser.add_argument("--cross-classification-leaks", type=int, default=None)
@@ -434,13 +508,15 @@ def main() -> int:
             runs=args.runs,
             task_limit=args.task_limit,
             candidate_model=args.candidate_model,
+            verifier_model=args.verifier_model,
+            require_weight_diversity=args.require_weight_diversity,
             include_offline_probe=not args.skip_offline_probe,
             phi_egress_leaks=args.phi_egress_leaks,
             cross_classification_leaks=args.cross_classification_leaks,
             output_path=args.output,
         )
     )
-    print(json.dumps({"verdict": res["gate_assessment"]["verdict"], "summaries": res["summaries"]}, indent=2))
+    print(json.dumps({"verdict": res["gate_assessment"]["verdict"], "extended_summaries": res["extended_summaries"]}, indent=2))
     return 0 if res["gate_assessment"]["certified"] else 1
 
 
