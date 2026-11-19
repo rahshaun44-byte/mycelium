@@ -8,6 +8,7 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /**
  * @title QuantumFlexUSDCSettler (v2.1 Hardened)
@@ -20,12 +21,19 @@ import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
  *    P-256 hardware attester keys (low-s only); signatures bind chainId and contract address.
  * 2. Canonical Digest Integrity: sha256(canonicalPayload) == s.blockHash.
  * 3. Physical Quantum Threshold: correlationBps >= minCorrelationBps (>= 7000 bps floor) OR witnessUcbBps < 0.
+ *    POLICY EXCEPTION (QF-SETTLER-HARDENING-01, operator-approved 2026-11-19): the negative-witness
+ *    path settles WITHOUT any correlation requirement - correlationBps is not checked at all when
+ *    witnessUcbBps < 0 (including correlationBps == 0). Security rests entirely on the attester(s)
+ *    reporting witnessUcbBps honestly (see SEC-06). Pinned by test_HRA_* in
+ *    test/solidity/QuantumFlexUSDCSettler_HardeningRegression.t.sol; change only by explicit decision.
  * 4. Replay Protection: keccak256(abi.encode(s.blockHash, keccak256(bytes(s.jobId)))) is registered;
  *    duplicate executions fail-closed (SEC-05).
  * 5. Payout Cap: amountUSDC <= maxPayoutUSDC; a cap of zero (fresh deploy) refuses all payouts.
  * 6. Non-Custodial Escrow: Escrow token cannot be drained via emergencyWithdraw (SEC-01); depositors
  *    retain self-service refund rights over unspent deposits via refundEscrow().
- * 7. Threshold Security: Supports M-of-N threshold attestation schemes (SEC-02).
+ * 7. Threshold Security: Supports M-of-N threshold attestation schemes (SEC-02). The threshold is
+ *    never lowered implicitly: removeAttester refuses removals that would leave 0 < keys < threshold,
+ *    and revokeAttester (emergency) leaves the threshold unchanged, failing closed.
  * 8. Economic Non-Truncation: 1-unit minimum fee floor prevents fee evasion on micro-settlements (SEC-03).
  *
  * SEC-06 Architecture Notice (Oracle Trust Boundary):
@@ -112,6 +120,9 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     /// @notice Maximum USDC (6 decimals) payable per settlement; zero refuses all settlements
     uint256 public maxPayoutUSDC;
 
+    /// @dev 1-based position of each registered keyId in registeredAttesterKeys (0 = absent), for O(1) removal
+    mapping(bytes32 => uint256) private attesterKeyIndex;
+
     // --- Custom Errors ---
 
     error AttesterNotSet();
@@ -137,6 +148,7 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     error UnregisteredAttesterKey(bytes32 keyId);
     error InvalidAttestationThreshold(uint256 requested, uint256 maxAvailable);
     error ThresholdExceedsSingleSignature(uint256 threshold);
+    error RemovalBreaksThreshold(uint256 threshold, uint256 remainingKeys);
 
     // --- Events ---
 
@@ -295,7 +307,8 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes32 computedHash = sha256(canonicalPayload);
         if (computedHash != s.blockHash) revert DigestMismatch(computedHash, s.blockHash);
 
-        // SEC-07: Adaptable threshold comparison against configurable minCorrelationBps
+        // SEC-07: Adaptable threshold comparison against configurable minCorrelationBps.
+        // POLICY EXCEPTION (invariant 3): a negative witness bypasses the correlation check entirely.
         if (s.correlationBps < minCorrelationBps && s.witnessUcbBps >= 0) {
             revert FidelityBelowThreshold(s.correlationBps, s.witnessUcbBps);
         }
@@ -422,7 +435,10 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
             revert RefundExceedsProRataShare(amountUSDC, maxRefund);
         }
 
-        uint256 nominalDeduction = (amountUSDC * totalRecordedDeposits) / availableEscrow;
+        // Round the nominal deduction UP so truncation never favours the refunding depositor at the
+        // expense of the remaining pool. Since amountUSDC <= floor(deposit * A / T), the ceiling is
+        // still <= deposit; the clamp below is defensive only.
+        uint256 nominalDeduction = Math.ceilDiv(amountUSDC * totalRecordedDeposits, availableEscrow);
         if (nominalDeduction > depositsOf[msg.sender]) {
             nominalDeduction = depositsOf[msg.sender];
         }
@@ -450,8 +466,7 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
 
         bytes32 keyId = keccak256(abi.encodePacked(qx, qy));
         if (!isRegisteredAttester[keyId]) {
-            isRegisteredAttester[keyId] = true;
-            registeredAttesterKeys.push(keyId);
+            _registerKey(keyId);
             emit AttesterAdded(keyId, qx, qy);
         }
         emit AttesterUpdated(qx, qy);
@@ -463,7 +478,8 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     function revokeAttester() external onlyOwner {
         bytes32 keyId = keccak256(abi.encodePacked(attesterQx, attesterQy));
         if (isRegisteredAttester[keyId]) {
-            isRegisteredAttester[keyId] = false;
+            // Emergency path: never reverts and never lowers attestationThreshold (fails closed).
+            _unregisterKey(keyId);
         }
         attesterQx = bytes32(0);
         attesterQy = bytes32(0);
@@ -478,8 +494,7 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes32 keyId = keccak256(abi.encodePacked(qx, qy));
         if (isRegisteredAttester[keyId]) revert InvalidAttesterKey();
 
-        isRegisteredAttester[keyId] = true;
-        registeredAttesterKeys.push(keyId);
+        _registerKey(keyId);
         emit AttesterAdded(keyId, qx, qy);
     }
 
@@ -490,29 +505,43 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes32 keyId = keccak256(abi.encodePacked(qx, qy));
         if (!isRegisteredAttester[keyId]) revert UnregisteredAttesterKey(keyId);
 
-        isRegisteredAttester[keyId] = false;
-
-        uint256 len = registeredAttesterKeys.length;
-        for (uint256 i = 0; i < len; i++) {
-            if (registeredAttesterKeys[i] == keyId) {
-                registeredAttesterKeys[i] = registeredAttesterKeys[len - 1];
-                registeredAttesterKeys.pop();
-                break;
-            }
+        // Never downgrade M-of-N implicitly: the owner must lower the threshold first.
+        // Removing the last key (0 remaining) is allowed - nothing can sign, so it fails closed.
+        uint256 remaining = registeredAttesterKeys.length - 1;
+        if (remaining > 0 && remaining < attestationThreshold) {
+            revert RemovalBreaksThreshold(attestationThreshold, remaining);
         }
+
+        _unregisterKey(keyId);
 
         if (attesterQx == qx && attesterQy == qy) {
             attesterQx = bytes32(0);
             attesterQy = bytes32(0);
         }
 
-        // Adjust threshold if active attesters drop below threshold
-        if (registeredAttesterKeys.length < attestationThreshold && registeredAttesterKeys.length > 0) {
-            attestationThreshold = registeredAttesterKeys.length;
-            emit AttestationThresholdUpdated(attestationThreshold);
-        }
-
         emit AttesterRemoved(keyId, qx, qy);
+    }
+
+    /// @dev Adds keyId to the registry and enumeration. Caller must ensure it is not registered.
+    function _registerKey(bytes32 keyId) private {
+        isRegisteredAttester[keyId] = true;
+        registeredAttesterKeys.push(keyId);
+        attesterKeyIndex[keyId] = registeredAttesterKeys.length;
+    }
+
+    /// @dev O(1) swap-and-pop removal from the registry and enumeration.
+    function _unregisterKey(bytes32 keyId) private {
+        isRegisteredAttester[keyId] = false;
+        uint256 idx = attesterKeyIndex[keyId];
+        if (idx == 0) return;
+        uint256 last = registeredAttesterKeys.length;
+        if (idx != last) {
+            bytes32 moved = registeredAttesterKeys[last - 1];
+            registeredAttesterKeys[idx - 1] = moved;
+            attesterKeyIndex[moved] = idx;
+        }
+        registeredAttesterKeys.pop();
+        delete attesterKeyIndex[keyId];
     }
 
     /**
