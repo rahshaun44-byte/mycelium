@@ -1,0 +1,16 @@
+# host: qfx-yoga (quant-Yoga-7-2-in-1-14AKP10) | LOCAL run, NOT CircleCI
+# date: 2026-11-19T18:12:01-05:00
+# repo HEAD: f8ead9b24a9c6526a1c8bf2a33fd64b282fc3f50 (branch settler-hardening-01)
+# cmd: venv/bin/python3 scripts/assurance/qf_independent_verification_engine.py --verify-all-production
+# NOTE: this tool checks the 23 digests and Merkle root only; it does NOT verify the Ed25519 signature
+#       despite printing 'SIGNED PRODUCTION SEAL'. See IVE_LOCAL_SEAL_DETAIL.txt for the signature check.
+=================================================================
+  QUANTUMFLEX IVE: FULL PRODUCTION MERKLE VERIFICATION
+=================================================================
+  Target Root: f8a6f8adc192038239302d3531d9364ce7ea5ee36d82eb638c6ee193c50627d9
+  Total Critical Artifacts: 23
+-----------------------------------------------------------------
+[+] All 23 artifact leaves match SHA-256 digests.
+[+] Recomputed RFC 6962 Merkle root: f8a6f8adc192038239302d3531d9364ce7ea5ee36d82eb638c6ee193c50627d9
+[+] 100% BIT-EXACT MATCH WITH SIGNED PRODUCTION SEAL.
+# exit=0
