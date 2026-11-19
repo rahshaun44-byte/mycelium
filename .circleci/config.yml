@@ -157,10 +157,17 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Run Independent Verification Engine (IVE) RFC 6962 Full Manifest Check
+          name: IVE RFC 6962 Self-Test ONLY (full production verification PENDING)
+          # TEMPORARY (operator-approved 2026-11-19, option b): 4 of the 23 artifacts pinned in
+          # artifacts/qf_production_01_manifest.json are not in git (modelfiles/Modelfile.athena,
+          # models/Modelfile.athena, mcp_layer/qf_bot/bot_server.py, mcp_layer/qf_bot/device_auth.py),
+          # so --verify-all-production cannot run in a clean checkout. The sealed manifest is unchanged.
+          # A green job here is NOT production verification. Restore --verify-all-production once the
+          # artifacts are available to CI.
           command: |
             python3 scripts/assurance/qf_independent_verification_engine.py --self-test
-            python3 scripts/assurance/qf_independent_verification_engine.py --verify-all-production
+            echo "NOTICE: Full production manifest verification (--verify-all-production) NOT RUN in CI: PENDING."
+            echo "NOTICE: This job verifies only the RFC 6962 reference vectors, not the production artifacts."
 
   test-foundry-contracts:
     docker:
