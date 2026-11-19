@@ -130,6 +130,9 @@ household_private/
 /CLAUDE.md
 /amara/
 # /mcp_layer/ selectively un-ignored for v3.4/v3.5 verification & provider provenance
+# ...except the private QF bot (sovereign plane; removed from git in f913aa0).
+# Enforced by scripts/check_private_paths_untracked.sh in CI.
+/mcp_layer/qf_bot/
 /modelfiles/
 /models/
 /n8n_workflows/

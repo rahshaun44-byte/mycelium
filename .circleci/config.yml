@@ -39,6 +39,9 @@ jobs:
               exit 1
             fi
             echo "Credential hygiene check PASSED (Zero plaintext secrets detected)."
+      - run:
+          name: Enforce Private Path Isolation (sovereign plane must stay out of git)
+          command: bash scripts/check_private_paths_untracked.sh
 
   verify-ledger-determinism:
     docker:
