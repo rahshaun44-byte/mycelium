@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+_REPO_ROOT = ROOT_DIR  # import root for `src`; unlike ROOT_DIR, never retargeted by tests
 PROD_MANIFEST_PATH = ROOT_DIR / "artifacts" / "qf_production_01_manifest.json"
 
 
@@ -295,6 +296,56 @@ def generate_proof_bundle(target_rel_path: str, out_path: Optional[Path] = None)
     return out_path
 
 
+_SIGNATURE_PLACEHOLDERS = ("PENDING", "SEALING_IN_PROGRESS")
+
+
+def verify_manifest_seal(
+    manifest: Dict[str, Any],
+    signature_b64: Optional[str],
+    claimed_fingerprint: Optional[str],
+    *,
+    require_fingerprint: bool = True,
+) -> Tuple[bool, str]:
+    """Verifies the Ed25519 production seal over a manifest. Fails closed; never raises.
+
+    The signed bytes are canonical_json_bytes(manifest with production_signature set to
+    "SEALING_IN_PROGRESS"), matching the production ceremony. The trusted key is
+    src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH, read at call time.
+    """
+    # Run as a script, sys.path[0] is scripts/assurance; make the repo's `src` package importable.
+    if str(_REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(_REPO_ROOT))
+    import src.admission_receipt as receipt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    if not signature_b64 or signature_b64 in _SIGNATURE_PLACEHOLDERS:
+        return False, "production_signature is missing or a placeholder"
+    if require_fingerprint and not claimed_fingerprint:
+        return False, "public_key_fingerprint_sha256 is missing from the manifest"
+
+    key_path = receipt.DEFAULT_PUBLIC_KEY_PATH
+    try:
+        pub = serialization.load_pem_public_key(Path(key_path).read_bytes())
+    except Exception as exc:  # noqa: BLE001 - fail closed on any key problem
+        return False, f"trusted public key unavailable at {key_path}: {type(exc).__name__}"
+    if not isinstance(pub, Ed25519PublicKey):
+        return False, f"trusted public key at {key_path} is not Ed25519"
+
+    raw_pub = pub.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
+    pub_fp = hashlib.sha256(raw_pub).hexdigest()
+    if claimed_fingerprint and pub_fp.lower() != str(claimed_fingerprint).lower():
+        return False, f"public key substitution detected (disk {pub_fp}, claimed {claimed_fingerprint})"
+
+    unsigned = dict(manifest)
+    unsigned["production_signature"] = "SEALING_IN_PROGRESS"
+    try:
+        pub.verify(base64.b64decode(signature_b64, validate=True), receipt.canonical_json_bytes(unsigned))
+    except Exception as exc:  # noqa: BLE001 - InvalidSignature, binascii.Error, ...
+        return False, f"Ed25519 manifest signature verification failed: {type(exc).__name__}"
+    return True, f"Ed25519 seal valid (key fingerprint {pub_fp})"
+
+
 def verify_proof_bundle(bundle_path: Path, artifact_path: Optional[Path] = None) -> bool:
     """Verifies a standalone .qfproof.json bundle independently."""
     if not bundle_path.is_file():
@@ -337,38 +388,21 @@ def verify_proof_bundle(bundle_path: Path, artifact_path: Optional[Path] = None)
     # Optional / embedded manifest signature verification
     manifest_binding = bundle.get("manifest_binding", {})
     if manifest_binding.get("sealed"):
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        from src.admission_receipt import DEFAULT_PUBLIC_KEY_PATH, canonical_json_bytes
-
         sig_b64 = manifest_binding.get("production_signature")
-        if not sig_b64 or sig_b64 in ("PENDING", "SEALING_IN_PROGRESS"):
+        if not sig_b64 or sig_b64 in _SIGNATURE_PLACEHOLDERS:
             print("[-] Manifest binding indicates sealed but production_signature is invalid.")
-            return False
-
-        # Load public key to verify (or use specified custom key)
-        pub_pem = DEFAULT_PUBLIC_KEY_PATH.read_bytes()
-        pub = serialization.load_pem_public_key(pub_pem)
-        raw_pub = pub.public_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PublicFormat.Raw,
-        )
-        pub_fp = hashlib.sha256(raw_pub).hexdigest()
-        claimed_fp = manifest_binding.get("public_key_fingerprint_sha256")
-        if claimed_fp and pub_fp.lower() != claimed_fp.lower():
-            print(f"[-] Public key substitution detected! Disk: {pub_fp}, Claimed: {claimed_fp}")
             return False
 
         if PROD_MANIFEST_PATH.is_file():
             prod_manifest = json.loads(PROD_MANIFEST_PATH.read_text(encoding="utf-8"))
-            verify_manifest = dict(prod_manifest)
-            verify_manifest["production_signature"] = "SEALING_IN_PROGRESS"
-            verify_bytes = canonical_json_bytes(verify_manifest)
-            sig_bytes = base64.b64decode(sig_b64)
-            try:
-                pub.verify(sig_bytes, verify_bytes)
-            except Exception as exc:
-                print(f"[-] Manifest signature verification failed against trusted public key: {exc}")
+            ok, msg = verify_manifest_seal(
+                prod_manifest,
+                sig_b64,
+                manifest_binding.get("public_key_fingerprint_sha256"),
+                require_fingerprint=False,  # bundle path: historical behaviour, fingerprint optional
+            )
+            if not ok:
+                print(f"[-] {msg}")
                 return False
 
     print(f"[+] PASS: Verified {rel_path}")
@@ -417,6 +451,21 @@ def verify_all_production_artifacts() -> bool:
 
     print(f"[+] All {len(leaves)} artifact leaves match SHA-256 digests.")
     print(f"[+] Recomputed RFC 6962 Merkle root: {tree.root_hex}")
+
+    # The root above is only as trustworthy as the manifest that claims it: verify the seal.
+    if manifest.get("sealed") is not True:
+        print("[-] Production manifest is not sealed; refusing to report a production match.")
+        return False
+    ok, msg = verify_manifest_seal(
+        manifest,
+        manifest.get("production_signature"),
+        manifest.get("public_key_fingerprint_sha256"),
+        require_fingerprint=True,
+    )
+    if not ok:
+        print(f"[-] {msg}")
+        return False
+    print(f"[+] {msg}")
     print(f"[+] 100% BIT-EXACT MATCH WITH SIGNED PRODUCTION SEAL.")
     return True
 
