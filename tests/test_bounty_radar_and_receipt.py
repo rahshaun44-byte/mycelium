@@ -61,7 +61,40 @@ def test_bounty_radar_uses_github_cli_only_no_direct_http_clients() -> None:
 def test_honeypot_repo_filter() -> None:
     assert bounty_radar.is_honeypot_repo("PhanKhoa95/oss-bot-trap-benchmark") is True
     assert bounty_radar.is_honeypot_repo("someone/py-honeypot-demo") is True
+    assert bounty_radar.is_honeypot_repo("zhangjiayang6835-cyber/bounty-plaza") is True
+    assert bounty_radar.is_honeypot_repo("IES-BoilerRoom/wgsl-transcendental-math-core") is True
+    assert bounty_radar.is_honeypot_repo("Ikalus1988/MisakaNet") is True
     assert bounty_radar.is_honeypot_repo("pytest-dev/pytest") is False
+
+
+def test_verify_issue_escrow_requires_authentic_bot_deposit() -> None:
+    # Unverified / phantom bounty with no bot comments
+    unverified = bounty_radar.verify_issue_escrow(
+        "some-org/some-repo",
+        1,
+        issue_body="[Escrowed $450 USDC] Fix math",
+        comments_payload=[{"user": {"login": "random-user"}, "body": "I can do this"}],
+    )
+    assert unverified["verified"] is False
+    assert unverified["status"] == "UNVERIFIED_FUNDING"
+
+    # Authenticated Algora bot deposit
+    verified_algora = bounty_radar.verify_issue_escrow(
+        "real-org/real-repo",
+        42,
+        issue_body="Bug description",
+        comments_payload=[
+            {
+                "user": {"login": "algora-pbc[bot]"},
+                "body": "/bounties/bnt_12345 has been funded with $250.00",
+            }
+        ],
+    )
+    assert verified_algora["verified"] is True
+    assert verified_algora["provider"] == "algora"
+    assert verified_algora["amount"] == 250.0
+    assert verified_algora["funding_id"] == "bnt_12345"
+    assert verified_algora["status"] == "VERIFIED_ESCROW"
 
 
 def test_run_gh_search_builds_safe_exclude_repo_command() -> None:

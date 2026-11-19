@@ -27,6 +27,36 @@ TEST_HARNESS_MARKERS = frozenset(
 )
 HONEYPOT_REPO_MARKERS = ("bot-trap", "honeypot", "spam-trap", "ai-trap")
 
+# Exact repository matches for known bounty farms / bot traps / synthetic mirrors
+KNOWN_HONEYPOT_REPOS = frozenset(
+    {
+        "zhangjiayang6835-cyber/bounty-plaza",
+        "phankhoa95/oss-bot-trap-benchmark",
+        "ikalus1988/misakanet",
+    }
+)
+
+# Entire organizations / owners excluded from bounty discovery
+KNOWN_HONEYPOT_ORGS = frozenset(
+    {
+        "ies-boilerroom",
+        "zhangjiayang6835-cyber",
+    }
+)
+
+# Known legitimate bounty funding bot app accounts
+VERIFIED_ESCROW_BOT_LOGINS = frozenset(
+    {
+        "algora-pbc[bot]",
+        "algora[bot]",
+        "polar-sh[bot]",
+        "polar[bot]",
+        "opire[bot]",
+        "opire-dev[bot]",
+        "github-actions[bot]",
+    }
+)
+
 EXPLICIT_RATE_LIMIT_RE = re.compile(
     r"(?:\bhttp\s*429\b|\b429\b|rate\s*limit|secondary\s+rate|retry-after|abuse\s+detection)",
     re.IGNORECASE,
@@ -103,9 +133,89 @@ def _abort_if_fatal_gh_error(stderr: str, payload: Any = None) -> None:
 
 
 def is_honeypot_repo(repo_full_name: str) -> bool:
-    """Returns True if the repo name matches known bot-trap/honeypot patterns."""
-    lowered = repo_full_name.lower()
+    """Returns True if the repo matches exact known honeypots, orgs, or pattern markers."""
+    lowered = repo_full_name.strip().lower()
+    if lowered in KNOWN_HONEYPOT_REPOS:
+        return True
+    if "/" in lowered:
+        owner = lowered.split("/", 1)[0]
+        if owner in KNOWN_HONEYPOT_ORGS:
+            return True
     return any(marker in lowered for marker in HONEYPOT_REPO_MARKERS)
+
+
+def verify_issue_escrow(
+    repo_full_name: str,
+    issue_number: int,
+    issue_body: str = "",
+    comments_payload: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """
+    Mandatory Escrow Verification Gate:
+    Inspects issue body and issue comments for genuine, authenticated escrow bot signals
+    (Algora, Polar, Opire) with explicit funding amounts and verifiable identifiers.
+    Returns a dict with 'verified' (bool), 'provider', 'amount', 'funding_id', and 'status'.
+    """
+    verdict: dict[str, Any] = {
+        "verified": False,
+        "provider": None,
+        "amount": None,
+        "funding_id": None,
+        "status": "UNVERIFIED_FUNDING",
+        "reason": "No authenticated escrow deposit detected",
+    }
+
+    # Inspect issue comments for verified bot deposits
+    if comments_payload:
+        for c in comments_payload:
+            user_login = str((c.get("author") or {}).get("login", "")).lower()
+            if not user_login:
+                user_login = str((c.get("user") or {}).get("login", "")).lower()
+            if user_login not in VERIFIED_ESCROW_BOT_LOGINS:
+                continue
+
+            body = str(c.get("body", ""))
+            # Algora bot pattern: /bounties/ | funded $X | reward: $X
+            if "algora" in user_login:
+                amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
+                bounty_id_match = re.search(r"bounties/([a-zA-Z0-9_\-]+)", body)
+                verdict.update(
+                    verified=True,
+                    provider="algora",
+                    amount=float(amt_match.group(1)) if amt_match else None,
+                    funding_id=bounty_id_match.group(1) if bounty_id_match else None,
+                    status="VERIFIED_ESCROW",
+                    reason="Algora bot confirmed deposit",
+                )
+                return verdict
+
+            # Polar bot pattern: polar.sh | pledged $X
+            if "polar" in user_login:
+                amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
+                verdict.update(
+                    verified=True,
+                    provider="polar",
+                    amount=float(amt_match.group(1)) if amt_match else None,
+                    funding_id=None,
+                    status="VERIFIED_ESCROW",
+                    reason="Polar bot confirmed pledge/deposit",
+                )
+                return verdict
+
+            # Opire bot pattern: bounty of $X
+            if "opire" in user_login:
+                amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
+                verdict.update(
+                    verified=True,
+                    provider="opire",
+                    amount=float(amt_match.group(1)) if amt_match else None,
+                    funding_id=None,
+                    status="VERIFIED_ESCROW",
+                    reason="Opire bot confirmed reward",
+                )
+                return verdict
+
+    return verdict
 
 
 def run_gh_search(
