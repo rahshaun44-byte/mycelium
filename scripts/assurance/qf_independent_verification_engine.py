@@ -307,13 +307,20 @@ def verify_manifest_seal(
     *,
     require_fingerprint: bool = True,
     public_key_path: Optional[Path] = None,
+    expected_fingerprint: Optional[str] = None,
 ) -> Tuple[bool, str]:
     """Verifies the Ed25519 production seal over a manifest. Fails closed; never raises.
 
     The signed bytes are canonical_json_bytes(manifest with production_signature set to
     "SEALING_IN_PROGRESS"), matching the production ceremony. The trusted key is
-    src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH, read at call time.
+    `public_key_path` or src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH, read at call time.
+    `expected_fingerprint` pins the key's raw-bytes SHA-256 independently of the manifest, so a
+    swapped key plus a re-signed manifest (self-consistent) is still rejected.
     """
+    if expected_fingerprint is not None:
+        exp = str(expected_fingerprint).strip().lower()
+        if len(exp) != 64 or any(c not in "0123456789abcdef" for c in exp):
+            return False, "expected key fingerprint must be 64 hex characters (SHA-256 of raw Ed25519 key)"
     # Run as a script, sys.path[0] is scripts/assurance; make the repo's `src` package importable.
     if str(_REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(_REPO_ROOT))
@@ -336,6 +343,8 @@ def verify_manifest_seal(
 
     raw_pub = pub.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
     pub_fp = hashlib.sha256(raw_pub).hexdigest()
+    if expected_fingerprint is not None and pub_fp != str(expected_fingerprint).strip().lower():
+        return False, f"trusted key fingerprint {pub_fp} does not match pinned {expected_fingerprint}"
     if claimed_fingerprint and pub_fp.lower() != str(claimed_fingerprint).lower():
         return False, f"public key substitution detected (disk {pub_fp}, claimed {claimed_fingerprint})"
 
@@ -363,7 +372,11 @@ def classify_plane(rel_path: str) -> str:
     return "sovereign" if rel_path.startswith(SOVEREIGN_PATH_PREFIXES) else "public"
 
 
-def verify_production_plane(plane: str, public_key_path: Optional[Path] = None) -> bool:
+def verify_production_plane(
+    plane: str,
+    public_key_path: Optional[Path] = None,
+    expected_fingerprint: Optional[str] = None,
+) -> bool:
     """Verifies one plane of the sealed production manifest without needing the other plane's files.
 
     Artifacts in `plane` are hashed from disk. Artifacts in the other plane contribute their
@@ -424,6 +437,7 @@ def verify_production_plane(plane: str, public_key_path: Optional[Path] = None) 
         manifest.get("public_key_fingerprint_sha256"),
         require_fingerprint=True,
         public_key_path=public_key_path,
+        expected_fingerprint=expected_fingerprint,
     )
     if not ok:
         print(f"[-] {msg}")
@@ -575,6 +589,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--public-key", metavar="PEM",
                         help="Trusted Ed25519 release public key for --verify-plane "
                              "(default: src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH)")
+    parser.add_argument("--expect-key-fingerprint", metavar="SHA256",
+                        help="Pin the trusted key: SHA-256 of its raw Ed25519 bytes, checked independently "
+                             "of the manifest (for --verify-plane)")
     parser.add_argument("--generate-proof", metavar="REL_PATH", help="Generate standalone .qfproof.json for an artifact")
     parser.add_argument("--verify-proof", metavar="PROOF_FILE", help="Verify a standalone .qfproof.json bundle")
     parser.add_argument("--artifact", metavar="FILE", help="Optional path to artifact file if different from bundle target")
@@ -591,7 +608,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.verify_plane:
         key = Path(args.public_key) if args.public_key else None
-        ok = verify_production_plane(args.verify_plane, public_key_path=key)
+        ok = verify_production_plane(args.verify_plane, public_key_path=key,
+                                     expected_fingerprint=args.expect_key_fingerprint)
         return 0 if ok else 1
 
     if args.generate_proof:

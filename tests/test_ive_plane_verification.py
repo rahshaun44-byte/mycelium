@@ -145,6 +145,41 @@ def test_cli_verify_plane(env, monkeypatch):
     assert ive.main(["--verify-plane", "sovereign"]) == 1
 
 
+def test_expected_fingerprint_match_passes(env):
+    _rm(env["root"], SOVEREIGN)
+    fp = env["manifest"]["public_key_fingerprint_sha256"]
+    assert ive.verify_production_plane("public", expected_fingerprint=fp) is True
+    assert ive.verify_production_plane("public", expected_fingerprint=fp.upper()) is True
+
+
+def test_key_and_manifest_swap_caught_only_by_pinned_fingerprint(env):
+    """Attacker replaces the in-repo key AND re-signs the manifest with their own key (manifest
+    fingerprint updated to match). Self-consistent, so it passes without a pin; the pin must stop it."""
+    _rm(env["root"], SOVEREIGN)
+    pinned = env["manifest"]["public_key_fingerprint_sha256"]
+    attacker = Ed25519PrivateKey.generate()
+    env["key_path"].write_bytes(attacker.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    m = copy.deepcopy(env["manifest"])
+    m["public_key_fingerprint_sha256"] = _fp(attacker.public_key())
+    env["write"](_sign(m, attacker))
+    assert ive.verify_production_plane("public") is True  # documents the gap the pin closes
+    assert ive.verify_production_plane("public", expected_fingerprint=pinned) is False
+
+
+@pytest.mark.parametrize("bad", ["", "abc", "z" * 64, "0" * 63])
+def test_malformed_expected_fingerprint_rejected(env, bad):
+    _rm(env["root"], SOVEREIGN)
+    assert ive.verify_production_plane("public", expected_fingerprint=bad) is False
+
+
+def test_cli_expect_key_fingerprint(env):
+    _rm(env["root"], SOVEREIGN)
+    fp = env["manifest"]["public_key_fingerprint_sha256"]
+    assert ive.main(["--verify-plane", "public", "--expect-key-fingerprint", fp]) == 0
+    assert ive.main(["--verify-plane", "public", "--expect-key-fingerprint", "0" * 64]) == 1
+
+
 def test_sovereign_prefixes_match_isolation_guard():
     """Plane membership must stay in sync with scripts/check_private_paths_untracked.sh."""
     text = (REPO / "scripts" / "check_private_paths_untracked.sh").read_text()
