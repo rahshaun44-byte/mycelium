@@ -177,6 +177,13 @@ jobs:
             foundryup --version 1.8.5 || foundryup
             forge --version
       - run:
+          name: Install Pinned Solidity Dependencies
+          # lib/ is gitignored and there are no submodules; pin to the versions used locally
+          command: |
+            forge install --no-git foundry-rs/forge-std@v1.9.5 OpenZeppelin/openzeppelin-contracts@v5.1.0
+            grep -q '"version": "1.9.5"' lib/forge-std/package.json
+            grep -q '"version": "5.1.0"' lib/openzeppelin-contracts/package.json
+      - run:
           name: Build and Test Smart Contracts
           command: |
             forge build --sizes
