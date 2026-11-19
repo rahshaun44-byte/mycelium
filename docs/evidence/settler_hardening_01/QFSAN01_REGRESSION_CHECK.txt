@@ -1,0 +1,4 @@
+# commit: eba445d9b805ba58a37d93e0166d4c0b9b3a909e
+# cmd: QF-SAN-01 sweep (docs/evidence/QF-SAN-01_SANITIZATION_report.md section 7), read-only regression check
+......................................................                   [100%]
+54 passed in 31.38s

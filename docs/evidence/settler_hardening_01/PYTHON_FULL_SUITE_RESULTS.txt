@@ -1,0 +1,57 @@
+# Baseline run on pre-commit working tree (Python code identical to eba445d; only Solidity differs). cmd: venv/bin/pytest -q (pytest.ini testpaths)
+........................................................................ [  5%]
+........................................................................ [ 11%]
+...............................................................s........ [ 17%]
+........................................................................ [ 23%]
+........................................................................ [ 29%]
+........................................................................ [ 35%]
+........................................................................ [ 41%]
+.....................F.................................................. [ 47%]
+........................................................................ [ 53%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 70%]
+........................................................................ [ 76%]
+........................................................................ [ 82%]
+........................................................................ [ 88%]
+.............................................................s.......... [ 94%]
+...................................................................      [100%]
+=================================== FAILURES ===================================
+____ TestWorkingTreeTamperInvalidation.test_09_live_cross_device_agreement _____
+
+self = <tests.test_milestone4_trust_roots.TestWorkingTreeTamperInvalidation object at 0x7fdce88ab9d0>
+
+    def test_09_live_cross_device_agreement(self):
+        """Runs verify_cross_device_trust against the active Yoga 7 witness for pixel-11-pro."""
+        rc = run_cross_device_verification(
+            witness_url="http://127.0.0.1:8080",
+            node_id="pixel-11-pro",
+        )
+>       assert rc == 0, "Live cross-device verification failed against running witness node"
+E       AssertionError: Live cross-device verification failed against running witness node
+E       assert 2 == 0
+
+tests/test_milestone4_trust_roots.py:332: AssertionError
+----------------------------- Captured stdout call -----------------------------
+=== QuantumFlex Cross-Device Agreement & Hardware Trust Verifier ===
+Witness Node: Yoga 7 (http://127.0.0.1:8080)
+Edge Node:    Pixel 11 Pro (pixel-11-pro)
+-----------------------------------------------------------------
+[1/4] Latest Witness Checkpoint Received:
+      Sequence:           5750
+      Head Hash:          728d607ac9ba43b683aae09dc5cdb940c92b22b58731361a576ae7a1015981f1
+      Pixel Timestamp:    1794622158
+      Witness Timestamp:  1794622667
+----------------------------- Captured stderr call -----------------------------
+FAIL [2/4]: Pixel Titan M3 StrongBox Signature: INVALID_STRONGBOX_SIGNATURE: ECDSA P-256 signature verification failed
+=============================== warnings summary ===============================
+tests/test_solana_network_observer.py:59
+  /home/quant/mycelium/tests/test_solana_network_observer.py:59: PytestUnknownMarkWarning: Unknown pytest.mark.network - is this a typo?  You can register custom marks to avoid this warning - for details, see https://docs.pytest.org/en/stable/how-to/mark.html
+    @pytest.mark.network
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_context_rls_postgres.py:38: set QF_CONTEXT_RLS_TEST_DSN to an isolated qf_context database
+SKIPPED [1] tests/test_v3_5_provider_fabric.py:373: live local inference; set QF_LIVE_PROVIDER_TEST=1
+FAILED tests/test_milestone4_trust_roots.py::TestWorkingTreeTamperInvalidation::test_09_live_cross_device_agreement
+1 failed, 1216 passed, 2 skipped, 1 warning in 289.50s (0:04:49)
