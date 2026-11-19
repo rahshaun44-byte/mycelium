@@ -384,6 +384,8 @@ async def evaluate_configuration(
     max_budget_usd: float = 5.0,
     include_offline_probe: bool = True,
     ref_dir: Path = REF_IMPL_DIR,
+    on_task_complete: Optional[Callable[[int, TaskEvaluationRecord], None]] = None,
+    preloaded_records: Optional[Mapping[str, TaskEvaluationRecord]] = None,
 ) -> Tuple[List[List[TaskEvaluationRecord]], ConfigMetricsSummary]:
     """Runs `runs` independent trials of `tasks` for one configuration."""
     logger.info("\n" + "=" * 80)
@@ -398,8 +400,20 @@ async def evaluate_configuration(
         registry.assert_valid()
         run_recs: List[TaskEvaluationRecord] = []
 
-        for task in tasks:
+        for t_idx, task in enumerate(tasks, start=1):
             task_run_id = f"{spec.name}-r{run_idx}-{task.task_id}"
+            if preloaded_records and task_run_id in preloaded_records:
+                rec = preloaded_records[task_run_id]
+                run_recs.append(rec)
+                running_cost += rec.cost_usd
+                logger.info(
+                    "[BENCH R%d %02d/%02d] %s (resumed): verified=%s public=%s hidden=%s (%d) commit=%s",
+                    run_idx, t_idx, len(tasks), task.task_id,
+                    rec.verified_success, rec.public_tests_passed, rec.hidden_tests_passed,
+                    rec.hidden_tests_count, rec.commit_created,
+                )
+                continue
+
             report: SWEPipelineReport = await pipeline.execute_task(
                 task_id=task_run_id,
                 directive=task.directive,
@@ -471,6 +485,15 @@ async def evaluate_configuration(
                 verification_contract=contract,
             )
             run_recs.append(rec)
+            logger.info(
+                "[BENCH R%d %02d/%02d] %s (%s): verified=%s | pub=%s hid=%s (%d) | oracle=%s | ver=%s | rework=%d | %.1fs",
+                run_idx, t_idx, len(tasks), task.task_id, task.component_name,
+                verified_success, report.tests_passed, hidden_passed, hidden_count,
+                report.oracle_verdict, report.verification_verdict.verified,
+                report.rework_attempts, report.total_duration_ms / 1000.0,
+            )
+            if on_task_complete is not None:
+                on_task_complete(run_idx, rec)
 
             if running_cost > max_budget_usd:
                 logger.error(

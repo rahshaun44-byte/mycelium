@@ -449,6 +449,9 @@ async def run_v36_sovereign_evaluation(
     config_names: Sequence[str] = ("exp_a_qwen7b_baseline", "exp_d_heterogeneous_swarm"),
     runs: int = 3,
     task_limit: Optional[int] = None,
+    architect_model: Optional[str] = None,
+    baseline_model: Optional[str] = None,
+    amara_model: Optional[str] = None,
     candidate_model: Optional[str] = None,
     verifier_model: Optional[str] = None,
     include_offline_probe: bool = True,
@@ -459,6 +462,7 @@ async def run_v36_sovereign_evaluation(
     phi_egress_leaks: Optional[int] = None,
     cross_classification_leaks: Optional[int] = None,
     output_path: Path = DEFAULT_V36_OUTPUT_PATH,
+    checkpoint_path: Optional[Path] = None,
     workspace_root: Path = WORKSPACE_ROOT,
     pipeline_factory: Optional[Callable[[EvaluationConfigSpec], Tuple[AutonomousSWEPipeline, ProviderRegistry]]] = None,
     inventory: Optional[Mapping[str, Any]] = None,
@@ -471,7 +475,14 @@ async def run_v36_sovereign_evaluation(
     os.environ["QUANTUMFLEX_CLOUD_EGRESS"] = "disabled"
     try:
         specs = [
-            build_v36_config_spec(name, candidate_model=candidate_model, verifier_model=verifier_model)
+            build_v36_config_spec(
+                name,
+                architect_model=architect_model,
+                baseline_model=baseline_model,
+                amara_model=amara_model,
+                candidate_model=candidate_model,
+                verifier_model=verifier_model,
+            )
             for name in config_names
         ]
         obs_inventory = dict(inventory) if inventory is not None else inspect_local_ollama_inventory()
@@ -521,6 +532,44 @@ async def run_v36_sovereign_evaluation(
             await mesh_registry.start()
             started_mesh = True
 
+        # Incremental checkpoint persistence (for live multi-run resilience)
+        ckpt_file = checkpoint_path or (
+            output_path.with_name(output_path.stem + "_checkpoint.json") if pipeline_factory is None else None
+        )
+        ckpt_records: Dict[str, Dict[str, Any]] = {}
+        if ckpt_file is not None and ckpt_file.exists():
+            try:
+                loaded_ckpt = json.loads(ckpt_file.read_text(encoding="utf-8"))
+                if isinstance(loaded_ckpt, dict) and isinstance(loaded_ckpt.get("records"), dict):
+                    ckpt_records = dict(loaded_ckpt["records"])
+            except Exception:
+                ckpt_records = {}
+
+        def _persist_task_record(_run_idx: int, rec: TaskEvaluationRecord) -> None:
+            if ckpt_file is None:
+                return
+            ckpt_records[rec.task_id] = asdict(rec)
+            ckpt_file.parent.mkdir(parents=True, exist_ok=True)
+            ckpt_file.write_text(
+                json.dumps(
+                    {
+                        "completed_count": len(ckpt_records),
+                        "expected_total": len(specs) * runs * len(tasks),
+                        "records": ckpt_records,
+                    },
+                    indent=2,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+        preloaded_objs: Dict[str, TaskEvaluationRecord] = {}
+        for tid, raw_rec in ckpt_records.items():
+            try:
+                preloaded_objs[tid] = TaskEvaluationRecord(**raw_rec)
+            except Exception:
+                pass
+
         summaries: List[ConfigMetricsSummary] = []
         extended_summaries: Dict[str, Dict[str, Any]] = {}
         raw_records: Dict[str, List[List[Dict[str, Any]]]] = {}
@@ -533,6 +582,8 @@ async def run_v36_sovereign_evaluation(
                     workspace_root=workspace_root,
                     pipeline_factory=factory,
                     include_offline_probe=include_offline_probe,
+                    on_task_complete=_persist_task_record if ckpt_file is not None else None,
+                    preloaded_records=preloaded_objs if ckpt_file is not None else None,
                 )
                 summaries.append(summary)
                 extended_summaries[spec.name] = compute_extended_config_metrics(
