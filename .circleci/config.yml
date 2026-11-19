@@ -160,17 +160,22 @@ jobs:
     steps:
       - checkout
       - run:
-          name: IVE RFC 6962 Self-Test ONLY (full production verification PENDING)
-          # TEMPORARY (operator-approved 2026-11-19, option b): 4 of the 23 artifacts pinned in
-          # artifacts/qf_production_01_manifest.json are not in git (modelfiles/Modelfile.athena,
-          # models/Modelfile.athena, mcp_layer/qf_bot/bot_server.py, mcp_layer/qf_bot/device_auth.py),
-          # so --verify-all-production cannot run in a clean checkout. The sealed manifest is unchanged.
-          # A green job here is NOT production verification. Restore --verify-all-production once the
-          # artifacts are available to CI.
+          name: IVE Public-Plane Production Verification (pinned release key)
+          # Operator-approved 2026-11-19. The 4 sovereign-plane artifacts (modelfiles/, models/,
+          # mcp_layer/qf_bot/) are deliberately not in git, so CI verifies the PUBLIC plane:
+          # 19 artifacts hashed on disk + the 4 sovereign digests as declared in the sealed manifest,
+          # RFC 6962 root recomputed and equal to the seal, Ed25519 signature verified.
+          # Key trust: release/release_signing_key.pub must ALSO match the fingerprint pinned below
+          # (independent of the manifest), so swapping key + manifest together fails.
+          # The sovereign plane is NOT verified here: run --verify-plane sovereign on qfx-yoga.
           command: |
+            python -m pip install --upgrade pip cryptography==50.0.2
             python3 scripts/assurance/qf_independent_verification_engine.py --self-test
-            echo "NOTICE: Full production manifest verification (--verify-all-production) NOT RUN in CI: PENDING."
-            echo "NOTICE: This job verifies only the RFC 6962 reference vectors, not the production artifacts."
+            python3 scripts/assurance/qf_independent_verification_engine.py \
+              --verify-plane public \
+              --public-key release/release_signing_key.pub \
+              --expect-key-fingerprint de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25
+            echo "NOTICE: Sovereign plane (4 private artifacts) NOT verified in CI; verify on qfx-yoga with --verify-plane sovereign."
 
   test-foundry-contracts:
     docker:
