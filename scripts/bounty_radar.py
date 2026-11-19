@@ -20,6 +20,7 @@ import re
 import subprocess
 import sys
 import time
+from collections.abc import Collection
 from typing import Any
 
 TEST_HARNESS_MARKERS = frozenset(
@@ -37,12 +38,12 @@ KNOWN_HONEYPOT_REPOS = frozenset(
 )
 
 # Entire organizations / owners excluded from bounty discovery
-KNOWN_HONEYPOT_ORGS = frozenset(
-    {
-        "ies-boilerroom",
-        "zhangjiayang6835-cyber",
-    }
-)
+DEFAULT_HONEYPOT_ORG_EVIDENCE: dict[str, str] = {
+    "ies-boilerroom": "Blocked org: unverified honeypot / non-paying bounty pattern",
+    "zhangjiayang6835-cyber": "Blocked org: unverified honeypot / non-paying bounty pattern",
+}
+
+KNOWN_HONEYPOT_ORGS = frozenset(DEFAULT_HONEYPOT_ORG_EVIDENCE)
 
 # Known legitimate bounty funding bot app accounts
 VERIFIED_ESCROW_BOT_LOGINS = frozenset(
@@ -53,7 +54,6 @@ VERIFIED_ESCROW_BOT_LOGINS = frozenset(
         "polar[bot]",
         "opire[bot]",
         "opire-dev[bot]",
-        "github-actions[bot]",
     }
 )
 
@@ -132,14 +132,23 @@ def _abort_if_fatal_gh_error(stderr: str, payload: Any = None) -> None:
                     raise RateLimitError(f"GitHub GraphQL HTTP 403 error: {err_msg}")
 
 
-def is_honeypot_repo(repo_full_name: str) -> bool:
-    """Returns True if the repo matches exact known honeypots, orgs, or pattern markers."""
+def is_honeypot_repo(
+    repo_full_name: str,
+    *,
+    blocked_orgs: Collection[str] | None = None,
+) -> bool:
+    """Returns True if the repo matches exact known honeypots, orgs, or pattern markers.
+
+    blocked_orgs=None uses KNOWN_HONEYPOT_ORGS; an empty collection disables the
+    org blocklist while the exact-repo list and name markers still apply.
+    """
     lowered = repo_full_name.strip().lower()
     if lowered in KNOWN_HONEYPOT_REPOS:
         return True
+    orgs = KNOWN_HONEYPOT_ORGS if blocked_orgs is None else blocked_orgs
     if "/" in lowered:
         owner = lowered.split("/", 1)[0]
-        if owner in KNOWN_HONEYPOT_ORGS:
+        if owner in {o.lower() for o in orgs}:
             return True
     return any(marker in lowered for marker in HONEYPOT_REPO_MARKERS)
 
@@ -158,6 +167,7 @@ def verify_issue_escrow(
     """
     verdict: dict[str, Any] = {
         "verified": False,
+        "bot_signal": False,
         "provider": None,
         "amount": None,
         "funding_id": None,
@@ -168,9 +178,13 @@ def verify_issue_escrow(
     # Inspect issue comments for verified bot deposits
     if comments_payload:
         for c in comments_payload:
-            user_login = str((c.get("author") or {}).get("login", "")).lower()
-            if not user_login:
-                user_login = str((c.get("user") or {}).get("login", "")).lower()
+            author = c.get("author") or {}
+            if not author.get("login"):
+                author = c.get("user") or {}
+            user_login = str(author.get("login", "")).strip().lower()
+            account_type = str(author.get("type") or author.get("__typename") or "")
+            if not user_login or account_type != "Bot":
+                continue
             if user_login not in VERIFIED_ESCROW_BOT_LOGINS:
                 continue
 
@@ -180,11 +194,12 @@ def verify_issue_escrow(
                 amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
                 bounty_id_match = re.search(r"bounties/([a-zA-Z0-9_\-]+)", body)
                 verdict.update(
-                    verified=True,
+                    verified=False,
+                    bot_signal=True,
                     provider="algora",
                     amount=float(amt_match.group(1)) if amt_match else None,
                     funding_id=bounty_id_match.group(1) if bounty_id_match else None,
-                    status="VERIFIED_ESCROW",
+                    status="BOT_SIGNAL_UNCONFIRMED",
                     reason="Algora bot confirmed deposit",
                 )
                 return verdict
@@ -193,11 +208,12 @@ def verify_issue_escrow(
             if "polar" in user_login:
                 amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
                 verdict.update(
-                    verified=True,
+                    verified=False,
+                    bot_signal=True,
                     provider="polar",
                     amount=float(amt_match.group(1)) if amt_match else None,
                     funding_id=None,
-                    status="VERIFIED_ESCROW",
+                    status="BOT_SIGNAL_UNCONFIRMED",
                     reason="Polar bot confirmed pledge/deposit",
                 )
                 return verdict
@@ -206,11 +222,12 @@ def verify_issue_escrow(
             if "opire" in user_login:
                 amt_match = re.search(r"\$(\d+(?:\.\d{2})?)\b", body)
                 verdict.update(
-                    verified=True,
+                    verified=False,
+                    bot_signal=True,
                     provider="opire",
                     amount=float(amt_match.group(1)) if amt_match else None,
                     funding_id=None,
-                    status="VERIFIED_ESCROW",
+                    status="BOT_SIGNAL_UNCONFIRMED",
                     reason="Opire bot confirmed reward",
                 )
                 return verdict

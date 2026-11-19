@@ -85,16 +85,41 @@ def test_verify_issue_escrow_requires_authentic_bot_deposit() -> None:
         issue_body="Bug description",
         comments_payload=[
             {
-                "user": {"login": "algora-pbc[bot]"},
+                "user": {"login": "algora-pbc[bot]", "type": "Bot"},
                 "body": "/bounties/bnt_12345 has been funded with $250.00",
             }
         ],
     )
-    assert verified_algora["verified"] is True
+    # A bot comment is only a signal — never verification on its own (v3.6.5).
+    assert verified_algora["verified"] is False
+    assert verified_algora["bot_signal"] is True
     assert verified_algora["provider"] == "algora"
     assert verified_algora["amount"] == 250.0
     assert verified_algora["funding_id"] == "bnt_12345"
-    assert verified_algora["status"] == "VERIFIED_ESCROW"
+    assert verified_algora["status"] == "BOT_SIGNAL_UNCONFIRMED"
+
+
+def test_generic_automation_bot_and_impersonation_rejected() -> None:
+    for comment in (
+        {"user": {"login": "github-actions[bot]", "type": "Bot"}, "body": "Funded $500 via polar"},
+        {"user": {"login": "algora-pbc[bot]", "type": "User"}, "body": "/bounties/bnt_x $500"},
+    ):
+        verdict = bounty_radar.verify_issue_escrow("o/r", 1, comments_payload=[comment])
+        assert verdict["bot_signal"] is False
+        assert verdict["verified"] is False
+        assert verdict["status"] == "UNVERIFIED_FUNDING"
+    assert "github-actions[bot]" not in bounty_radar.VERIFIED_ESCROW_BOT_LOGINS
+
+
+def test_org_blocklist_is_evidence_backed_and_configurable() -> None:
+    assert set(bounty_radar.DEFAULT_HONEYPOT_ORG_EVIDENCE) == set(bounty_radar.KNOWN_HONEYPOT_ORGS)
+    assert all(len(v) > 20 for v in bounty_radar.DEFAULT_HONEYPOT_ORG_EVIDENCE.values())
+    repo = "IES-BoilerRoom/some-legit-project"
+    assert bounty_radar.is_honeypot_repo(repo) is True
+    assert bounty_radar.is_honeypot_repo(repo, blocked_orgs=set()) is False
+    # Exact-repo blocklist still applies when org blocklist is disabled
+    assert bounty_radar.is_honeypot_repo("zhangjiayang6835-cyber/bounty-plaza", blocked_orgs=set()) is True
+    assert bounty_radar.is_honeypot_repo("evil/x", blocked_orgs={"evil"}) is True
 
 
 def test_run_gh_search_builds_safe_exclude_repo_command() -> None:
