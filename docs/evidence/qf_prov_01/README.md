@@ -33,9 +33,33 @@ After the exposed key was retired, a **new key on the same Reader Service ID** (
 | GHZ metrics from IBM's counts | 5078 bps / +322 bps (fails the contract policy, as recorded) |
 | ISA circuit SHA-256 | The record **predates circuit hashing**, so the live hashes are reported but **not compared** (tool note; fixed in `3b11260` so that absence is not miscounted as a mismatch) |
 
-**Cross-job finding (VERIFIED from IBM's `job.inputs`):** all five ISA circuit hashes IBM returned for the Oct 16 negative control are **identical** to those of the Nov 4 positive control (`dblq0mhkbkrc73co7dqg`), on the same physical qubits `[0, 1, 2]`. The negative control is the **same compiled experiment**, not a different or weaker circuit. The outcome difference (F 0.508 at 256 shots vs F 0.944 at 1,024 shots) reflects the device and run conditions on each date, not a change of circuit.
+**Cross-job finding (VERIFIED from IBM's `job.inputs`):** all five ISA circuit hashes IBM returned for the Oct 16 negative control are **identical** to those of the Nov 4 positive control (`dblq0mhkbkrc73co7dqg`), on the same physical qubits `[0, 1, 2]`. The negative control is the **same compiled experiment**, not a different or weaker circuit. The outcome difference reflects device and run conditions on each date, not a change of circuit (see the cross-job finding below: the Nov 3 run at the same 256 shots certified).
 
 Files: `LIVE_RECEIPT_db8nsvob3g5c73egl760.json`, `OFFLINE_RECEIPT_db8nsvob3g5c73egl760.json`.
+
+## Certified run: `dbl33e56p51s73cnltvg` (Nov 3, 2026; same Reader Service ID)
+Two saved copies of this job exist (`…20261103T192237Z` and `…20261103T214608Z`, retrieved 19:22 and 21:46 UTC). The files differ only in retrieval metadata, and both pass their checksums. The live receipt was compared against **both**.
+
+| Check | Result vs both saved copies |
+|---|---|
+| Job / status / backend | `dbl33e56p51s73cnltvg`, `DONE`, `ibm_kingston`, **match** |
+| Counts, all five GHZ circuits (256 shots each) | **match** |
+| ISA circuit SHA-256 (from `job.inputs`) | **match** (all 5) |
+| Measurement digest | **`e11c0805011cee51b7057c5a5fa78851653dde6553cc494678cb92bc99a79c0b`** (offline == live) |
+| GHZ metrics | 9355 bps / −4174 bps (the values used by `test_KingstonHeronR2_GHZAndQAOASettles`) |
+
+Files: `LIVE_RECEIPT_dbl33e56p51s73cnltvg.json`, `OFFLINE_RECEIPT_dbl33e56p51s73cnltvg.json` (from the 214608Z copy).
+
+## Cross-job finding: one experiment, three outcomes (VERIFIED from IBM `job.inputs`)
+All three retrieved ibm_kingston jobs ran **byte-identical ISA circuits** on physical qubits `[0, 1, 2]`:
+
+| Job | Date | Shots/circuit | F (GHZ) | UCB bps | Contract policy |
+|---|---|---|---|---|---|
+| `db8nsvob3g5c73egl760` | Oct 16 | 256 | 0.508 | +322 | **rejects** |
+| `dbl33e56p51s73cnltvg` | Nov 3 | 256 | 0.9355 | −4174 | settles |
+| `dblq0mhkbkrc73co7dqg` | Nov 4 | 1,024 | 0.9438 | −4357 | settles |
+
+Because the Nov 3 run used the **same 256 shots** as the Oct 16 run and still certified, the Oct 16 failure is attributable to **device and run conditions on that date**, not to the circuit or the shot count. This corrects an earlier note in this README, which also cited shot count. The positive/negative contrast is therefore a like-for-like control: identical compiled experiment, different hardware outcome.
 
 ## What this establishes
 - IBM's API record of this job, read through a separate Reader-only credential, returns **the same counts and the same executed circuits** as the operator's saved evidence file. The saved file was not edited or fabricated after retrieval.
@@ -44,7 +68,7 @@ Files: `LIVE_RECEIPT_db8nsvob3g5c73egl760.json`, `OFFLINE_RECEIPT_db8nsvob3g5c73
 ## What this does NOT establish
 - **Independence:** the Service ID belongs to the operator's own account, so this is a check by the operator. QF-PROV-01's success criterion requires a **second, independent** principal (a different person with Reader, using their own account) to obtain the same digest.
 - **Hardware origin:** IBM signs nothing (V3). This is agreement with IBM's API record, not cryptographic proof that a QPU produced the counts. IBM remains trusted.
-- Other jobs (e.g. `dbl33e56p51s73cnltvg`, Marrakesh, Fez) were not retrieved.
+- The Marrakesh and Fez jobs were not retrieved.
 
 ## Credential handling
 The key was loaded from a `600`-permission env file outside the repo into a single subshell. It never appeared in tool output (checked programmatically) or in these files. A first attempt failed at IAM sign-in (`Provided API key could not be found`) with a 43-character key, which was probably truncated in copying. The second, 44-character key succeeded. **That key was pasted into a chat session and must be treated as exposed: delete it in IBM Cloud.**
