@@ -205,3 +205,18 @@ def test_missing_credentials_exit_cleanly(monkeypatch):
     monkeypatch.delenv("QF_PROV_IBM_INSTANCE", raising=False)
     with pytest.raises(SystemExit):
         P.make_service(None)
+
+
+@needs_records
+def test_live_record_without_circuit_hashes_reports_not_compared(tmp_path, monkeypatch):
+    """The Oct 16 negative-control record predates circuit hashing: live hashes must be reported
+    as not compared (a note), never counted as a mismatch or a match."""
+    svc = _FakeService(_FakeJob("db8nsvob3g5c73egl760", "ibm_kingston", _raw(NEG)["raw_counts"]))
+    monkeypatch.setattr(P, "fetch_live", lambda job_id, service: {
+        **{k: v for k, v in P.load_record(NEG).items() if k in ("job_id", "backend", "arrays")},
+        "source": "ibm_live_read_only", "job_status": "DONE", "isa_circuit_sha256": ["ab" * 32] * 5})
+    rc = P.main(["--live", "--job-id", "db8nsvob3g5c73egl760", "--compare-record", str(NEG), "--out", str(tmp_path / "r.json")], service=svc)
+    rec = json.loads((tmp_path / "r.json").read_text())
+    assert rc == 0 and rec["comparison"]["all_match"] is True
+    assert "isa_circuit_sha256" not in rec["comparison"]["checks"]
+    assert any("NOT compared" in n for n in rec["comparison"]["notes"])

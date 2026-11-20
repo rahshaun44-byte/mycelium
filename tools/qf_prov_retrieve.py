@@ -221,9 +221,17 @@ def compare(receipt: Dict[str, Any], record: Dict[str, Any]) -> Dict[str, Any]:
         "counts": receipt["counts"] == ref["counts"],
         "measurement_digest": receipt["measurement_digest_sha256"] == ref["measurement_digest_sha256"],
     }
+    notes = []
     if any(receipt.get("isa_circuit_sha256") or []) and receipt.get("source") == "ibm_live_read_only":
-        checks["isa_circuit_sha256"] = receipt["isa_circuit_sha256"] == ref["isa_circuit_sha256"]
-    return {"reference_record": record["record_path"], "checks": checks, "all_match": all(checks.values())}
+        if any(ref["isa_circuit_sha256"]):
+            checks["isa_circuit_sha256"] = receipt["isa_circuit_sha256"] == ref["isa_circuit_sha256"]
+        else:
+            # Older records predate circuit hashing: nothing to compare against. Report, don't fail or pass.
+            notes.append("isa_circuit_sha256 not present in reference record; live hashes reported but NOT compared")
+    out = {"reference_record": record["record_path"], "checks": checks, "all_match": all(checks.values())}
+    if notes:
+        out["notes"] = notes
+    return out
 
 
 def main(argv: Optional[List[str]] = None, service: Any = None) -> int:
