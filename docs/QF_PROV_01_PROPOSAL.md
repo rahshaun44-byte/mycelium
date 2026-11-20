@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **PROPOSED, NOT STARTED.** No contract change, no IBM API calls, no QPU spend authorized. |
+| Status | **PROPOSED. Offline work only.** Live retrieval is **DEFERRED**: the operator declined to use their own IBM credentials (2026-11-19). No contract change, no IBM API calls, no QPU spend. |
 | Date | 2026-11-19 |
 | Branch context | `settler-hardening-01` at `e608afb` (on-chain recompute from counts, strict mode) |
 | Related | `docs/QF_PROD_RESEAL_02_PROPOSAL.md`; PR #1 |
@@ -33,6 +33,7 @@
 | V2 | Can results be fetched by job ID? | `QiskitRuntimeService.job(job_id)` retrieves a job, but only through an authenticated service with access to the job's IBM Cloud **instance**. A third party needs read access to that instance. | VERIFIED (SDK API shape). Live access rules, sharing and roles: **UNKNOWN** until tested |
 | V3 | Does IBM sign results (Option C)? | No signing, attestation or provenance mechanism exists anywhere in the installed SDK (the only "signature" matches are gate instruction signatures). | **VERIFIED for the SDK.** The raw REST API returning something the SDK drops: UNKNOWN, but unlikely |
 | V4 | Can the circuits be tied to the claim? | Our raw records already store per-circuit `logical_circuit_sha256`, `isa_circuit_sha256` and `physical_layout`. `job.inputs` should let a verifier recompute these and confirm the job ran the claimed GHZ circuits. | Record fields VERIFIED (e.g. `dblq0mhkbkrc73co7dqg`). Reproducing the hashes from `inputs`: **UNKNOWN** until tested |
+| V4a | Is the committed acquisition script the one behind the records? | `tools/run_qaoa_and_ghz_kingston.py` (tracked in git) rebuilds all five GHZ circuits whose `sha256(qasm3.dumps(...))` **match** the recorded `logical_circuit_sha256` for `dblq0mhkbkrc73co7dqg` and `dbl33e56p51s73cnltvg`. The `db8nsvob3g5c73egl760` record predates circuit hashing, so it cannot be checked this way. This ties the records to code in git, **not** to what IBM executed. | **VERIFIED offline**, `tests/test_qf_prov_circuit_identity.py` |
 | V5 | What are retention and private jobs? | `private` jobs may not keep retrievable inputs/results, and the retention period is not known. | UNKNOWN: check IBM docs plus one live retrieval of an existing job |
 | V6 | Is the canonical encoding reproducible? | The canonical payload `abi.encode(jobId, rawSha, GhzCounts)` is deterministic **given** the counts, and the counts map from `result()` by bitstring. Whether two retrievals return identical counts: UNKNOWN until tested. | Partly verified (encoding) |
 
@@ -100,8 +101,12 @@ An independently retrieved IBM result proves **consistency with IBM's API record
 ## Scope restrictions
 No change to QF-VER-01, QF-SAN-01, frozen Sentinel components or the sealed production manifest. No settlement-contract change during design. No new QPU spend (retrieving existing jobs costs no QPU time). No mainnet deployment. The NLnet grant track stays separate. **The first live step (one read-only retrieval of an existing job) needs explicit operator approval and credentials.**
 
-## Next steps (each needs approval)
-1. Operator: confirm IBM Cloud IAM options for read-only instance access (open question 1).
-2. One read-only retrieval of `dblq0mhkbkrc73co7dqg` with operator credentials. Compare counts and circuit hashes against `raw_acquisition.json` (V2, V4, V5, V6).
-3. Write the verifier tool (off-chain, read-only) and its tests.
-4. Contract: provenance registry and recompute-path requirement, tests first.
+## Status and next steps
+- **Done (offline):** `tools/qf_prov_retrieve.py`, a read-only retrieval and measurement-digest tool with 11 offline tests (ABI encoding byte-identical to `cast`). Also the circuit-identity regression in V4a. Offline digests: `dblq0mhkbkrc73co7dqg` = `989e851f507b95d9…`, `db8nsvob3g5c73egl760` = `cc0982e274c80a7a…`.
+- **Deferred:** every live step. **The operator's own credentials will not be used.** Live retrieval resumes only with a separate principal: preferably a second person invited to the instance with `Reader`, using **their own** account (which is also the genuinely independent option), or, only if the operator opts in, a dedicated `Reader`-only Service ID.
+- Until then, **provenance is unproven**, and the boundary statement in PR #1 stands unchanged.
+
+When a separate principal exists (each step needs approval):
+1. That principal runs `qf_prov_retrieve.py --live --job-id dblq0mhkbkrc73co7dqg --compare-record …`. This answers V2, V4, V5 and V6.
+2. A second independent principal repeats step 1, and the two digests are compared.
+3. Contract: provenance registry and recompute-path requirement, tests first.
