@@ -15,6 +15,7 @@ Modes
   --live --job-id ID       LIVE, READ-ONLY: service.job(ID) -> status/result/inputs. Never submits,
                            cancels or deletes anything. Credentials: QF_PROV_IBM_API_KEY and
                            QF_PROV_IBM_INSTANCE (CRN), or --account NAME for a saved account.
+                           --channel / QF_PROV_IBM_CHANNEL: ibm_cloud (default) or ibm_quantum_platform.
                            Intended identity: IBM Cloud Service ID with service role `Reader`
                            and platform role `Viewer` on the instance only.
   --compare-record PATH    Compare the result (live or offline) against a saved record: job id,
@@ -183,14 +184,22 @@ def fetch_live(job_id: str, service: Any) -> Dict[str, Any]:
     }
 
 
-def make_service(account: Optional[str]) -> Any:  # pragma: no cover - live path, never run in tests
+CHANNELS = ("ibm_cloud", "ibm_quantum_platform")
+DEFAULT_CHANNEL = "ibm_cloud"  # instances created on cloud.ibm.com (url https://cloud.ibm.com)
+
+
+def make_service(account: Optional[str], channel: Optional[str] = None) -> Any:
+    """Builds a QiskitRuntimeService. Never called by the offline tests with a real client."""
     from qiskit_ibm_runtime import QiskitRuntimeService
     if account:
         return QiskitRuntimeService(name=account)
     token, instance = os.environ.get("QF_PROV_IBM_API_KEY"), os.environ.get("QF_PROV_IBM_INSTANCE")
     if not token or not instance:
         raise SystemExit("set QF_PROV_IBM_API_KEY and QF_PROV_IBM_INSTANCE, or pass --account")
-    return QiskitRuntimeService(channel="ibm_quantum_platform", token=token, instance=instance)
+    channel = channel or os.environ.get("QF_PROV_IBM_CHANNEL") or DEFAULT_CHANNEL
+    if channel not in CHANNELS:
+        raise SystemExit(f"unknown channel {channel!r}; expected one of {CHANNELS}")
+    return QiskitRuntimeService(channel=channel, token=token, instance=instance)
 
 
 # --------------------------------------------------------------------------- receipt & compare
@@ -224,6 +233,9 @@ def main(argv: Optional[List[str]] = None, service: Any = None) -> int:
     src.add_argument("--live", action="store_true", help="live READ-ONLY retrieval (requires --job-id)")
     ap.add_argument("--job-id")
     ap.add_argument("--account", help="saved QiskitRuntimeService account name")
+    ap.add_argument("--channel", choices=CHANNELS,
+                    help=f"IBM channel (default: $QF_PROV_IBM_CHANNEL or {DEFAULT_CHANNEL}); "
+                         "use the channel the instance was created on")
     ap.add_argument("--compare-record", type=Path)
     ap.add_argument("--out", type=Path, help="write receipt JSON here")
     args = ap.parse_args(argv)
@@ -231,7 +243,7 @@ def main(argv: Optional[List[str]] = None, service: Any = None) -> int:
     if args.live:
         if not args.job_id:
             ap.error("--live requires --job-id")
-        m = fetch_live(args.job_id, service or make_service(args.account))
+        m = fetch_live(args.job_id, service or make_service(args.account, args.channel))
     else:
         m = load_record(args.record)
         if m["record_checksum_ok"] is False:

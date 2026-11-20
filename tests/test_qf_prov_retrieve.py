@@ -158,3 +158,50 @@ def test_offline_mode_never_imports_ibm_runtime():
             "assert 'qiskit_ibm_runtime' not in sys.modules, 'imported IBM SDK'; print('ok')")
     r = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr
+
+
+# --------------------------------------------------------------------------- channel selection (no network)
+
+class _CapturingService:
+    calls = []
+
+    def __init__(self, **kw):
+        _CapturingService.calls.append(kw)
+
+
+@pytest.fixture
+def capture(monkeypatch):
+    import qiskit_ibm_runtime
+    _CapturingService.calls = []
+    monkeypatch.setattr(qiskit_ibm_runtime, "QiskitRuntimeService", _CapturingService)
+    monkeypatch.setenv("QF_PROV_IBM_API_KEY", "dummy-not-a-real-key")
+    monkeypatch.setenv("QF_PROV_IBM_INSTANCE", "crn:v1:dummy")
+    monkeypatch.delenv("QF_PROV_IBM_CHANNEL", raising=False)
+    return _CapturingService.calls
+
+
+def test_channel_defaults_to_ibm_cloud(capture):
+    P.make_service(None)
+    assert capture[-1]["channel"] == "ibm_cloud"
+    assert capture[-1]["instance"] == "crn:v1:dummy"
+
+
+def test_channel_flag_and_env_override(capture, monkeypatch):
+    P.make_service(None, "ibm_quantum_platform")
+    assert capture[-1]["channel"] == "ibm_quantum_platform"
+    monkeypatch.setenv("QF_PROV_IBM_CHANNEL", "ibm_quantum_platform")
+    P.make_service(None)
+    assert capture[-1]["channel"] == "ibm_quantum_platform"
+
+
+def test_unknown_channel_rejected(capture, monkeypatch):
+    monkeypatch.setenv("QF_PROV_IBM_CHANNEL", "ibm_quantum")
+    with pytest.raises(SystemExit):
+        P.make_service(None)
+
+
+def test_missing_credentials_exit_cleanly(monkeypatch):
+    monkeypatch.delenv("QF_PROV_IBM_API_KEY", raising=False)
+    monkeypatch.delenv("QF_PROV_IBM_INSTANCE", raising=False)
+    with pytest.raises(SystemExit):
+        P.make_service(None)
