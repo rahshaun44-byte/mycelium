@@ -29,6 +29,8 @@ object SecurityEventRecorder {
     const val OPERATOR_KEY_SIGN_UNTRUSTED_ORIGIN = "OPERATOR_KEY_SIGN_UNTRUSTED_ORIGIN"
     const val OPERATOR_KEY_SIGN_NOT_ENROLLED = "OPERATOR_KEY_SIGN_NOT_ENROLLED"
     const val OPERATOR_KEY_SIGN_FAILED = "OPERATOR_KEY_SIGN_FAILED"
+    /** A request on the origin-bound key channel failed policy (wrong origin/frame, not QF1, malformed). */
+    const val OPERATOR_KEY_REQUEST_REJECTED = "OPERATOR_KEY_REQUEST_REJECTED"
 
     // Operator key lifecycle
     const val STRONGBOX_KEY_ENROLLED = "STRONGBOX_KEY_ENROLLED"

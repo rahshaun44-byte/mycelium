@@ -73,9 +73,34 @@ async function sha256Hex(input) {
 }
 
 // Detect the hardware-key bridge: Sentinel Unified APK (@JavascriptInterface) or Capacitor plugin.
+// Origin-bound operator-key channel (androidx.webkit addWebMessageListener). The app
+// injects it only into https://localhost documents; requests are "QFK1 <id> <op>\n<payload>",
+// replies are JSON carrying the same id.
+const qfKeyPending = new Map();
+let qfKeySeq = 0;
+if (window.QFSentinelKeyChannel) {
+  window.QFSentinelKeyChannel.onmessage = (ev) => {
+    let r;
+    try { r = JSON.parse(ev.data); } catch (e) { return; }
+    const settle = r && qfKeyPending.get(r.id);
+    if (settle) { qfKeyPending.delete(r.id); settle(r); }
+  };
+}
+
+function qfKeyRequest(op, payload) {
+  const ch = window.QFSentinelKeyChannel;
+  if (!ch) return Promise.resolve({ error: 'key_channel_unavailable' });
+  return new Promise((resolve) => {
+    const id = 'r' + (++qfKeySeq) + '_' + Date.now();
+    const timer = setTimeout(() => { qfKeyPending.delete(id); resolve({ error: 'key_channel_timeout' }); }, 15000);
+    qfKeyPending.set(id, (r) => { clearTimeout(timer); resolve(r); });
+    ch.postMessage('QFK1 ' + id + ' ' + op + '\n' + (payload || ''));
+  });
+}
+
 function getNativeSigner() {
-  if (window.QFSentinelKey && typeof window.QFSentinelKey.sign === 'function') {
-    return { type: 'sentinel', api: window.QFSentinelKey };
+  if (window.QFSentinelKeyChannel && typeof window.QFSentinelKeyChannel.postMessage === 'function') {
+    return { type: 'sentinel', api: window.QFSentinelKeyChannel };
   }
   const capPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.QFDeviceKey;
   if (capPlugin && typeof capPlugin.sign === 'function') {
@@ -89,12 +114,12 @@ async function signWithNativeKey(message) {
   if (!signer) return null;
   if (signer.type === 'sentinel') {
     try {
-      const statusRaw = typeof signer.api.status === 'function' ? signer.api.status() : '{}';
-      const status = JSON.parse(statusRaw || '{}');
+      const status = await qfKeyRequest('status');
+      if (status.error) return { error: status.error, enrolled: false };
       if (status.enrolled === false) {
         return { error: 'hardware key not enrolled', enrolled: false };
       }
-      const parsed = JSON.parse(signer.api.sign(message) || '{}');
+      const parsed = await qfKeyRequest('sign', message);
       if (parsed.error || !parsed.signature) {
         return { error: parsed.error || 'signing_failed', enrolled: status.enrolled !== false };
       }
@@ -113,7 +138,7 @@ async function signWithNativeKey(message) {
 }
 
 // Mutation authority is proven by a signature from the device's hardware-backed key
-// (QFSentinelKey in Sentinel Unified APK or QFDeviceKey in Capacitor). Without an
+// (QFSentinelKeyChannel in Sentinel Unified APK or QFDeviceKey in Capacitor). Without an
 // enrolled hardware key, requests go unsigned and the server treats the device as read-only.
 async function qfSignedHeaders(url, method, body) {
   const signer = getNativeSigner();
@@ -225,7 +250,7 @@ function applyDevicePermissions(roleData) {
 }
 
 // ── PWA Installation & Service Worker ──────────────────────────────
-if ('serviceWorker' in navigator && !window.QFSentinelKey && window.location.protocol.startsWith('http')) {
+if ('serviceWorker' in navigator && !window.QFSentinelKeyChannel && window.location.protocol.startsWith('http')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/ui/sw.js')
       .then(reg => console.log('QuantumFlex SW registered:', reg.scope))

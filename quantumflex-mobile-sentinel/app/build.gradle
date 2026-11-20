@@ -85,6 +85,9 @@ dependencies {
     // Official Google Tensor NPU dispatch runtime (Apache-2.0; ships
     // libLiteRtDispatch_GoogleTensor.so for arm64-v8a). Must match litert 2.3.2.
     implementation "com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.3.2"
+    // Origin-bound operator-key channel (addWebMessageListener): the browser engine reports
+    // each message's real source origin, replacing the frame-agnostic JavascriptInterface.
+    implementation "androidx.webkit:webkit:1.18.0"
     testImplementation "junit:junit:4.13.2"
 }
 

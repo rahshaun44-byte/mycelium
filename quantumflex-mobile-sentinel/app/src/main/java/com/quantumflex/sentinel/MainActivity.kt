@@ -14,7 +14,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -27,6 +26,9 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
@@ -42,8 +44,8 @@ class MainActivity : Activity() {
 
     private var pendingAudioPermissionRequest: PermissionRequest? = null
 
-    @Volatile
-    private var trustedOriginLoaded: Boolean = false
+    /** StrongBox signing is slow; never on the UI thread. One at a time, in order. */
+    private val signingExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     companion object {
         private const val REQ_POST_NOTIFICATIONS = 1001
@@ -166,11 +168,12 @@ class MainActivity : Activity() {
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             }
-            addJavascriptInterface(SentinelKeyBridge(), "QFSentinelKey")
+            // Must be registered before the first loadUrl so the channel is injected at
+            // document start of https://localhost only.
+            installSigningChannel(this)
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
-                    trustedOriginLoaded = isTrustedUrl(url)
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -535,54 +538,79 @@ class MainActivity : Activity() {
         }
     }
 
-    inner class SentinelKeyBridge {
-        @JavascriptInterface
-        fun status(): String {
-            val obj = JSONObject()
-            obj.put("deviceId", "pixel-11-pro")
-            obj.put("keyAlias", HardwareAdapter.KEY_ALIAS)
-            obj.put("enrolled", HardwareAdapter.isKeyEnrolled())
-            obj.put("strongBox", HardwareAdapter.hasStrongBox(this@MainActivity))
-            obj.put("fingerprint", HardwareAdapter.getPublicKeyFingerprintSha256())
-            return obj.toString()
+    /**
+     * Operator-key channel. Replaces addJavascriptInterface("QFSentinelKey"), which was
+     * callable from every frame and gated on a cross-thread flag set in onPageStarted:
+     * sign() runs on the JavaBridge thread 30-300 ms after page start with nothing
+     * ordering the two, so a trusted page could be refused (or, in principle, the flag
+     * could lag a navigation). addWebMessageListener injects the channel only into
+     * documents whose origin matches the rule, and the engine reports each message's real
+     * source origin and frame. No WEB_MESSAGE_LISTENER support => no key bridge at all.
+     */
+    private fun installSigningChannel(view: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            android.util.Log.e("QFKeyChannel", "WEB_MESSAGE_LISTENER unsupported: operator-key channel disabled (fail closed)")
+            return
         }
+        WebViewCompat.addWebMessageListener(
+            view, SigningChannelPolicy.CHANNEL_NAME, setOf(SigningChannelPolicy.TRUSTED_ORIGIN)
+        ) { _, message, sourceOrigin, isMainFrame, replyProxy ->
+            handleKeyRequest(message.data, sourceOrigin.toString(), isMainFrame, replyProxy)
+        }
+    }
 
-        @JavascriptInterface
-        fun sign(message: String): String {
-            val obj = JSONObject()
-            val ctx = this@MainActivity
-            val msgDigest = SecurityEventRecorder.digest16(message)
-            if (!trustedOriginLoaded) {
-                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_UNTRUSTED_ORIGIN,
-                    InvariantDecision.DENY, "msg" to msgDigest)
-                obj.put("error", "untrusted WebView origin")
-                return obj.toString()
+    private fun handleKeyRequest(raw: String?, origin: String, isMainFrame: Boolean, reply: JavaScriptReplyProxy) {
+        when (val d = SigningChannelPolicy.evaluate(raw, origin, isMainFrame)) {
+            is SigningChannelPolicy.Decision.Reject -> {
+                SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_REQUEST_REJECTED,
+                    InvariantDecision.DENY, "reason" to d.reason, "origin" to origin, "main" to isMainFrame.toString())
+                d.id?.let { replyTo(reply, JSONObject().put("id", it).put("error", "rejected: ${d.reason}")) }
             }
-            if (!HardwareAdapter.isKeyEnrolled()) {
-                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_NOT_ENROLLED,
-                    InvariantDecision.DENY, "msg" to msgDigest)
-                obj.put("error", "operator key not enrolled")
-                return obj.toString()
-            }
-            return try {
-                val sig = HardwareAdapter.signMessageBase64(message)
-                // Fail closed: an operator-key signature leaves the device only once
-                // its use is on the production ledger.
-                if (!SecurityEventRecorder.record(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN,
-                        InvariantDecision.ALLOW, "msg" to msgDigest)) {
-                    obj.put("error", "audit ledger unavailable; signature withheld")
-                    return obj.toString()
+            is SigningChannelPolicy.Decision.Accept -> when (val r = d.request) {
+                is SigningChannelPolicy.Request.Status -> replyTo(reply, keyStatusJson().put("id", r.id))
+                is SigningChannelPolicy.Request.Sign -> signingExecutor.execute {
+                    val out = signOperatorMessage(r.message).put("id", r.id)
+                    runOnUiThread { replyTo(reply, out) }
                 }
-                obj.put("deviceId", "pixel-11-pro")
-                obj.put("keyAlias", HardwareAdapter.KEY_ALIAS)
-                obj.put("signature", sig)
-                obj.toString()
-            } catch (e: Exception) {
-                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_FAILED,
-                    InvariantDecision.DENY, "msg" to msgDigest)
-                obj.put("error", "signing failed: ${e.message}")
-                obj.toString()
             }
+        }
+    }
+
+    private fun replyTo(reply: JavaScriptReplyProxy, obj: JSONObject) {
+        try { reply.postMessage(obj.toString()) } catch (e: Exception) {
+            android.util.Log.w("QFKeyChannel", "reply failed: ${e.message}")
+        }
+    }
+
+    private fun keyStatusJson(): JSONObject = JSONObject()
+        .put("deviceId", "pixel-11-pro")
+        .put("keyAlias", HardwareAdapter.KEY_ALIAS)
+        .put("enrolled", HardwareAdapter.isKeyEnrolled())
+        .put("strongBox", HardwareAdapter.hasStrongBox(this))
+        .put("fingerprint", HardwareAdapter.getPublicKeyFingerprintSha256())
+
+    /** Signs an already policy-checked QF1 message. Runs on [signingExecutor]. */
+    private fun signOperatorMessage(message: String): JSONObject {
+        val obj = JSONObject()
+        val msgDigest = SecurityEventRecorder.digest16(message)
+        if (!HardwareAdapter.isKeyEnrolled()) {
+            SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SIGN_NOT_ENROLLED,
+                InvariantDecision.DENY, "msg" to msgDigest)
+            return obj.put("error", "operator key not enrolled")
+        }
+        return try {
+            val sig = HardwareAdapter.signMessageBase64(message)
+            // Fail closed: an operator-key signature leaves the device only once its use
+            // is on the production ledger.
+            if (!SecurityEventRecorder.record(this, SecurityEventRecorder.OPERATOR_KEY_SIGN,
+                    InvariantDecision.ALLOW, "msg" to msgDigest)) {
+                return obj.put("error", "audit ledger unavailable; signature withheld")
+            }
+            obj.put("deviceId", "pixel-11-pro").put("keyAlias", HardwareAdapter.KEY_ALIAS).put("signature", sig)
+        } catch (e: Exception) {
+            SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SIGN_FAILED,
+                InvariantDecision.DENY, "msg" to msgDigest)
+            obj.put("error", "signing failed: ${e.message}")
         }
     }
 
