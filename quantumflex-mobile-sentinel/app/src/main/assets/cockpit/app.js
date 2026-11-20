@@ -168,10 +168,16 @@ async function qfSignedHeaders(url, method, body) {
   }
 }
 
+// networkTimeoutMs: timeout for the network phase only, started after signing.
+// deadlineMs: optional bound on the whole request (signing + network). See qf_timing.js.
 async function qfFetch(url, opts = {}) {
-  const method = (opts.method || 'GET').toUpperCase();
-  const signed = await qfSignedHeaders(url, method, opts.body);
-  return fetch(url, { ...opts, headers: { ...(opts.headers || {}), ...signed } });
+  const { networkTimeoutMs, deadlineMs, ...fetchOpts } = opts;
+  const startedAt = Date.now();
+  const method = (fetchOpts.method || 'GET').toUpperCase();
+  const signed = await qfWithDeadline(qfSignedHeaders(url, method, fetchOpts.body), deadlineMs);
+  const timeout = qfNetworkTimeout(startedAt, Date.now(), networkTimeoutMs, deadlineMs);
+  const signal = (timeout === null) ? fetchOpts.signal : AbortSignal.timeout(timeout);
+  return fetch(url, { ...fetchOpts, signal, headers: { ...(fetchOpts.headers || {}), ...signed } });
 }
 
 async function checkDeviceRole() {
@@ -179,7 +185,8 @@ async function checkDeviceRole() {
     const res = await qfFetch(`${hostNode}/api/device/role`, {
       method: 'GET',
       headers: OPERATOR_HEADERS,
-      signal: AbortSignal.timeout(2000)
+      networkTimeoutMs: 2000,   // network phase only; starts after StrongBox signing
+      deadlineMs: 20000         // hard bound on signing + network
     });
     if (res.ok) {
       const data = await res.json();
@@ -188,7 +195,7 @@ async function checkDeviceRole() {
       applyDevicePermissions(data);
     }
   } catch (e) {
-    console.warn("Device role check error:", e);
+    console.warn('Device role check error: ' + (e && e.name) + ': ' + (e && e.message));
   }
 }
 
