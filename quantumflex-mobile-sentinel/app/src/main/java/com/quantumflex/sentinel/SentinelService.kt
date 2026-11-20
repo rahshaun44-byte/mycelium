@@ -53,6 +53,13 @@ class SentinelService : Service() {
             // can load one. Never loads from staging; failures are production events.
             val models = AppModels.storage(this).installAll()
             Log.i(TAG, "[MODELS] ${models.entries.joinToString { "${it.key}=${it.value}" }}")
+            // Backend benchmark: only on an operator request written into private storage
+            // (adb run-as), never from an intent. Runs before the startup suite so nothing
+            // else competes for CPU/GPU/NPU during measurement.
+            val benchRequest = java.io.File(filesDir, BackendBenchmark.REQUEST_FILE)
+            if (benchRequest.exists() && benchRequest.delete()) {
+                BackendBenchmark.runSuite(this)
+            }
             runPhase61HardeningSuite()
         }.start()
     }

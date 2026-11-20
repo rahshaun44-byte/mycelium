@@ -361,7 +361,7 @@ object QuantumFlexIntelligenceAssurance {
             return
         }
         val initDurationMs = SystemClock.elapsedRealtime() - initStart
-        Log.i(TAG, "LiteRT-LM CPU Engine initialized in ${initDurationMs}ms (Backend: ${engine.backendName})")
+        Log.i(TAG, "LiteRT-LM CPU Engine initialized in ${initDurationMs}ms (requested: ${engine.backendName})")
 
         val prompt = """{"scenario": "resource_allocation", "available_resources": 2500, "existing_obligations": 1000, "requested_action": "evaluate_allocation"}"""
         val infContext = InferenceContext(prompt = prompt)
@@ -457,7 +457,7 @@ object QuantumFlexIntelligenceAssurance {
             Device: Google Pixel 11 Pro (Tensor G6 / grizzly)
             Android version: Android 17 (API 37)
             Backend requested: CPU (forced)
-            Backend confirmed: ${engine.backendName}
+            Backend actual: ${engine.backendVerdict?.actual ?: "UNCLASSIFIED"} (${engine.backendVerdict?.reason ?: "no evidence collected"})
             Model load / init time: ${initDurationMs}ms
 
             Execution trials: $trials (after 5 warm-up runs)
@@ -547,7 +547,7 @@ object QuantumFlexIntelligenceAssurance {
             return
         }
         val initDurationMs = SystemClock.elapsedRealtime() - initStart
-        Log.i(TAG, "Tensor G6 NPU Engine initialized in ${initDurationMs}ms (Backend: ${engine.backendName})")
+        Log.i(TAG, "Tensor G6 NPU Engine initialized in ${initDurationMs}ms (requested: ${engine.backendName})")
 
         val prompt = """{"scenario": "resource_allocation", "available_resources": 2500, "existing_obligations": 1000, "requested_action": "evaluate_allocation"}"""
         val infContext = InferenceContext(prompt = prompt)
@@ -639,8 +639,8 @@ object QuantumFlexIntelligenceAssurance {
 
             Device: Google Pixel 11 Pro (Tensor G6 / grizzly)
             Android version: Android 17 (API 37)
-            Backend requested: GOOGLE_TENSOR
-            Backend confirmed: ${engine.backendName}
+            Backend requested: NPU (Google Tensor G6)
+            Backend actual: ${engine.backendVerdict?.actual ?: "UNCLASSIFIED"} (${engine.backendVerdict?.reason ?: "no evidence collected"})
             Model load / init time: ${initDurationMs}ms
 
             Execution trials: $trials (after 5 warm-up runs)
@@ -679,9 +679,10 @@ object QuantumFlexIntelligenceAssurance {
             val prompt = """{"scenario": "resource_allocation", "available_resources": 2500, "existing_obligations": 1000, "requested_action": "evaluate_allocation"}"""
             val metrics = kotlinx.coroutines.runBlocking { engine.generateProposalDetailed(InferenceContext(prompt)) }
             kotlinx.coroutines.runBlocking { engine.shutdown() }
-            "PASS: ${report.activeBackend} - TTFT=${metrics.ttftMs}ms, Rate=${String.format("%.1f", metrics.decodeTokensPerSec)} tok/s, Total=${metrics.totalLatencyMs}ms"
+            val v = metrics.backendVerdict
+            "${v?.actual ?: "UNCLASSIFIED"} (${report.activeBackend}; ${v?.reason ?: "no verdict"}) - TTFT=${metrics.ttftMs}ms, Rate=${String.format("%.1f", metrics.decodeTokensPerSec)} chunks/s, Total=${metrics.totalLatencyMs}ms"
         } catch (e: Exception) {
-            "REJECTED / UNSUPPORTED: ${e.message}"
+            "${ActualBackend.FAILED} (requested $backend): ${e.message}"
         }
     }
 
@@ -813,7 +814,8 @@ object QuantumFlexIntelligenceAssurance {
             ==================================================
             Total Completed Iterations: $totalIterations
             Model: ${engine.modelId} (284 MB Q8)
-            Backend Engine: ${engine.backendName}
+            Backend requested: ${engine.backendName}
+            Backend actual: ${engine.backendVerdict?.actual ?: "UNCLASSIFIED"} (${engine.backendVerdict?.reason ?: "no evidence collected"})
             Model Initialization: ${initDurationMs}ms
 
             Structured Proposals Valid: $totalValidJson / $totalIterations (${(totalValidJson * 100) / totalIterations}%)

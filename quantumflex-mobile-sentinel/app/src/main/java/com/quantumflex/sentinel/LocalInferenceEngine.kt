@@ -34,7 +34,9 @@ data class ProposalGenerationMetrics(
     val tokenCount: Int,
     val rawText: String,
     val isSynthetic: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** Evidence-based verdict on what actually executed; null for synthetic engines. */
+    val backendVerdict: BackendVerdict? = null
 )
 
 interface LocalInferenceEngine {
@@ -81,6 +83,12 @@ class LiteRtLmInferenceEngine(
 
     private var engine: Engine? = null
 
+    /** Concrete backend actually configured (never AUTO); set during initialize(). */
+    private var configuredBackend: TargetBackend = targetBackend
+    private var initStartEpochMs: Long = 0L
+    @Volatile private var verdict: BackendVerdict? = null
+    val backendVerdict: BackendVerdict? get() = verdict
+
     override suspend fun initialize(): InferenceCapabilityReport = withContext(Dispatchers.IO) {
         Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath} (targetBackend=$targetBackend)")
 
@@ -98,6 +106,11 @@ class LiteRtLmInferenceEngine(
 
         val hw = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(context)
 
+        initStartEpochMs = System.currentTimeMillis()
+        verdict = null
+        // The Google Tensor dispatch runtime is loaded from the app's extracted native
+        // library dir (requires legacy JNI packaging). LiteRT-LM defaults this to "".
+        val nativeLibDir = context.applicationInfo.nativeLibraryDir
         var initializedEngine: Engine? = null
         var selectedBackend = "CPU"
 
@@ -113,6 +126,7 @@ class LiteRtLmInferenceEngine(
                 testEngine.initialize()
                 initializedEngine = testEngine
                 selectedBackend = "CPU (ARMv9 NEON 4 threads)"
+                configuredBackend = TargetBackend.CPU
                 Log.i(TAG, "Successfully initialized LiteRT-LM strictly on CPU backend!")
             }
             TargetBackend.GPU -> {
@@ -126,6 +140,7 @@ class LiteRtLmInferenceEngine(
                 testEngine.initialize()
                 initializedEngine = testEngine
                 selectedBackend = "GPU (Vulkan PowerVR)"
+                configuredBackend = TargetBackend.GPU
                 Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
             }
             TargetBackend.GOOGLE_TENSOR -> {
@@ -135,13 +150,14 @@ class LiteRtLmInferenceEngine(
                     Log.i(TAG, "Trying primary Backend.NPU()...")
                     val npuConfig = EngineConfig(
                         modelPath = modelFile.absolutePath,
-                        backend = Backend.NPU(),
+                        backend = Backend.NPU(nativeLibDir),
                         cacheDir = context.cacheDir.absolutePath
                     )
                     val testEngine = Engine(npuConfig)
                     testEngine.initialize()
                     initializedEngine = testEngine
                     selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                    configuredBackend = TargetBackend.NPU
                     engineInitSuccess = true
                     Log.i(TAG, "Successfully initialized LiteRT-LM on Backend.NPU()!")
                 } catch (e: Exception) {
@@ -158,6 +174,7 @@ class LiteRtLmInferenceEngine(
                     testEngine.initialize()
                     initializedEngine = testEngine
                     selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                    configuredBackend = TargetBackend.GOOGLE_TENSOR
                     Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
                 }
             }
@@ -165,13 +182,14 @@ class LiteRtLmInferenceEngine(
                 Log.i(TAG, "Attempting explicit Backend.NPU() acceleration on Tensor G6...")
                 val config = EngineConfig(
                     modelPath = modelFile.absolutePath,
-                    backend = Backend.NPU(),
+                    backend = Backend.NPU(nativeLibDir),
                     cacheDir = context.cacheDir.absolutePath
                 )
                 val testEngine = Engine(config)
                 testEngine.initialize()
                 initializedEngine = testEngine
                 selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                configuredBackend = TargetBackend.NPU
                 Log.i(TAG, "Successfully initialized LiteRT-LM on NPU backend!")
             }
             TargetBackend.AUTO -> {
@@ -181,13 +199,14 @@ class LiteRtLmInferenceEngine(
                         Log.i(TAG, "Attempting Backend.NPU() acceleration on Tensor G6...")
                         val config = EngineConfig(
                             modelPath = modelFile.absolutePath,
-                            backend = Backend.NPU(),
+                            backend = Backend.NPU(nativeLibDir),
                             cacheDir = context.cacheDir.absolutePath
                         )
                         val testEngine = Engine(config)
                         testEngine.initialize()
                         initializedEngine = testEngine
                         selectedBackend = "NPU (Google Tensor G6 Edge TPU)"
+                        configuredBackend = TargetBackend.NPU
                         Log.i(TAG, "Successfully initialized LiteRT-LM on NPU backend!")
                     } catch (e: Exception) {
                         Log.w(TAG, "Backend.NPU() failed, trying Backend.GOOGLE_TENSOR(): ${e.message}")
@@ -201,6 +220,7 @@ class LiteRtLmInferenceEngine(
                             testEngine.initialize()
                             initializedEngine = testEngine
                             selectedBackend = "GOOGLE_TENSOR (Tachyon Edge TPU)"
+                            configuredBackend = TargetBackend.GOOGLE_TENSOR
                             Log.i(TAG, "Successfully initialized LiteRT-LM on GOOGLE_TENSOR backend!")
                         } catch (e2: Exception) {
                             Log.w(TAG, "Google Tensor backend failed, falling back to GPU: ${e2.message}")
@@ -220,6 +240,7 @@ class LiteRtLmInferenceEngine(
                         testEngine.initialize()
                         initializedEngine = testEngine
                         selectedBackend = "GPU (Vulkan PowerVR)"
+                        configuredBackend = TargetBackend.GPU
                         Log.i(TAG, "Successfully initialized LiteRT-LM on GPU backend!")
                     } catch (e: Exception) {
                         Log.w(TAG, "GPU backend failed, falling back to CPU: ${e.message}")
@@ -237,6 +258,7 @@ class LiteRtLmInferenceEngine(
                     testEngine.initialize()
                     initializedEngine = testEngine
                     selectedBackend = "CPU (ARMv9 NEON 4 threads)"
+                    configuredBackend = TargetBackend.CPU
                     Log.i(TAG, "Successfully initialized LiteRT-LM on CPU backend!")
                 }
             }
@@ -249,7 +271,7 @@ class LiteRtLmInferenceEngine(
             cpuSupported = true,
             gpuSupported = hw.gpuSupported,
             npuSupported = hw.npuSupported,
-            activeBackend = selectedBackend,
+            activeBackend = "requested: $selectedBackend",
             freeRamMb = HardwareAdapter.getAvailableMemoryMb(context),
             thermalStatus = HardwareAdapter.getThermalStatus(context)
         )
@@ -309,7 +331,8 @@ class LiteRtLmInferenceEngine(
                 totalLatencyMs = totalLatency,
                 tokenCount = tokenCount,
                 rawText = rawText,
-                isSynthetic = false
+                isSynthetic = false,
+                backendVerdict = verdictAfterInference(succeeded = rawText.isNotEmpty(), error = null)
             )
         } catch (e: Exception) {
             Log.e(TAG, "Generation error: ${e.message}", e)
@@ -321,13 +344,35 @@ class LiteRtLmInferenceEngine(
                 tokenCount = 0,
                 rawText = "",
                 isSynthetic = false,
-                error = e.message
+                error = e.message,
+                backendVerdict = verdictAfterInference(succeeded = false, error = e.message)
             )
         } finally {
             try {
                 conversation.close()
             } catch (ignored: Exception) {}
         }
+    }
+
+    /**
+     * Classifies what actually executed, once per initialisation, from this process's
+     * mapped libraries and native log since initialisation began.
+     */
+    private fun verdictAfterInference(succeeded: Boolean, error: String?): BackendVerdict {
+        verdict?.let { return it }
+        val v = BackendClassifier.classify(
+            ExecutionEvidence(
+                requested = configuredBackend,
+                initSucceeded = true,
+                inferenceSucceeded = succeeded,
+                mappedLibraries = AndroidExecutionEvidence.mappedLibraries(),
+                nativeLog = AndroidExecutionEvidence.nativeLogSince(initStartEpochMs),
+                error = error
+            )
+        )
+        Log.i(TAG, "[BACKEND] model=${spec.id} requested=${v.requested} actual=${v.actual} reason=${v.reason}")
+        if (succeeded) verdict = v
+        return v
     }
 
     override suspend fun generateProposal(context: InferenceContext): NodeActionProposal {

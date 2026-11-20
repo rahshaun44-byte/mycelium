@@ -5,6 +5,16 @@ plugins {
 
 android {
     namespace 'com.quantumflex.sentinel'
+
+    // The Google Tensor NPU dispatch runtime is dlopen()ed by path from
+    // applicationInfo.nativeLibraryDir. With the AGP default (uncompressed, unextracted
+    // libs) that directory is empty on device, so extract native libs at install. They
+    // land in a system-owned, read-only directory, not in app-writable storage.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     compileSdk 35
 
     defaultConfig {
@@ -63,6 +73,9 @@ dependencies {
     implementation "com.google.ai.edge.litert:litert:2.3.2"
     implementation "com.google.ai.edge.litert:litert-gpu:2.3.2"
     implementation "com.google.ai.edge.litertlm:litertlm-android:0.19.1"
+    // Official Google Tensor NPU dispatch runtime (Apache-2.0; ships
+    // libLiteRtDispatch_GoogleTensor.so for arm64-v8a). Must match litert 2.3.2.
+    implementation "com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.3.2"
     testImplementation "junit:junit:4.13.2"
 }
 
