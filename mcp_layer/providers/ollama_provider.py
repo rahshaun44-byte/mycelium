@@ -10,8 +10,9 @@ wire; it only normalises the result into `GenerationResult`.
 
 from __future__ import annotations
 
+import os
 import time
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 import httpx
 
@@ -77,7 +78,7 @@ class OllamaProvider:
         self,
         prompt: str,
         system: str = "",
-        temperature: float = 0.2,  # Ollama /api/generate via MeshRouter does not expose options; recorded only.
+        temperature: float = 0.2,
         *,
         model: Optional[str] = None,
         max_tokens: int = 4096,
@@ -86,6 +87,7 @@ class OllamaProvider:
     ) -> GenerationResult:
         resolved_model = model or self.default_model
         router = self._get_router()
+        options = self.sampling_options(temperature)
         priority = self._priority_for(resolved_model)
         t0 = time.monotonic()
 
@@ -98,6 +100,7 @@ class OllamaProvider:
                     requested_model=resolved_model,
                     system_prompt=system or None,
                     timeout_sec=timeout_sec or self.timeout_sec,
+                    options=options,
                 )
             except ProviderError:
                 raise
@@ -124,8 +127,28 @@ class OllamaProvider:
             latency_ms=round((time.monotonic() - t0) * 1000.0, 2),
             attempts=attempts,
             target_node=res.target_node,
-            details={"router_status": res.status, **(res.details or {}), "temperature_applied": False},
+            details={
+                "router_status": res.status,
+                **(res.details or {}),
+                "temperature_applied": True,
+                "sampling_options": options,
+            },
         )
+
+    @staticmethod
+    def sampling_options(temperature: float) -> Dict[str, Any]:
+        """Ollama `options` for one call: the requested temperature, plus a fixed seed when
+        QF_OLLAMA_SEED is set (reproducible benchmark runs). Before v3.6.4 neither reached
+        Ollama, so every role, including the 0.0 auditor and verifier, sampled at Ollama's
+        default temperature."""
+        options: Dict[str, Any] = {"temperature": float(temperature)}
+        seed = os.environ.get("QF_OLLAMA_SEED", "").strip()
+        if seed:
+            try:
+                options["seed"] = int(seed)
+            except ValueError as exc:
+                raise ValueError(f"QF_OLLAMA_SEED must be an integer, got {seed!r}") from exc
+        return options
 
     async def health_check(self) -> ProviderHealth:
         """Healthy if any mesh node reports ollama healthy, else probe loopback directly."""
