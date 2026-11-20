@@ -1,0 +1,83 @@
+{
+  "backend": "ibm_kingston",
+  "boundary": "Agreement with IBM's API record as retrieved by this verifier; NOT proof of hardware origin.",
+  "comparison": {
+    "all_match": true,
+    "checks": {
+      "backend": true,
+      "counts": true,
+      "isa_circuit_sha256": true,
+      "job_id": true,
+      "measurement_digest": true
+    },
+    "reference_record": "/home/quant/qf-research/ibm-qaoa-ghz-kingston-20261104T211541Z/raw_acquisition.json"
+  },
+  "counts": {
+    "ghz_xxx": [
+      273,
+      10,
+      8,
+      223,
+      9,
+      247,
+      246,
+      8
+    ],
+    "ghz_xyy": [
+      17,
+      238,
+      244,
+      8,
+      253,
+      16,
+      7,
+      241
+    ],
+    "ghz_yxy": [
+      13,
+      248,
+      235,
+      8,
+      236,
+      10,
+      8,
+      266
+    ],
+    "ghz_yyx": [
+      17,
+      250,
+      233,
+      6,
+      250,
+      7,
+      8,
+      253
+    ],
+    "ghz_zzz": [
+      517,
+      6,
+      2,
+      4,
+      5,
+      12,
+      6,
+      472
+    ]
+  },
+  "isa_circuit_sha256": [
+    "aec1b60c5812dca11d4ea9dc716266edbf5ccd3a7c8cfff25a51084ebdfc6795",
+    "a5a66a4d02e70c466bc43fb23161aee135db9efa5e583cb5c35ca97ccef6784c",
+    "a84d030deb94e24dad99d385564468c94e24f18bc3f01b04bb29dc8cbb007f93",
+    "1bab147417c697c71888560699e6b8909509d57a78765d37f75638616840abf5",
+    "e2ed469940d241863703b2603cd0a9e8fb8dab4308886f509c9daf24d15ad1b2"
+  ],
+  "job_id": "dblq0mhkbkrc73co7dqg",
+  "job_status": "DONE",
+  "measurement_digest_sha256": "989e851f507b95d9036b0065d187187b9ada02d84b4e569a47241fe5b7867955",
+  "metrics": {
+    "correlation_bps": 9438,
+    "shots_per_circuit": 1024,
+    "witness_ucb_bps": -4357
+  },
+  "source": "ibm_live_read_only"
+}
