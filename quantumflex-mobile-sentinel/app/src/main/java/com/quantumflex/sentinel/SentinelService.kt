@@ -46,6 +46,9 @@ class SentinelService : Service() {
         NativeBridge.initialize()
 
         Thread {
+            // Real state check first: records only if the operator key changed or
+            // vanished since the last observation. Routine starts add nothing.
+            SecurityEventRecorder.observeOperatorKey(this)
             runPhase61HardeningSuite()
         }.start()
     }
@@ -240,6 +243,7 @@ class SentinelService : Service() {
                 signatureDerHex = checkpoint.signatureDerHex
             )
             Log.i(TAG, "[QETA] Checkpoint Dispatch Result: status=${dispatchRes.status}, http=${dispatchRes.httpCode}, decision=${dispatchRes.decision}, witness_ts=${dispatchRes.witnessTimestamp}")
+            SecurityEventRecorder.recordWitnessDispatch(this, dispatchRes)
 
             val verifyRes = MeshClient.verifyAuditCheckpointWithWitness(
                 nodeId = "pixel-11-pro",
@@ -247,6 +251,7 @@ class SentinelService : Service() {
                 headHash = checkpoint.headHash
             )
             Log.i(TAG, "[QETA] Witness Verification Result: status=${verifyRes.status}, valid=${verifyRes.isValid}, decision=${verifyRes.decision}, reason=${verifyRes.reason}")
+            SecurityEventRecorder.recordWitnessVerify(this, verifyRes, checkpoint.sequence)
         } else {
             Log.w(TAG, "[QETA] No audit records present to checkpoint")
         }

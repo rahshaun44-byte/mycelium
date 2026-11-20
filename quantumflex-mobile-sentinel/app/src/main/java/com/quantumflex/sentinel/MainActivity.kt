@@ -169,7 +169,13 @@ class MainActivity : Activity() {
 
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val url = request?.url?.toString()
-                    return !isTrustedUrl(url)
+                    val blocked = !isTrustedUrl(url)
+                    if (blocked) {
+                        SecurityEventRecorder.recordUntrusted(this@MainActivity,
+                            SecurityEventRecorder.WEBVIEW_NAVIGATION_BLOCKED, InvariantDecision.DENY,
+                            "host" to (request?.url?.host ?: "none"))
+                    }
+                    return blocked
                 }
 
                 override fun shouldInterceptRequest(
@@ -188,10 +194,16 @@ class MainActivity : Activity() {
                     if (request == null) return
                     val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
                     if (!wantsAudio) {
+                        SecurityEventRecorder.recordUntrusted(this@MainActivity,
+                            SecurityEventRecorder.WEBVIEW_PERMISSION_DENIED, InvariantDecision.DENY,
+                            "resource" to (request.resources.firstOrNull()?.substringAfterLast('.') ?: "none"))
                         request.deny()
                         return
                     }
                     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        SecurityEventRecorder.recordUntrusted(this@MainActivity,
+                            SecurityEventRecorder.WEBVIEW_MIC_GRANTED, InvariantDecision.ALLOW,
+                            "origin" to (request.origin?.host ?: "none"))
                         request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                     } else {
                         pendingAudioPermissionRequest?.deny()
@@ -310,6 +322,9 @@ class MainActivity : Activity() {
         Thread {
             val enrollJson = HardwareAdapter.enrollWithChallenge(this, challengeHex)
             val err = enrollJson.optString("error", "")
+            // Enrollment deletes and regenerates the operator key: always on the record,
+            // and before the service starts so its key check sees an updated baseline.
+            SecurityEventRecorder.recordEnrollment(this, err)
             startForegroundService(Intent(this, SentinelService::class.java))
             runOnUiThread {
                 if (err.isNotEmpty()) {
@@ -344,8 +359,12 @@ class MainActivity : Activity() {
             pendingAudioPermissionRequest = null
             if (req != null) {
                 if (granted) {
+                    SecurityEventRecorder.record(this, SecurityEventRecorder.WEBVIEW_MIC_GRANTED,
+                        InvariantDecision.ALLOW, "origin" to (req.origin?.host ?: "none"), "via" to "user_prompt")
                     req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
                 } else {
+                    SecurityEventRecorder.record(this, SecurityEventRecorder.WEBVIEW_MIC_DENIED,
+                        InvariantDecision.DENY, "origin" to (req.origin?.host ?: "none"), "via" to "user_prompt")
                     req.deny()
                 }
             }
@@ -450,21 +469,36 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun sign(message: String): String {
             val obj = JSONObject()
+            val ctx = this@MainActivity
+            val msgDigest = SecurityEventRecorder.digest16(message)
             if (!trustedOriginLoaded) {
+                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_UNTRUSTED_ORIGIN,
+                    InvariantDecision.DENY, "msg" to msgDigest)
                 obj.put("error", "untrusted WebView origin")
                 return obj.toString()
             }
             if (!HardwareAdapter.isKeyEnrolled()) {
+                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_NOT_ENROLLED,
+                    InvariantDecision.DENY, "msg" to msgDigest)
                 obj.put("error", "operator key not enrolled")
                 return obj.toString()
             }
             return try {
                 val sig = HardwareAdapter.signMessageBase64(message)
+                // Fail closed: an operator-key signature leaves the device only once
+                // its use is on the production ledger.
+                if (!SecurityEventRecorder.record(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN,
+                        InvariantDecision.ALLOW, "msg" to msgDigest)) {
+                    obj.put("error", "audit ledger unavailable; signature withheld")
+                    return obj.toString()
+                }
                 obj.put("deviceId", "pixel-11-pro")
                 obj.put("keyAlias", HardwareAdapter.KEY_ALIAS)
                 obj.put("signature", sig)
                 obj.toString()
             } catch (e: Exception) {
+                SecurityEventRecorder.recordUntrusted(ctx, SecurityEventRecorder.OPERATOR_KEY_SIGN_FAILED,
+                    InvariantDecision.DENY, "msg" to msgDigest)
                 obj.put("error", "signing failed: ${e.message}")
                 obj.toString()
             }
