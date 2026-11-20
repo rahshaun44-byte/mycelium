@@ -144,10 +144,14 @@ def evaluate_operation_authorization(
     provenance_mismatch: bool = False,
     evidence_hash: Optional[str] = None,
     privacy_optout: bool = False,
+    audit_admit: bool = True,
 ) -> Tuple[bool, str, Dict[str, Any]]:
     """
     Complete enforcement of QF-LEGAL-001 Authorized Operation Invariant.
     Returns (allowed: bool, decision: str, record: dict).
+
+    Every denial is audited. `audit_admit=False` skips only the ADMIT row, for high-frequency
+    telemetry (the Pixel beacon) where an ADMIT per beat would flood qf_governance_audit.
     """
     now_utc = datetime.now(timezone.utc)
 
@@ -311,6 +315,8 @@ def evaluate_operation_authorization(
         return False, "DENY: Unverified provenance", auth_record
 
     # All 7 conditions satisfied
+    if not audit_admit:
+        return True, "ADMIT", auth_record
     record_governance_audit(
         event_type="PRIVILEGED_OPERATION_ADMITTED",
         node_id=node_id,

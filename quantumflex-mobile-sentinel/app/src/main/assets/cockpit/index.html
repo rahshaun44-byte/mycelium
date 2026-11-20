@@ -25,9 +25,13 @@
         </div>
       </div>
       <div class="top-actions" style="display:flex; align-items:center; gap:8px;">
-        <div id="streamStatusBadge" class="operator-badge" role="status" aria-live="polite" style="font-size:0.65rem; padding:3px 6px;">
+        <div id="streamStatusBadge" class="operator-badge" role="status" aria-live="polite" title="Cockpit stream (SSE) connection only. Not telemetry." style="font-size:0.65rem; padding:3px 6px;">
           <span id="streamDot" style="color:var(--status-green); font-size:0.7rem;" aria-hidden="true">●</span>
           <span id="streamStatusText">LIVE</span>
+        </div>
+        <div id="beaconStatusBadge" class="operator-badge" role="status" aria-live="polite" title="Telemetry beacon: waiting for server status" style="font-size:0.65rem; padding:3px 6px;">
+          <span id="beaconDot" style="color:var(--text-dim); font-size:0.7rem;" aria-hidden="true">●</span>
+          <span id="beaconStatusText">BEACON ?</span>
         </div>
         <span class="operator-badge">CHIEF ARCHITECT</span>
         <button type="button" id="btnPwaInstall" class="btn-pwa-install" onclick="installPWA()" style="display:none;" aria-label="Install QuantumFlex app">
@@ -316,5 +320,6 @@ Ready for input.
 
   <script src="qf_timing.js"></script>
   <script src="app.js"></script>
+  <script src="qf_beacon.js"></script>
 </body>
 </html>

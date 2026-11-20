@@ -40,6 +40,18 @@ def auth_fixture(tmp_path, monkeypatch):
     device_id = "qfx-pixel-operator"
     (keys_dir / f"{device_id}.pem").write_bytes(operator_pubkey_pem)
 
+    # Authentication (the property under test) comes first; past it, the route checks an
+    # explicit grant. Grant draft:discard to this enrolled test device only.
+    policy_calls = []
+
+    def evaluate(node_id, operation, **kwargs):
+        policy_calls.append((node_id, operation))
+        if node_id == device_id and operation == "draft:discard":
+            return True, "ADMIT", {"owner_id": "test-owner"}
+        return False, "DENY: Unauthorized operation", {}
+
+    monkeypatch.setattr(bot_server, "evaluate_operation_authorization", evaluate)
+
     client = TestClient(bot_server.app)
 
     return {
@@ -47,7 +59,19 @@ def auth_fixture(tmp_path, monkeypatch):
         "keys_dir": keys_dir,
         "device_id": device_id,
         "operator_privkey": operator_privkey,
+        "policy_calls": policy_calls,
     }
+
+
+UNAUTHENTICATED_DETAIL = "A valid signed device request is required."
+
+
+def assert_unauthenticated(res, auth_fixture=None):
+    """Rejected at the signature gate: 401, and the grant check is never reached."""
+    assert res.status_code == 401, (res.status_code, res.text)
+    assert res.json()["detail"] == UNAUTHENTICATED_DETAIL
+    if auth_fixture is not None:
+        assert auth_fixture["policy_calls"] == [], "an unauthenticated request reached the grant check"
 
 
 def make_signed_headers(device_id: str, privkey, method: str, path: str, body: bytes,
@@ -73,8 +97,7 @@ def test_1_unsigned_request_cannot_perform_mutation(auth_fixture):
     """Property 1: An unsigned request receives 403 Forbidden."""
     client = auth_fixture["client"]
     res = client.post(MUTATING_PATH, json={})
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_2_invalid_signature_is_rejected(auth_fixture):
@@ -90,8 +113,7 @@ def test_2_invalid_signature_is_rejected(auth_fixture):
     headers["x-qf-signature"] = base64.b64encode(corrupted_sig).decode("ascii")
 
     res = client.post(MUTATING_PATH, json={}, headers=headers)
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_3_modified_body_is_rejected(auth_fixture):
@@ -106,8 +128,7 @@ def test_3_modified_body_is_rejected(auth_fixture):
     headers = make_signed_headers(device_id, privkey, "POST", MUTATING_PATH, original_body)
     # Send tampered body with original headers
     res = client.post(MUTATING_PATH, content=tampered_body, headers=headers)
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_4_replayed_request_is_rejected(auth_fixture):
@@ -124,8 +145,8 @@ def test_4_replayed_request_is_rejected(auth_fixture):
 
     # Replay identical request with identical nonce
     res2 = client.post(MUTATING_PATH, content=b"{}", headers=headers)
-    assert res2.status_code == 403, f"Replayed request must be rejected with 403, got {res2.status_code}"
-    assert "SECURITY LOCKOUT" in res2.json()["detail"]
+    assert res2.status_code == 401, f"Replayed request must be rejected with 401, got {res2.status_code}"
+    assert res2.json()["detail"] == UNAUTHENTICATED_DETAIL
 
 
 def test_5_expired_request_is_rejected(auth_fixture):
@@ -139,8 +160,7 @@ def test_5_expired_request_is_rejected(auth_fixture):
     headers = make_signed_headers(device_id, privkey, "POST", MUTATING_PATH, b"{}", timestamp=stale_ts)
 
     res = client.post(MUTATING_PATH, content=b"{}", headers=headers)
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_6_unenrolled_device_is_rejected(auth_fixture):
@@ -152,8 +172,7 @@ def test_6_unenrolled_device_is_rejected(auth_fixture):
     headers = make_signed_headers(rogue_device_id, rogue_privkey, "POST", MUTATING_PATH, b"{}")
 
     res = client.post(MUTATING_PATH, content=b"{}", headers=headers)
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_7_valid_authorized_request_succeeds(auth_fixture):
@@ -182,8 +201,7 @@ def test_8_unavailable_keys_directory_fails_closed(auth_fixture, monkeypatch):
     monkeypatch.setenv("QF_DEVICE_KEYS_DIR", "/tmp/nonexistent_keys_dir_qf_99999")
 
     res = client.post(MUTATING_PATH, content=b"{}", headers=headers)
-    assert res.status_code == 403
-    assert "SECURITY LOCKOUT" in res.json()["detail"]
+    assert_unauthenticated(res, auth_fixture)
 
 
 def test_9_concurrent_nonce_replay_race_condition(auth_fixture):
@@ -204,9 +222,9 @@ def test_9_concurrent_nonce_replay_race_condition(auth_fixture):
     # Exactly one request must pass the gate (yielding 404 for nonexistent draft)
     # The remaining 9 must be rejected with 403 Forbidden
     success_count = results.count(404)
-    denied_count = results.count(403)
+    denied_count = results.count(401)  # rejected at the signature gate: nonce already consumed
     assert success_count == 1, f"Expected exactly 1 request to pass, but {success_count} passed: {results}"
-    assert denied_count == 9, f"Expected exactly 9 requests to be rejected with 403, but {denied_count} were: {results}"
+    assert denied_count == 9, f"Expected exactly 9 requests to be rejected with 401, but {denied_count} were: {results}"
 
 
 def test_10_restart_persistence_preserves_nonce_rejection(auth_fixture):
@@ -229,6 +247,6 @@ def test_10_restart_persistence_preserves_nonce_rejection(auth_fixture):
 
     # Replayed presentation must still be rejected from the SQLite persistent journal
     res2 = new_client.post(MUTATING_PATH, content=b"{}", headers=headers)
-    assert res2.status_code == 403
-    assert "SECURITY LOCKOUT" in res2.json()["detail"]
+    assert res2.status_code == 401
+    assert res2.json()["detail"] == UNAUTHENTICATED_DETAIL
 

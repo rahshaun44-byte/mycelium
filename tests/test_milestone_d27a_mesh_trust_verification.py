@@ -62,8 +62,8 @@ def test_d27a_1_pavilion_isolation_and_least_privilege(tmp_path, monkeypatch):
         json={"action": "discard"},
         headers={"x-qf-device": "qfx-pavilion"}
     )
-    assert res_unsigned.status_code == 403
-    assert "SECURITY LOCKOUT" in res_unsigned.json()["detail"]
+    assert res_unsigned.status_code == 401  # rejected at the signature gate
+    assert res_unsigned.json()["detail"] == "A valid signed device request is required."
 
     # Attempt 2: Forged key claiming to be Pavilion
     pav_rogue_key = ec.generate_private_key(ec.SECP256R1())
@@ -82,8 +82,8 @@ def test_d27a_1_pavilion_isolation_and_least_privilege(tmp_path, monkeypatch):
     }
 
     res_signed = client.post("/api/drafts/test_draft/discard", content=body, headers=signed_headers)
-    assert res_signed.status_code == 403
-    assert "SECURITY LOCKOUT" in res_signed.json()["detail"]
+    assert res_signed.status_code == 401  # rejected at the signature gate
+    assert res_signed.json()["detail"] == "A valid signed device request is required."
 
 
 # ═════════════════════════════════════════════════════════════════════════════

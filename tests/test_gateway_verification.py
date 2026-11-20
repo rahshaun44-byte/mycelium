@@ -15,7 +15,15 @@ def is_gateway_reachable():
     except Exception:
         return False
 
-@pytest.mark.skipif(not is_gateway_reachable(), reason="Remote gateway endpoint unreachable")
+# This test POSTs to a running api-node, which persists telemetry and appends a
+# TELEMETRY_ACCEPTED row to the live qf_governance_audit table. It must never run by accident
+# just because the production gateway happens to be up: opt in with QF_LIVE_GATEWAY_TESTS=1
+# (ideally with GATEWAY_URL pointed at a non-production instance).
+LIVE_OPT_IN = os.environ.get("QF_LIVE_GATEWAY_TESTS") == "1"
+
+
+@pytest.mark.skipif(not LIVE_OPT_IN, reason="writes to the live gateway; set QF_LIVE_GATEWAY_TESTS=1 to run")
+@pytest.mark.skipif(LIVE_OPT_IN and not is_gateway_reachable(), reason="Remote gateway endpoint unreachable")
 def test_gateway():
     print("[*] Testing Layer 2 / Layer 3 Ingestion Gateway Verification Pipeline...")
 

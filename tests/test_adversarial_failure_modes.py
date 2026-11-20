@@ -125,9 +125,21 @@ def test_bot_server_approval_unauthenticated(monkeypatch, tmp_path):
         {"x-forwarded-for": "100.108.225.93", "x-device-model": "Pixel 11 Pro",
          "x-device-serial": "65290DLKX002JD", "x-operator-id": "chief_architect_pixel11pro"},
     ]
+    # Past the signature gate the route checks an explicit grant; grant draft:approve to the
+    # Pixel only, so this test never depends on the live authorization table.
+    policy_calls = []
+
+    def evaluate(node_id, operation, **kwargs):
+        policy_calls.append((node_id, operation))
+        allowed = node_id == "qfx-pixel" and operation == "draft:approve"
+        return (True, "ADMIT", {"owner_id": "test-owner"}) if allowed else (False, "DENY", {})
+
+    monkeypatch.setattr(bot_server, "evaluate_operation_authorization", evaluate)
+
     for headers in denied:
         res = client.post(path, content=b"{}", headers={"content-type": "application/json", **headers})
-        assert res.status_code == 403, f"Expected 403 for {headers}, got {res.status_code}"
+        assert res.status_code == 401, f"Expected 401 for {headers}, got {res.status_code}"
+    assert policy_calls == [], "an unsigned request reached the grant check"
 
     key = ec.generate_private_key(ec.SECP256R1())
     (tmp_path / "pixel-11-pro.pem").write_bytes(key.public_key().public_bytes(
@@ -138,6 +150,7 @@ def test_bot_server_approval_unauthenticated(monkeypatch, tmp_path):
         "content-type": "application/json", "x-qf-device": "pixel-11-pro", "x-qf-timestamp": ts,
         "x-qf-nonce": nonce, "x-qf-signature": base64.b64encode(sig).decode()})
     assert res.status_code == 404, f"Signed request should pass the gate (unknown draft -> 404), got {res.status_code}"
+    assert policy_calls == [("qfx-pixel", "draft:approve")]
 
 
 # ------------------------------------------------------------------------------

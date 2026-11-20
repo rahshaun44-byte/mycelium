@@ -885,7 +885,7 @@ function connectSseStream() {
 
     sseSource.addEventListener('heartbeat', (e) => {
       isSseConnected = true;
-      updateConnectionIndicator('live', 'Heartbeat nominal');
+      updateConnectionIndicator('live', 'Stream alive (not telemetry)');
     });
 
     sseSource.addEventListener('telemetry', (e) => {
