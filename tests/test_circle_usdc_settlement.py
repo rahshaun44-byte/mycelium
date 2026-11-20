@@ -4,10 +4,17 @@ Test Suite: Real Verification Connecting Circle USDC Settlement Engine
 to Actual Physical IBM Quantum Evidence Records.
 
 Ground Truth Evaluated:
-1. ibm_fez Bell state run (job db8r00tckpjs73b1i2b0, 92.58% correlation) -> SETTLED
+1. ibm_fez Bell state run (job db8r00tckpjs73b1i2b0, Bell population (00+11)/256 = 92.58%) -> SETTLED
 2. ibm_kingston GHZ witness run (job db8nsvob3g5c73egl760, witness UCB +0.0322 >= 0) -> REJECTED (Fail-Closed)
 3. Zero secret entropy invariant enforced (0.0 bits)
-4. ibm_marrakesh Physical 3Q GHZ run (job db97j9s24mrc7383jm50, Entry #38 from evidence ledger, 93.07% fidelity) -> SETTLED
+4. ibm_marrakesh Physical 3Q GHZ run (job db97j9s24mrc7383jm50, Entry #38 from evidence ledger,
+   GHZ population (000+111)/1024 = 93.07%) -> SETTLED
+
+Label note (QF-PROV-01, 2026-11-19): the Fez and Marrakesh values are measurement POPULATIONS from a
+single Z-basis circuit, not state fidelities or CHSH-type correlations. The ">= 85%" threshold below is
+applied to that population. The ledger field `bell_correlation` holds the same population (see
+tests/fixtures/evidence_ledger.ERRATA.md). Counts for all of these jobs were re-retrieved from IBM and
+match (docs/evidence/qf_prov_01/ on branch qf-prov-01).
 """
 
 import sys
@@ -52,7 +59,7 @@ def run_real_verification():
 
     res_fez = settler.execute_micro_settlement(test_recipient, "25.00", proof_fez)
     print(f"  ↳ Proof Digest: {block_hash[:16]}...")
-    print(f"  ↳ Bell Correlation: 92.58% (Threshold: >= 85.0%)")
+    print(f"  ↳ Bell population (00+11)/N: 92.58% (Threshold: >= 85.0%)")
     print(f"  ↳ Settlement Status: {res_fez.get('status')}")
     assert res_fez.get("status") == "PROOF_VERIFIED_DRY_RUN", "Case 1 failed"
     assert res_fez["submitted"] is False
@@ -151,7 +158,7 @@ def run_real_verification():
 
     res_marrakesh = settler.execute_micro_settlement(test_recipient, "20.00", proof_marrakesh)
     print(f"  ↳ Proof Digest: {block_hash_38[:16]}...")
-    print(f"  ↳ GHZ Fidelity: {entry_38['bell_correlation'] * 100:.2f}% (Threshold: >= 85.0%)")
+    print(f"  ↳ GHZ population (000+111)/N: {entry_38['bell_correlation'] * 100:.2f}% (Threshold: >= 85.0%)")
     print(f"  ↳ Settlement Status: {res_marrakesh.get('status')}")
     assert res_marrakesh.get("status") == "PROOF_VERIFIED_DRY_RUN", "Case 4 failed"
     assert res_marrakesh["submitted"] is False
@@ -186,7 +193,7 @@ def run_real_verification():
 
         res_fez_live = settler.execute_micro_settlement(test_recipient, "25.00", proof_fez_live)
         print(f"  ↳ Proof Digest: {block_hash_41[:16]}...")
-        print(f"  ↳ Bell Correlation: {entry_41['bell_correlation'] * 100:.2f}% (Threshold: >= 85.0%)")
+        print(f"  ↳ Bell population (00+11)/N: {entry_41['bell_correlation'] * 100:.2f}% (Threshold: >= 85.0%)")
         print(f"  ↳ Settlement Status: {res_fez_live.get('status')}")
         assert res_fez_live.get("status") == "PROOF_VERIFIED_DRY_RUN", "Case 5 failed"
         assert res_fez_live["submitted"] is False

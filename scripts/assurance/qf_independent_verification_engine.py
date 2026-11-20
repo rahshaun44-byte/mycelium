@@ -18,6 +18,7 @@ Key Specifications:
 Usage:
   python3 scripts/assurance/qf_independent_verification_engine.py --self-test
   python3 scripts/assurance/qf_independent_verification_engine.py --verify-all-production
+  python3 scripts/assurance/qf_independent_verification_engine.py --verify-plane public --public-key release/release_signing_key.pub
   python3 scripts/assurance/qf_independent_verification_engine.py --generate-proof artifacts/qf_admission_receipt_v1.json
   python3 scripts/assurance/qf_independent_verification_engine.py --verify-proof artifacts/qf_admission_receipt_v1.qfproof.json
 """
@@ -35,6 +36,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
+_REPO_ROOT = ROOT_DIR  # import root for `src`; unlike ROOT_DIR, never retargeted by tests
 PROD_MANIFEST_PATH = ROOT_DIR / "artifacts" / "qf_production_01_manifest.json"
 
 
@@ -295,6 +297,160 @@ def generate_proof_bundle(target_rel_path: str, out_path: Optional[Path] = None)
     return out_path
 
 
+_SIGNATURE_PLACEHOLDERS = ("PENDING", "SEALING_IN_PROGRESS")
+
+
+def verify_manifest_seal(
+    manifest: Dict[str, Any],
+    signature_b64: Optional[str],
+    claimed_fingerprint: Optional[str],
+    *,
+    require_fingerprint: bool = True,
+    public_key_path: Optional[Path] = None,
+    expected_fingerprint: Optional[str] = None,
+) -> Tuple[bool, str]:
+    """Verifies the Ed25519 production seal over a manifest. Fails closed; never raises.
+
+    The signed bytes are canonical_json_bytes(manifest with production_signature set to
+    "SEALING_IN_PROGRESS"), matching the production ceremony. The trusted key is
+    `public_key_path` or src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH, read at call time.
+    `expected_fingerprint` pins the key's raw-bytes SHA-256 independently of the manifest, so a
+    swapped key plus a re-signed manifest (self-consistent) is still rejected.
+    """
+    if expected_fingerprint is not None:
+        exp = str(expected_fingerprint).strip().lower()
+        if len(exp) != 64 or any(c not in "0123456789abcdef" for c in exp):
+            return False, "expected key fingerprint must be 64 hex characters (SHA-256 of raw Ed25519 key)"
+    # Run as a script, sys.path[0] is scripts/assurance; make the repo's `src` package importable.
+    if str(_REPO_ROOT) not in sys.path:
+        sys.path.insert(0, str(_REPO_ROOT))
+    import src.admission_receipt as receipt
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    if not signature_b64 or signature_b64 in _SIGNATURE_PLACEHOLDERS:
+        return False, "production_signature is missing or a placeholder"
+    if require_fingerprint and not claimed_fingerprint:
+        return False, "public_key_fingerprint_sha256 is missing from the manifest"
+
+    key_path = Path(public_key_path) if public_key_path is not None else receipt.DEFAULT_PUBLIC_KEY_PATH
+    try:
+        pub = serialization.load_pem_public_key(Path(key_path).read_bytes())
+    except Exception as exc:  # noqa: BLE001 - fail closed on any key problem
+        return False, f"trusted public key unavailable at {key_path}: {type(exc).__name__}"
+    if not isinstance(pub, Ed25519PublicKey):
+        return False, f"trusted public key at {key_path} is not Ed25519"
+
+    raw_pub = pub.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
+    pub_fp = hashlib.sha256(raw_pub).hexdigest()
+    if expected_fingerprint is not None and pub_fp != str(expected_fingerprint).strip().lower():
+        return False, f"trusted key fingerprint {pub_fp} does not match pinned {expected_fingerprint}"
+    if claimed_fingerprint and pub_fp.lower() != str(claimed_fingerprint).lower():
+        return False, f"public key substitution detected (disk {pub_fp}, claimed {claimed_fingerprint})"
+
+    unsigned = dict(manifest)
+    unsigned["production_signature"] = "SEALING_IN_PROGRESS"
+    try:
+        pub.verify(base64.b64decode(signature_b64, validate=True), receipt.canonical_json_bytes(unsigned))
+    except Exception as exc:  # noqa: BLE001 - InvalidSignature, binascii.Error, ...
+        return False, f"Ed25519 manifest signature verification failed: {type(exc).__name__}"
+    return True, f"Ed25519 seal valid (key fingerprint {pub_fp})"
+
+
+# Sovereign (private) plane: kept out of git since f913aa0. Must match PRIVATE_PATHS in
+# scripts/check_private_paths_untracked.sh (enforced by tests/test_ive_plane_verification.py).
+SOVEREIGN_PATH_PREFIXES = (
+    "mcp_layer/qf_bot/",
+    "modelfiles/",
+    "models/",
+)
+PLANES = ("public", "sovereign")
+
+
+def classify_plane(rel_path: str) -> str:
+    """Returns 'sovereign' for private-plane artifacts, otherwise 'public'."""
+    return "sovereign" if rel_path.startswith(SOVEREIGN_PATH_PREFIXES) else "public"
+
+
+def verify_production_plane(
+    plane: str,
+    public_key_path: Optional[Path] = None,
+    expected_fingerprint: Optional[str] = None,
+) -> bool:
+    """Verifies one plane of the sealed production manifest without needing the other plane's files.
+
+    Artifacts in `plane` are hashed from disk. Artifacts in the other plane contribute their
+    manifest-declared `path:sha256` leaf (not checked on disk). The RFC 6962 root is recomputed
+    over all leaves and must equal the sealed root, and the Ed25519 seal must verify, so the
+    other plane's declared digests are bound by the signature.
+    """
+    if plane not in PLANES:
+        print(f"[-] Unknown plane '{plane}'; expected one of {PLANES}.")
+        return False
+    if not PROD_MANIFEST_PATH.is_file():
+        print(f"[-] Production manifest missing: {PROD_MANIFEST_PATH}")
+        return False
+
+    manifest = json.loads(PROD_MANIFEST_PATH.read_text(encoding="utf-8"))
+    inv = manifest.get("artifact_inventory", {})
+    claimed_root = inv.get("merkle_root_sha256") or ""
+    artifacts_map = inv.get("artifacts", {})
+
+    print("=" * 65)
+    print(f"  QUANTUMFLEX IVE: PRODUCTION PLANE VERIFICATION ({plane.upper()})")
+    print("=" * 65)
+    print(f"  Target Root: {claimed_root}")
+
+    leaves: List[bytes] = []
+    on_disk, declared = 0, 0
+    for rel_path, expected_hash in artifacts_map.items():
+        if classify_plane(rel_path) == plane:
+            path = ROOT_DIR / rel_path
+            if not path.is_file():
+                print(f"[-] Missing {plane}-plane artifact on disk: {rel_path}")
+                return False
+            actual_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+            if actual_hash.lower() != str(expected_hash).lower():
+                print(f"[-] Digest mismatch for {rel_path}: {actual_hash} != {expected_hash}")
+                return False
+            leaves.append(f"{rel_path}:{actual_hash}".encode("utf-8"))
+            on_disk += 1
+        else:
+            leaves.append(f"{rel_path}:{expected_hash}".encode("utf-8"))
+            declared += 1
+
+    if on_disk == 0:
+        print(f"[-] Manifest contains no {plane}-plane artifacts; nothing verified.")
+        return False
+
+    tree = RFC6962MerkleTree(leaves)
+    if tree.root_hex.lower() != claimed_root.lower():
+        print(f"[-] Merkle root mismatch! Recomputed: {tree.root_hex}, Claimed: {claimed_root}")
+        return False
+
+    if manifest.get("sealed") is not True:
+        print("[-] Production manifest is not sealed; refusing to report a plane match.")
+        return False
+    ok, msg = verify_manifest_seal(
+        manifest,
+        manifest.get("production_signature"),
+        manifest.get("public_key_fingerprint_sha256"),
+        require_fingerprint=True,
+        public_key_path=public_key_path,
+        expected_fingerprint=expected_fingerprint,
+    )
+    if not ok:
+        print(f"[-] {msg}")
+        return False
+
+    print(f"[+] {on_disk} {plane}-plane artifacts match SHA-256 digests on disk.")
+    print(f"[+] {declared} other-plane artifacts: manifest-declared digests only (NOT checked on disk).")
+    print(f"[+] Recomputed RFC 6962 Merkle root: {tree.root_hex}")
+    print(f"[+] {msg}")
+    print(f"[+] {plane.upper()} PLANE MATCHES SIGNED PRODUCTION SEAL.")
+    return True
+
+
 def verify_proof_bundle(bundle_path: Path, artifact_path: Optional[Path] = None) -> bool:
     """Verifies a standalone .qfproof.json bundle independently."""
     if not bundle_path.is_file():
@@ -337,38 +493,21 @@ def verify_proof_bundle(bundle_path: Path, artifact_path: Optional[Path] = None)
     # Optional / embedded manifest signature verification
     manifest_binding = bundle.get("manifest_binding", {})
     if manifest_binding.get("sealed"):
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        from src.admission_receipt import DEFAULT_PUBLIC_KEY_PATH, canonical_json_bytes
-
         sig_b64 = manifest_binding.get("production_signature")
-        if not sig_b64 or sig_b64 in ("PENDING", "SEALING_IN_PROGRESS"):
+        if not sig_b64 or sig_b64 in _SIGNATURE_PLACEHOLDERS:
             print("[-] Manifest binding indicates sealed but production_signature is invalid.")
-            return False
-
-        # Load public key to verify (or use specified custom key)
-        pub_pem = DEFAULT_PUBLIC_KEY_PATH.read_bytes()
-        pub = serialization.load_pem_public_key(pub_pem)
-        raw_pub = pub.public_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PublicFormat.Raw,
-        )
-        pub_fp = hashlib.sha256(raw_pub).hexdigest()
-        claimed_fp = manifest_binding.get("public_key_fingerprint_sha256")
-        if claimed_fp and pub_fp.lower() != claimed_fp.lower():
-            print(f"[-] Public key substitution detected! Disk: {pub_fp}, Claimed: {claimed_fp}")
             return False
 
         if PROD_MANIFEST_PATH.is_file():
             prod_manifest = json.loads(PROD_MANIFEST_PATH.read_text(encoding="utf-8"))
-            verify_manifest = dict(prod_manifest)
-            verify_manifest["production_signature"] = "SEALING_IN_PROGRESS"
-            verify_bytes = canonical_json_bytes(verify_manifest)
-            sig_bytes = base64.b64decode(sig_b64)
-            try:
-                pub.verify(sig_bytes, verify_bytes)
-            except Exception as exc:
-                print(f"[-] Manifest signature verification failed against trusted public key: {exc}")
+            ok, msg = verify_manifest_seal(
+                prod_manifest,
+                sig_b64,
+                manifest_binding.get("public_key_fingerprint_sha256"),
+                require_fingerprint=False,  # bundle path: historical behaviour, fingerprint optional
+            )
+            if not ok:
+                print(f"[-] {msg}")
                 return False
 
     print(f"[+] PASS: Verified {rel_path}")
@@ -417,6 +556,21 @@ def verify_all_production_artifacts() -> bool:
 
     print(f"[+] All {len(leaves)} artifact leaves match SHA-256 digests.")
     print(f"[+] Recomputed RFC 6962 Merkle root: {tree.root_hex}")
+
+    # The root above is only as trustworthy as the manifest that claims it: verify the seal.
+    if manifest.get("sealed") is not True:
+        print("[-] Production manifest is not sealed; refusing to report a production match.")
+        return False
+    ok, msg = verify_manifest_seal(
+        manifest,
+        manifest.get("production_signature"),
+        manifest.get("public_key_fingerprint_sha256"),
+        require_fingerprint=True,
+    )
+    if not ok:
+        print(f"[-] {msg}")
+        return False
+    print(f"[+] {msg}")
     print(f"[+] 100% BIT-EXACT MATCH WITH SIGNED PRODUCTION SEAL.")
     return True
 
@@ -425,15 +579,24 @@ def verify_all_production_artifacts() -> bool:
 # Entry Point
 # ═════════════════════════════════════════════════════════════════════════════
 
-def main() -> int:
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="QuantumFlex Independent Verification Engine")
     parser.add_argument("--self-test", action="store_true", help="Run RFC 6962 reference test vectors")
     parser.add_argument("--verify-all-production", action="store_true", help="Verify all critical production artifacts")
+    parser.add_argument("--verify-plane", choices=PLANES,
+                        help="Verify one plane against the sealed manifest; the other plane's digests are "
+                             "taken from the manifest (signature-bound, not checked on disk)")
+    parser.add_argument("--public-key", metavar="PEM",
+                        help="Trusted Ed25519 release public key for --verify-plane "
+                             "(default: src.admission_receipt.DEFAULT_PUBLIC_KEY_PATH)")
+    parser.add_argument("--expect-key-fingerprint", metavar="SHA256",
+                        help="Pin the trusted key: SHA-256 of its raw Ed25519 bytes, checked independently "
+                             "of the manifest (for --verify-plane)")
     parser.add_argument("--generate-proof", metavar="REL_PATH", help="Generate standalone .qfproof.json for an artifact")
     parser.add_argument("--verify-proof", metavar="PROOF_FILE", help="Verify a standalone .qfproof.json bundle")
     parser.add_argument("--artifact", metavar="FILE", help="Optional path to artifact file if different from bundle target")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.self_test:
         ok = run_self_test()
@@ -441,6 +604,12 @@ def main() -> int:
 
     if args.verify_all_production:
         ok = verify_all_production_artifacts()
+        return 0 if ok else 1
+
+    if args.verify_plane:
+        key = Path(args.public_key) if args.public_key else None
+        ok = verify_production_plane(args.verify_plane, public_key_path=key,
+                                     expected_fingerprint=args.expect_key_fingerprint)
         return 0 if ok else 1
 
     if args.generate_proof:

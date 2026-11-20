@@ -39,6 +39,9 @@ jobs:
               exit 1
             fi
             echo "Credential hygiene check PASSED (Zero plaintext secrets detected)."
+      - run:
+          name: Enforce Private Path Isolation (sovereign plane must stay out of git)
+          command: bash scripts/check_private_paths_untracked.sh
 
   verify-ledger-determinism:
     docker:
@@ -150,6 +153,59 @@ jobs:
             python3 tests/test_circle_usdc_settlement.py
             pytest -v tests/test_circle_arc_settlement.py
 
+  verify-production-ive:
+    docker:
+      - image: cimg/python:3.12
+    working_directory: ~/repo
+    steps:
+      - checkout
+      - run:
+          name: IVE Public-Plane Production Verification (pinned release key)
+          # Operator-approved 2026-11-19. The 4 sovereign-plane artifacts (modelfiles/, models/,
+          # mcp_layer/qf_bot/) are deliberately not in git, so CI verifies the PUBLIC plane:
+          # 19 artifacts hashed on disk + the 4 sovereign digests as declared in the sealed manifest,
+          # RFC 6962 root recomputed and equal to the seal, Ed25519 signature verified.
+          # Key trust: release/release_signing_key.pub must ALSO match the fingerprint pinned below
+          # (independent of the manifest), so swapping key + manifest together fails.
+          # The sovereign plane is NOT verified here: run --verify-plane sovereign on qfx-yoga.
+          command: |
+            python -m pip install --upgrade pip cryptography==50.0.2
+            python3 scripts/assurance/qf_independent_verification_engine.py --self-test
+            python3 scripts/assurance/qf_independent_verification_engine.py \
+              --verify-plane public \
+              --public-key release/release_signing_key.pub \
+              --expect-key-fingerprint de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25
+            echo "NOTICE: Sovereign plane (4 private artifacts) NOT verified in CI; verify on qfx-yoga with --verify-plane sovereign."
+
+  test-foundry-contracts:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    steps:
+      - checkout
+      - run:
+          name: Install Foundry Toolchain
+          command: |
+            curl -L https://foundry.paradigm.xyz | bash
+            echo 'export PATH="$HOME/.foundry/bin:$PATH"' >> $BASH_ENV
+            source $BASH_ENV
+            # -i/--install pins the toolchain; --version only prints foundryup's own version
+            foundryup --install 1.8.5
+            forge --version
+            forge --version | grep -q "Version: 1.8.5"
+      - run:
+          name: Install Pinned Solidity Dependencies
+          # lib/ is gitignored and there are no submodules; pin to the versions used locally
+          command: |
+            forge install --no-git foundry-rs/forge-std@v1.9.5 OpenZeppelin/openzeppelin-contracts@v5.1.0
+            grep -q '"version": "1.9.5"' lib/forge-std/package.json
+            grep -q '"version": "5.1.0"' lib/openzeppelin-contracts/package.json
+      - run:
+          name: Build and Test Smart Contracts
+          command: |
+            forge build --sizes
+            forge test -v
+
 workflows:
   quantumflex-ci-governance:
     jobs:
@@ -159,9 +215,13 @@ workflows:
       - test-opa-mutation-engine
       - verify-mermin-bell
       - test-mobile-mesh
+      - verify-production-ive
+      - test-foundry-contracts
       - test-usdc-settlement-mock:
           requires:
             - verify-ledger-determinism
             - test-opa-mutation-engine
             - verify-mermin-bell
             - test-mobile-mesh
+            - verify-production-ive
+            - test-foundry-contracts

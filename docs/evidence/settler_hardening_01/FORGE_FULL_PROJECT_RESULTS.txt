@@ -1,0 +1,493 @@
+# commit: eba445d9b805ba58a37d93e0166d4c0b9b3a909e
+# cmd: forge test -vv (entire project)
+Compiling 60 files with Solc 0.8.24
+Solc 0.8.24 finished in 2.52s
+Compiler run successful!
+
+Ran 2 tests for test/solidity/PoC_EscrowAndDecimalInvariants.t.sol:PoC_EscrowAndDecimalInvariants
+[PASS] test_PoC_QuorumTOCTOUBypass() (gas: 284510)
+[PASS] test_PoC_USDC6DecimalRoundingInflationAttack() (gas: 681962)
+Suite result: ok. 2 passed; 0 failed; 0 skipped; finished in 554.11µs (243.48µs CPU time)
+
+Ran 5 tests for test/solidity/DeployQuantumFlexUSDCSettler.t.sol:DeployQuantumFlexUSDCSettlerTest
+[PASS] testArcMainnetDefault() (gas: 13908)
+[PASS] testArcTestnetDefault() (gas: 13886)
+[PASS] testBaseChainDefaults() (gas: 27438)
+[PASS] testUnrecognizedArcChainIdReverts() (gas: 8951)
+[PASS] testUnsupportedChainRevertsInsteadOfDefaultingToSepolia() (gas: 9027)
+Suite result: ok. 5 passed; 0 failed; 0 skipped; finished in 972.76µs (85.07µs CPU time)
+
+Ran 33 tests for test/solidity/QuantumFlexUSDCSettler_v2_1_Remediation.t.sol:QuantumFlexUSDCSettler_v2_1_RemediationTest
+[PASS] testBlockHash() (gas: 2362)
+[PASS] testPayload() (gas: 9873)
+[PASS] test_G3_CrossSponsor_PhysicalSolvencyGuaranteed() (gas: 951724)
+[PASS] test_G5_Adversarial_MalleableHighS_Reverts() (gas: 84810)
+[PASS] test_G5_Adversarial_ZeroSignaturesThreshold_Reverts() (gas: 58834)
+[PASS] test_G6_Adversarial_CrossChainReplay_Reverts() (gas: 336370)
+[PASS] test_G6_Adversarial_CrossContractReplay_Reverts() (gas: 3601991)
+[PASS] test_SEC01_EmergencyWithdraw_CanWithdrawOtherToken() (gas: 209581)
+[PASS] test_SEC01_EmergencyWithdraw_CannotWithdrawUSDC_Reverts() (gas: 92463)
+[PASS] test_SEC01_RefundEscrow_CannotRefundMoreThanDeposited_Reverts() (gas: 42521)
+[PASS] test_SEC01_RefundEscrow_DepositorCanReclaimUnspent() (gas: 140236)
+[PASS] test_SEC02_AddAndRemoveAttester() (gas: 215602)
+[PASS] test_SEC02_SetThreshold_BoundsCheck() (gas: 206616)
+[PASS] test_SEC02_Threshold2_DuplicateSignatures_Reverts() (gas: 482508)
+[PASS] test_SEC02_Threshold2_SingleSignature_Reverts() (gas: 208790)
+[PASS] test_SEC02_Threshold2_TwoSignatures_Succeeds() (gas: 882656)
+[PASS] test_SEC02_Threshold2_UnregisteredAttester_Reverts() (gas: 497518)
+[PASS] test_SEC03_Boundary_0_RevertsZeroAmount() (gas: 72168)
+[PASS] test_SEC03_Boundary_100_Succeeds2PercentFee() (gas: 485621)
+[PASS] test_SEC03_Boundary_100_ZeroFeeBps_Succeeds() (gas: 498584)
+[PASS] test_SEC03_Boundary_1_RevertsBelowMinimum() (gas: 72798)
+[PASS] test_SEC03_Boundary_2_RevertsBelowMinimum() (gas: 72861)
+[PASS] test_SEC03_Boundary_49_RevertsBelowMinimum() (gas: 72886)
+[PASS] test_SEC03_Boundary_50_RevertsBelowMinimum() (gas: 72855)
+[PASS] test_SEC03_Boundary_99_RevertsBelowMinimum() (gas: 72843)
+[PASS] test_SEC04_SetProtocolFee_ZeroTreasury_Reverts() (gas: 34752)
+[PASS] test_SEC05_SameBlockHash_DifferentJobId_Succeeds() (gas: 859958)
+[PASS] test_SEC05_SameBlockHash_SameJobId_Reverts() (gas: 492009)
+[PASS] test_SEC07_DefaultThreshold_Is8500() (gas: 18966)
+[PASS] test_SEC07_SetMinCorrelationBps_Above10000_Reverts() (gas: 34910)
+[PASS] test_SEC07_SetMinCorrelationBps_AboveFloor_Succeeds() (gas: 497592)
+[PASS] test_SEC07_SetMinCorrelationBps_BelowFloor_Reverts() (gas: 34944)
+[PASS] test_SEC07_SetMinCorrelationBps_NonOwner_Reverts() (gas: 34910)
+Suite result: ok. 33 passed; 0 failed; 0 skipped; finished in 13.76ms (31.16ms CPU time)
+
+Ran 27 tests for test/solidity/QuantumFlexUSDCSettler.t.sol:QuantumFlexUSDCSettlerTest
+[PASS] test_AlteredAmountAfterSigning_Reverts() (gas: 341861)
+[PASS] test_AttesterUnset_Reverts() (gas: 126217)
+[PASS] test_BelowThreshold_Reverts() (gas: 85907)
+[PASS] test_Expired_Reverts() (gas: 78698)
+[PASS] test_FabricatedProof9999_Reverts() (gas: 324616)
+[PASS] test_FeeSplit() (gas: 535152)
+[PASS] test_FezBell_Settles() (gas: 463115)
+[PASS] test_FreshDeploy_PaysNothing() (gas: 248581)
+[PASS] test_GoldenPhaseGhostSink_BlockCba94afe_SettlesAndRevertsOnMutation() (gas: 455035)
+[PASS] test_HighS_Reverts() (gas: 90433)
+[PASS] test_InsufficientEscrow_Reverts() (gas: 423814)
+[PASS] test_KingstonHeronR2_GHZAndQAOASettles() (gas: 448056)
+[PASS] test_Marrakesh3QGHZ_Settles() (gas: 448607)
+[PASS] test_OtherChain_Reverts() (gas: 343478)
+[PASS] test_OtherContract_Reverts() (gas: 560450)
+[PASS] test_OverCap_Reverts() (gas: 80768)
+[PASS] test_OwnerOnlySetters() (gas: 65688)
+[PASS] test_Paused_Reverts() (gas: 120557)
+[PASS] test_Replay_Reverts() (gas: 473601)
+[PASS] test_RevokeAttester_HaltSettlements() (gas: 147774)
+[PASS] test_RevokeAttester_NonOwner_Reverts() (gas: 34839)
+[PASS] test_SetAttester_RejectsOffCurve() (gas: 34783)
+[PASS] test_StrictNegativeWitness_Settles() (gas: 432077)
+[PASS] test_TamperedPayload_Reverts() (gas: 74830)
+[PASS] test_WrongKey_Reverts() (gas: 340398)
+[PASS] test_ZeroAmount_Reverts() (gas: 77897)
+[PASS] test_ZeroRecipient_Reverts() (gas: 77660)
+Suite result: ok. 27 passed; 0 failed; 0 skipped; finished in 115.50ms (34.93ms CPU time)
+
+Ran 15 tests for test/solidity/QuantumFlexUSDCSettler_HardeningRegression.t.sol:QuantumFlexUSDCSettler_HardeningRegressionTest
+[PASS] testFuzz_HRB_Refund_ConservesPoolRatio(uint256,uint256,uint256) (runs: 256, μ: 795207, ~: 796018)
+Logs:
+  Bound result 3179383260
+  Bound result 51256733
+  Bound result 4013579750
+
+[PASS] test_HRA_CorrelationAtThreshold_NonNegativeWitness_Settles() (gas: 451992)
+[PASS] test_HRA_CorrelationBelowThreshold_NegativeWitness_Settles() (gas: 451654)
+[PASS] test_HRA_CorrelationBelowThreshold_ZeroWitness_Reverts() (gas: 80327)
+[PASS] test_HRA_ZeroCorrelation_NegativeWitness_Settles_PolicyOpen() (gas: 448109)
+[PASS] test_HRB_DustRefunds_DoNotReduceOtherDepositorsShare() (gas: 3465970)
+[PASS] test_HRB_Refund_DoesNotDiluteRemainingDepositors() (gas: 583288)
+[PASS] test_HRC_RemoveAttester_AfterExplicitThresholdLower_Succeeds() (gas: 269573)
+[PASS] test_HRC_RemoveAttester_DoesNotDowngradeToSingleSignature() (gas: 240354)
+[PASS] test_HRC_RemoveAttester_ThresholdPath_SingleSignatureRejected() (gas: 247131)
+[PASS] test_HRD_RemoveMiddleKey_EnumerationConsistent() (gas: 455048)
+[PASS] test_HRD_Revoke_NeverLowersThreshold_FailsClosed() (gas: 278925)
+[PASS] test_HRD_Revoke_RemovesKeyFromEnumeration() (gas: 215568)
+[PASS] test_HRD_Revoke_ThenReRegister_NoDuplicate() (gas: 319672)
+[PASS] test_HRD_ThresholdLimit_UsesActiveKeysOnly() (gas: 194493)
+Suite result: ok. 15 passed; 0 failed; 0 skipped; finished in 115.51ms (130.11ms CPU time)
+
+Ran 1 test for test/solidity/QuantumFlexUSDCSettlerInvariant.t.sol:QuantumFlexUSDCSettlerInvariantTest
+[PASS]
+QuantumFlexUSDCSettlerInvariantTest invariants:
+[PASS] invariant_attesterCoordinatesValidOrRevoked
+[PASS] invariant_correlationThresholdFloor
+[PASS] invariant_escrowConservation
+[PASS] invariant_executedProofsConsistent
+[PASS] invariant_feeSplitConservation
+[PASS] invariant_minSettlementFloor
+[PASS] invariant_solvencyNonNegative
+ QuantumFlexUSDCSettlerInvariantTest invariants (runs: 256, calls: 128000, reverts: 20392)
+
+╭-------------------------------+----------------------------+-------+---------+----------╮
+| Contract                      | Selector                   | Calls | Reverts | Discards |
++=========================================================================================+
+| QuantumFlexUSDCSettlerHandler | deposit                    | 16149 | 7808    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | executeValidSettlement     | 15938 | 2299    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | mutateCorrelationThreshold | 15978 | 2608    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | refund                     | 15946 | 2541    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | setMaxPayout               | 15956 | 2551    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | setProtocolFee             | 16063 | 2585    | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | toggleAttester             | 16073 | 0       | 0        |
+|-------------------------------+----------------------------+-------+---------+----------|
+| QuantumFlexUSDCSettlerHandler | togglePause                | 15897 | 0       | 0        |
+╰-------------------------------+----------------------------+-------+---------+----------╯
+
+Logs:
+  Bound result 7636
+  Bound result 177
+  Bound result 3657
+  Bound result 4174
+  Bound result 600000000
+  Bound result 956
+  Bound result 988
+  Bound result 1295
+  Bound result 235
+  Bound result 9442
+  Bound result 9200
+  Bound result 600
+  Bound result 2528
+  Bound result 17
+  Bound result 834
+  Bound result 10600000956
+  Bound result 98341033900
+  Bound result 4628
+  Bound result 55
+  Bound result 77972901773
+  Bound result 474
+  Bound result 685571275936
+  Bound result 1367562664
+  Bound result 735
+  Bound result 512
+  Bound result 133
+  Bound result 103318659160
+  Bound result 8000
+  Bound result 20000
+  Bound result 7031
+  Bound result 8190
+  Bound result 950000000
+  Bound result 872
+  Bound result 537
+  Bound result 19608995
+  Bound result 9065
+  Bound result 1367562615
+  Bound result 8200
+  Bound result 57
+  Bound result 8033
+  Bound result 8032
+  Bound result 7000
+  Bound result 683
+  Bound result 228899975376
+  Bound result 9223
+  Bound result 7667
+  Bound result 225
+  Bound result 3866
+  Bound result 100000
+  Bound result 5856
+  Bound result 7474
+  Bound result 314
+  Bound result 9324
+  Bound result 206
+  Bound result 9110
+  Bound result 5860
+  Bound result 8305
+  Bound result 20000000
+  Bound result 3540
+  Bound result 92415427598
+  Bound result 7080
+  Bound result 22883224552
+  Bound result 5042
+  Bound result 7125
+  Bound result 10000
+  Bound result 13750931137
+  Bound result 8013
+  Bound result 20000000
+  Bound result 184824378703
+  Bound result 68
+  Bound result 9385
+  Bound result 600000000
+  Bound result 8000
+  Bound result 9269
+  Bound result 20
+  Bound result 103
+  Bound result 7667
+  Bound result 807
+  Bound result 266
+  Bound result 7003
+  Bound result 996
+  Bound result 7299
+  Bound result 91872174142
+  Bound result 9184
+  Bound result 7099
+  Bound result 994
+  Bound result 54551672518
+  Bound result 9052
+  Bound result 292
+  Bound result 9412
+  Bound result 48879
+  Bound result 9999
+  Bound result 5042002
+  Bound result 11619
+  Bound result 183
+  Bound result 162180521892
+  Bound result 250
+  Bound result 492
+  Bound result 8714
+  Bound result 9254
+  Bound result 21
+  Bound result 3649
+  Bound result 999999999999
+  Bound result 848569036839
+  Bound result 1145795773
+  Bound result 8900
+  Bound result 205
+  Bound result 789686087
+  Bound result 795708084152
+  Bound result 41503938850
+  Bound result 288143086445
+  Bound result 389829187397
+  Bound result 1
+  Bound result 2371081346913
+  Bound result 1001000000
+  Bound result 9947
+  Bound result 7314
+  Bound result 565
+  Bound result 9828
+  Bound result 16
+  Bound result 5042001
+  Bound result 1958
+  Bound result 2428830012
+  Bound result 343460702229
+  Bound result 411
+  Bound result 999999999997
+  Bound result 1934
+  Bound result 1001
+  Bound result 1
+  Bound result 8999
+  Bound result 23191593941
+  Bound result 1000
+  Bound result 1000
+  Bound result 10000
+  Bound result 1208850679508
+  Bound result 10000
+  Bound result 9617
+  Bound result 7697
+  Bound result 2185648478
+  Bound result 5221
+  Bound result 281438087359
+  Bound result 10955
+  Bound result 129
+  Bound result 22508359988
+  Bound result 6970
+  Bound result 2787
+  Bound result 8026
+  Bound result 120
+  Bound result 112
+  Bound result 7000
+  Bound result 7955
+  Bound result 12648430
+  Bound result 1198
+  Bound result 1087
+  Bound result 500
+  Bound result 885
+  Bound result 523
+  Bound result 7862
+  Bound result 218
+  Bound result 5042002
+  Bound result 20
+  Bound result 8598
+  Bound result 1000
+  Bound result 748
+  Bound result 7003
+  Bound result 499
+  Bound result 6
+  Bound result 112
+  Bound result 47391015531
+  Bound result 100000
+  Bound result 4174
+  Bound result 1800000000
+  Bound result 974
+  Bound result 268866070497
+  Bound result 3250
+  Bound result 2998
+  Bound result 537
+  Bound result 8453
+  Bound result 7710
+  Bound result 9403
+  Bound result 679
+  Bound result 7003
+  Bound result 499
+  Bound result 311
+  Bound result 2989
+  Bound result 709
+  Bound result 4085
+  Bound result 878702845
+  Bound result 50
+  Bound result 9307
+  Bound result 9525
+  Bound result 500
+  Bound result 4174
+  Bound result 500000000
+  Bound result 1000
+  Bound result 9558
+  Bound result 4174
+  Bound result 7481
+  Bound result 592852606075
+  Bound result 6622440766
+  Bound result 9253
+  Bound result 65574959360
+  Bound result 400
+  Bound result 7000
+  Bound result 9403
+  Bound result 3
+  Bound result 5000000000
+  Bound result 921
+  Bound result 663670240
+  Bound result 866
+  Bound result 4174
+  Bound result 301458399978
+  Bound result 827900349515
+  Bound result 9104
+  Bound result 1000
+  Bound result 21
+  Bound result 8053
+  Bound result 5481
+  Bound result 12648430
+  Bound result 7606
+  Bound result 2000000
+  Bound result 5954
+  Bound result 12199119
+  Bound result 9203
+  Bound result 2994
+  Bound result 8480
+  Bound result 108
+  Bound result 7002
+  Bound result 1563702
+  Bound result 5384
+  Bound result 901057183319
+  Bound result 581
+  Bound result 2516
+  Bound result 3642
+  Bound result 2515
+  Bound result 8996
+  Bound result 701406685
+  Bound result 5006
+  Bound result 572913448
+  Bound result 4174
+  Bound result 3540
+  Bound result 264
+  Bound result 1000
+  Bound result 1622084908913
+  Bound result 8350
+  Bound result 4745
+  Bound result 10000
+  Bound result 7349
+  Bound result 387
+  Bound result 10001000000
+  Bound result 3406
+  Bound result 1090389854155
+  Bound result 2
+  Bound result 1000000000
+  Bound result 9585
+  Bound result 6357
+  Bound result 20000000000
+  Bound result 593950958812
+  Bound result 981
+  Bound result 0
+  Bound result 676
+  Bound result 4376
+  Bound result 9502
+  Bound result 931417656840
+  Bound result 7211
+  Bound result 8372
+  Bound result 8089
+  Bound result 226
+  Bound result 2306143968
+  Bound result 250
+  Bound result 8002
+  Bound result 795
+  Bound result 11
+  Bound result 8238
+  Bound result 99999999999
+  Bound result 250
+  Bound result 200
+  Bound result 8913
+  Bound result 571
+  Bound result 93619212743
+  Bound result 21
+  Bound result 5042
+  Bound result 12648430
+  Bound result 1467932
+  Bound result 9221983
+  Bound result 7312
+  Bound result 10092
+  Bound result 8500
+  Bound result 942933993749
+  Bound result 255
+  Bound result 9393
+  Bound result 11142
+  Bound result 34072808778
+  Bound result 9655
+  Bound result 96242067
+  Bound result 8660
+  Bound result 613
+  Bound result 77912624
+  Bound result 1500000000
+  Bound result 100000000000
+  Bound result 99999999999
+  Bound result 10000
+  Bound result 49
+  Bound result 1000000000
+  Bound result 3
+  Bound result 10000
+  Bound result 2698122267010
+  Bound result 3
+  Bound result 7002
+  Bound result 287
+  Bound result 7175
+  Bound result 991
+  Bound result 10000
+  Bound result 9103
+  Bound result 2789
+  Bound result 8431
+  Bound result 88447498978
+  Bound result 7477
+  Bound result 43001038831
+  Bound result 9023
+  Bound result 8910
+  Bound result 51966
+  Bound result 207
+  Bound result 8093
+  Bound result 1
+  Bound result 99999999998
+  Bound result 1458243988486
+  Bound result 6062
+  Bound result 8661
+  Bound result 9486
+  Bound result 10
+  Bound result 8002
+  Bound result 60536650003
+  Bound result 1
+  Bound result 10315
+  Bound result 504184034438
+  Bound result 9392
+  Bound result 9083
+  Bound result 500000000
+  Bound result 9924
+  Bound result 200
+  Bound result 2
+  Bound result 776
+  Bound result 9253
+  Bound result 2994
+  Bound result 20000
+  Bound result 1
+  Bound result 20
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 24.24s (24.23s CPU time)
+
+Ran 6 test suites in 24.24s (24.48s CPU time): 83 tests passed, 0 failed, 0 skipped (83 total tests)

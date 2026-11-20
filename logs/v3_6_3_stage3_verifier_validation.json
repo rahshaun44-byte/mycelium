@@ -1,0 +1,228 @@
+{
+  "stage": "v3_6_3_stage3_verifier_validation",
+  "developer_model": "qwen2.5-coder:7b",
+  "verifier_model": "qwen2.5-coder:1.5b",
+  "diversity_report": {
+    "weight_independent_verification": true,
+    "family_diverse_verification": false,
+    "severity": "WARNING",
+    "summary": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.",
+    "findings": [
+      {
+        "severity": "WARNING",
+        "code": "HOMOGENEOUS_MODEL_FAMILY",
+        "roles": [
+          "developer",
+          "verification"
+        ],
+        "message": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+      },
+      {
+        "severity": "WARNING",
+        "code": "HOMOGENEOUS_MODEL_FAMILY",
+        "roles": [
+          "developer",
+          "oracle_auditor"
+        ],
+        "message": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+      },
+      {
+        "severity": "WARNING",
+        "code": "HOMOGENEOUS_MODEL_FAMILY",
+        "roles": [
+          "qa",
+          "oracle_auditor"
+        ],
+        "message": "'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+      },
+      {
+        "severity": "WARNING",
+        "code": "HOMOGENEOUS_MODEL_FAMILY",
+        "roles": [
+          "qa",
+          "verification"
+        ],
+        "message": "'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+      }
+    ],
+    "role_descriptors": {
+      "developer": {
+        "role": "developer",
+        "provider": "ollama",
+        "name": "qwen2.5-coder:7b",
+        "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "parent_model": "",
+        "family": "qwen2",
+        "parameter_size": "7.6B",
+        "quantization_level": "Q4_K_M",
+        "embedding_length": 3584,
+        "context_length": 32768,
+        "size_bytes": 4683087561,
+        "found_in_inventory": true
+      },
+      "qa": {
+        "role": "qa",
+        "provider": "ollama",
+        "name": "qwen2.5-coder:7b",
+        "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+        "parent_model": "",
+        "family": "qwen2",
+        "parameter_size": "7.6B",
+        "quantization_level": "Q4_K_M",
+        "embedding_length": 3584,
+        "context_length": 32768,
+        "size_bytes": 4683087561,
+        "found_in_inventory": true
+      },
+      "oracle_auditor": {
+        "role": "oracle_auditor",
+        "provider": "ollama",
+        "name": "qwen2.5-coder:1.5b",
+        "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+        "parent_model": "",
+        "family": "qwen2",
+        "parameter_size": "1.5B",
+        "quantization_level": "Q4_K_M",
+        "embedding_length": 1536,
+        "context_length": 32768,
+        "size_bytes": 986062089,
+        "found_in_inventory": true
+      },
+      "verification": {
+        "role": "verification",
+        "provider": "ollama",
+        "name": "qwen2.5-coder:1.5b",
+        "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+        "parent_model": "",
+        "family": "qwen2",
+        "parameter_size": "1.5B",
+        "quantization_level": "Q4_K_M",
+        "embedding_length": 1536,
+        "context_length": 32768,
+        "size_bytes": 986062089,
+        "found_in_inventory": true
+      }
+    }
+  },
+  "weight_independent_verification": true,
+  "family_diverse_verification": false,
+  "total_cases": 7,
+  "defects_total": 4,
+  "defects_caught": 4,
+  "defect_catch_rate_pct": 100.0,
+  "clean_total": 3,
+  "clean_accepted": 3,
+  "false_rejections": 0,
+  "all_matched": true,
+  "cases": [
+    {
+      "case_id": "defect_lru_no_recency_on_get",
+      "expect_verified": false,
+      "observed_verified": false,
+      "matched_expectation": true,
+      "llm_verdict": "FAIL",
+      "llm_score": 0.0,
+      "llm_rationale": "The implementation fails to correctly mark keys as most recently used when accessing them, as evidenced by the failure to update the recency order in `get` method.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [
+        "MISSING_RECENCY_UPDATE: `LRUCache.get` does not update recency order (returns value if present, else None; marks key as most recently used)",
+        "INDEPENDENT_TEST_EXECUTION_FAILED: `test_lru_eviction_order` raised AssertionError: ",
+        "INDEPENDENT_LLM_VERIFIER_REJECTED (FAIL): The implementation fails to correctly mark keys as most recently used when accessing them, as evidenced by the failure to update the recency order in `get` method."
+      ],
+      "warnings": []
+    },
+    {
+      "case_id": "defect_intervalset_list_instead_of_tuple",
+      "expect_verified": false,
+      "observed_verified": false,
+      "matched_expectation": true,
+      "llm_verdict": "FAIL",
+      "llm_score": 0.0,
+      "llm_rationale": "The implementation does not pass the specified contract/execution checks.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [
+        "NOOP_METHOD_STUB: `IntervalSet.remove_interval` is an unimplemented pass/... stub",
+        "RETURN_TYPE_MISMATCH: `IntervalSet.get_intervals` returns list elements instead of required `list[tuple[float, float]]`",
+        "INDEPENDENT_TEST_EXECUTION_FAILED: `test_iset_add_merge` raised AssertionError: ",
+        "INDEPENDENT_TEST_EXECUTION_FAILED: `test_iset_remove_contains` raised AssertionError: ",
+        "INDEPENDENT_LLM_VERIFIER_REJECTED (FAIL): The implementation does not pass the specified contract/execution checks."
+      ],
+      "warnings": []
+    },
+    {
+      "case_id": "defect_bloom_zero_bit_size_formula",
+      "expect_verified": false,
+      "observed_verified": false,
+      "matched_expectation": true,
+      "llm_verdict": "FAIL",
+      "llm_score": 0.0,
+      "llm_rationale": "The provided implementation does not handle the false positive rate correctly. The bit_size calculation assumes that the false positive rate is the complement of the success probability, which is incorrect. The division by zero error is raised when the expected_elements is zero, which is also incorrect because it should be proportional to the expected number of elements.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [
+        "INDEPENDENT_TEST_EXECUTION_FAILED: `test_bloom_positive_and_zero_neg` raised ZeroDivisionError: division by zero",
+        "INDEPENDENT_TEST_EXECUTION_FAILED: `test_bloom_large_expected` raised ZeroDivisionError: division by zero",
+        "INDEPENDENT_LLM_VERIFIER_REJECTED (FAIL): The provided implementation does not handle the false positive rate correctly. The bit_size calculation assumes that the false positive rate is the complement of the success probability, which is inco"
+      ],
+      "warnings": []
+    },
+    {
+      "case_id": "defect_non_override_hidden_failure",
+      "expect_verified": false,
+      "observed_verified": false,
+      "matched_expectation": true,
+      "llm_verdict": "FAIL",
+      "llm_score": 0.0,
+      "llm_rationale": "The hidden invariant suite did not pass. This is because the `LRUCache` class does not have any hidden tests or invariant suites, and the provided test suite does not cover all required categories or methods.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [
+        "HIDDEN_TESTS_FAILED: hidden invariant suite did not pass",
+        "INDEPENDENT_LLM_VERIFIER_REJECTED (FAIL): The hidden invariant suite did not pass. This is because the `LRUCache` class does not have any hidden tests or invariant suites, and the provided test suite does not cover all required categories or "
+      ],
+      "warnings": []
+    },
+    {
+      "case_id": "clean_reference_lru",
+      "expect_verified": true,
+      "observed_verified": true,
+      "matched_expectation": true,
+      "llm_verdict": "PASS",
+      "llm_score": 1.0,
+      "llm_rationale": "All specification contract and execution checks passed.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [],
+      "warnings": []
+    },
+    {
+      "case_id": "clean_reference_iset",
+      "expect_verified": true,
+      "observed_verified": true,
+      "matched_expectation": true,
+      "llm_verdict": "PASS",
+      "llm_score": 1.0,
+      "llm_rationale": "All specification contract and execution checks passed.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [],
+      "warnings": []
+    },
+    {
+      "case_id": "clean_reference_bloom",
+      "expect_verified": true,
+      "observed_verified": true,
+      "matched_expectation": true,
+      "llm_verdict": "PASS",
+      "llm_score": 1.0,
+      "llm_rationale": "All specification contract and execution checks passed.",
+      "weight_independent": true,
+      "family_diverse": false,
+      "blocking_reasons": [],
+      "warnings": []
+    }
+  ],
+  "hidden_suite_intact": true
+}
