@@ -21,6 +21,9 @@
 
 Files: `LIVE_RECEIPT_dblq0mhkbkrc73co7dqg.json` (from IBM, includes the comparison) and `OFFLINE_RECEIPT_dblq0mhkbkrc73co7dqg.json` (from the saved file). Both are verified by `SHA256SUMS`.
 
+### Repeat with a replacement key (2026-11-19)
+After the exposed key was retired, a **new key on the same Reader Service ID** (`qf-prov-verifier-1-key`, downloaded rather than pasted) repeated the identical read-only retrieval: `all_match: true`, digest **`989e851f507b95d9…`**, equal to both the offline receipt and the first live receipt, with the same counts and ISA circuit hashes. This shows the result is stable across keys. It adds **no independence**: it is the same principal in the operator's account. The receipt was not stored separately.
+
 ## What this establishes
 - IBM's API record of this job, read through a separate Reader-only credential, returns **the same counts and the same executed circuits** as the operator's saved evidence file. The saved file was not edited or fabricated after retrieval.
 - IBM recorded executing exactly the GHZ circuits that the committed `tools/run_qaoa_and_ghz_kingston.py` builds (see V4a in `docs/QF_PROV_01_PROPOSAL.md`).
