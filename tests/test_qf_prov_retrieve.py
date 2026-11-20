@@ -1,0 +1,160 @@
+"""Offline tests for tools/qf_prov_retrieve.py (QF-PROV-01 draft). No network, no IBM credentials."""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import qf_prov_retrieve as P  # noqa: E402
+
+RESEARCH = Path("/home/quant/qf-research")
+POS = RESEARCH / "ibm-qaoa-ghz-kingston-20261104T211541Z" / "raw_acquisition.json"
+NEG = RESEARCH / "ibm-qaoa-ghz-kingston-20261016T013409Z" / "raw_acquisition.json"
+needs_records = pytest.mark.skipif(not (POS.is_file() and NEG.is_file()), reason="qf-research raw records not present")
+
+
+@needs_records
+def test_offline_positive_record_metrics_match_contract():
+    r = P.build_receipt(P.load_record(POS))
+    assert r["job_id"] == "dblq0mhkbkrc73co7dqg" and r["backend"] == "ibm_kingston"
+    assert r["record_checksum_ok"] is True
+    assert r["metrics"] == {"correlation_bps": 9438, "witness_ucb_bps": -4357, "shots_per_circuit": 1024}
+    assert r["counts"]["ghz_zzz"] == [517, 6, 2, 4, 5, 12, 6, 472]
+
+
+@needs_records
+def test_offline_negative_record_metrics_match_contract():
+    r = P.build_receipt(P.load_record(NEG))
+    assert r["job_id"] == "db8nsvob3g5c73egl760"
+    assert r["metrics"]["correlation_bps"] == 5078 and r["metrics"]["witness_ucb_bps"] == 322
+
+
+@needs_records
+def test_digest_is_deterministic_and_record_specific():
+    a = P.build_receipt(P.load_record(POS))["measurement_digest_sha256"]
+    b = P.build_receipt(P.load_record(POS))["measurement_digest_sha256"]
+    c = P.build_receipt(P.load_record(NEG))["measurement_digest_sha256"]
+    assert a == b and a != c and len(a) == 64
+
+
+@pytest.mark.skipif(shutil.which("cast") is None, reason="foundry cast not installed")
+def test_abi_encoding_matches_foundry_cast():
+    arrays = [[1, 2, 3, 4, 5, 6, 7, 8], [0] * 8, [9] * 8, [0xFFFFFFFF] + [0] * 7, list(range(8))]
+    ours = P.abi_encode_measurement("job_x", "ibm_kingston", arrays).hex()
+    tup = "(" + ",".join("[" + ",".join(map(str, a)) + "]" for a in arrays) + ")"
+    out = subprocess.run(
+        ["cast", "abi-encode", "f(string,string,(uint32[8],uint32[8],uint32[8],uint32[8],uint32[8]))",
+         "job_x", "ibm_kingston", tup], capture_output=True, text=True, check=True).stdout.strip()
+    assert out.removeprefix("0x") == ours
+
+
+def test_malformed_counts_rejected():
+    with pytest.raises(ValueError):
+        P.counts_to_array({"10": 5})
+    with pytest.raises(ValueError):
+        P.counts_to_array({"012": 5})
+    with pytest.raises(ValueError):
+        P.counts_to_array({"000": -1})
+    with pytest.raises(ValueError):
+        P.ghz_metrics_bps([[1] * 8, [1] * 8, [2] * 8, [1] * 8, [1] * 8])  # unequal shot totals
+
+
+# --------------------------------------------------------------------------- live path with fake IBM objects
+
+class _FakeBackend:
+    def __init__(self, name):
+        self.name = name
+
+
+class _FakeJob:
+    def __init__(self, job_id, backend, raw_counts, status="DONE"):
+        from qiskit.primitives.containers import BitArray, DataBin, PrimitiveResult, SamplerPubResult
+        self._id, self._backend, self._status = job_id, backend, status
+        pubs = []
+        for key in ["pub_0_qaoa"] + P.GHZ_PUBS:
+            pubs.append(SamplerPubResult(DataBin(meas=BitArray.from_counts(raw_counts[key], num_bits=3))))
+        self._result = PrimitiveResult(pubs)
+        self.inputs = {}  # inputs unavailable -> tool must report None, not guess
+
+    def job_id(self):
+        return self._id
+
+    def status(self):
+        return self._status
+
+    def backend(self):
+        return _FakeBackend(self._backend)
+
+    def result(self):
+        return self._result
+
+
+class _FakeService:
+    def __init__(self, job):
+        self._job, self.calls = job, []
+
+    def job(self, job_id):
+        self.calls.append(("job", job_id))
+        return self._job
+
+
+def _raw(path):
+    return json.loads(path.read_text())
+
+
+@needs_records
+def test_live_path_with_fake_ibm_matches_saved_record(tmp_path):
+    raw = _raw(POS)
+    svc = _FakeService(_FakeJob("dblq0mhkbkrc73co7dqg", "ibm_kingston", raw["raw_counts"]))
+    out = tmp_path / "receipt.json"
+    rc = P.main(["--live", "--job-id", "dblq0mhkbkrc73co7dqg", "--compare-record", str(POS), "--out", str(out)], service=svc)
+    rec = json.loads(out.read_text())
+    assert rc == 0 and rec["comparison"]["all_match"] is True
+    assert rec["isa_circuit_sha256"] == [None] * 5
+    assert svc.calls == [("job", "dblq0mhkbkrc73co7dqg")]  # read-only: one retrieval, nothing else
+
+
+@needs_records
+def test_live_path_detects_altered_counts(tmp_path):
+    raw = _raw(POS)
+    raw["raw_counts"]["pub_3_ghz_xyy"]["000"] += 1
+    raw["raw_counts"]["pub_3_ghz_xyy"]["001"] -= 1
+    svc = _FakeService(_FakeJob("dblq0mhkbkrc73co7dqg", "ibm_kingston", raw["raw_counts"]))
+    rc = P.main(["--live", "--job-id", "dblq0mhkbkrc73co7dqg", "--compare-record", str(POS), "--out", str(tmp_path / "r.json")], service=svc)
+    rec = json.loads((tmp_path / "r.json").read_text())
+    assert rc == 1
+    assert rec["comparison"]["checks"]["counts"] is False and rec["comparison"]["checks"]["measurement_digest"] is False
+
+
+@needs_records
+def test_live_path_detects_backend_mismatch(tmp_path):
+    svc = _FakeService(_FakeJob("dblq0mhkbkrc73co7dqg", "ibm_fez", _raw(POS)["raw_counts"]))
+    rc = P.main(["--live", "--job-id", "dblq0mhkbkrc73co7dqg", "--compare-record", str(POS), "--out", str(tmp_path / "r.json")], service=svc)
+    assert rc == 1
+
+
+@needs_records
+def test_live_path_refuses_unfinished_job():
+    svc = _FakeService(_FakeJob("dblq0mhkbkrc73co7dqg", "ibm_kingston", _raw(POS)["raw_counts"], status="RUNNING"))
+    with pytest.raises(RuntimeError):
+        P.main(["--live", "--job-id", "dblq0mhkbkrc73co7dqg"], service=svc)
+
+
+@needs_records
+def test_offline_record_with_bad_checksum_fails(tmp_path):
+    d = tmp_path / "run"
+    d.mkdir()
+    (d / "raw_acquisition.json").write_bytes(POS.read_bytes() + b" ")
+    (d / "checksums.sha256").write_text((POS.parent / "checksums.sha256").read_text())
+    assert P.main(["--record", str(d / "raw_acquisition.json")]) == 1
+
+
+def test_offline_mode_never_imports_ibm_runtime():
+    code = ("import sys; sys.path.insert(0, 'tools'); import qf_prov_retrieve; "
+            "assert 'qiskit_ibm_runtime' not in sys.modules, 'imported IBM SDK'; print('ok')")
+    r = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr
