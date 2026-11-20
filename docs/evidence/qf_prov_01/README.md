@@ -76,6 +76,30 @@ No raw acquisition file exists for this job. Its counts are recorded only in the
 
 Files: `LIVE_RECEIPT_db97j9s24mrc7383jm50.json`, `REFERENCE_COUNTS_db97j9s24mrc7383jm50_ledger38.json`.
 
+## Fez runs: two distinct Bell-state jobs (same Reader Service ID; `--layout raw`)
+Earlier briefings merged these into one "Entry #41, 92.58% (92.19% in fixture)". They are **two different jobs**, and both were retrieved:
+
+| Job | Recorded in | Counts (00/01/10/11) | (00+11)/256 | Live vs record | Digest |
+|---|---|---|---|---|---|
+| `db8r00tckpjs73b1i2b0` | `fezPayload` in `test/solidity/QuantumFlexUSDCSettler.t.sol` | 104 / 10 / 9 / 133 | 0.9258 | **match** (job, backend, 1 circuit, counts) | `4f5a08825d9c82fc47001eda9798f9f0fbbc819d8f32f1ca4c5d831993021527` |
+| `dbfaqmvpc3tc739n3ccg` | evidence ledger entry #41 (used by `tests/test_circle_usdc_settlement.py`) | 130 / 13 / 7 / 106 | 0.9219 | **match** | `0dab6dcef18f72bc10b8dd3301b732ac075c324a0e7985750514c1f350f3c6c6` |
+
+Both are single **2-qubit Bell** circuits (256 shots, `DONE`, `ibm_fez`), and both ran the **identical ISA circuit** (`80664a4c0230…`). As with Marrakesh, the "correlation" is a Bell-state **population** ((00 + 11) / shots), not a fidelity or a CHSH-type correlation.
+
+Files: `LIVE_RECEIPT_db8r00tckpjs73b1i2b0.json`, `LIVE_RECEIPT_dbfaqmvpc3tc739n3ccg.json`, `REFERENCE_COUNTS_db8r00tckpjs73b1i2b0_soliditytest.json`, `REFERENCE_COUNTS_dbfaqmvpc3tc739n3ccg_ledger41.json`.
+
+## Summary: every QPU job referenced in the settlement tests and ledger fixture
+| Job | Backend | Circuit set | Live vs saved | Digest (prefix) |
+|---|---|---|---|---|
+| `dblq0mhkbkrc73co7dqg` | ibm_kingston | 5-circuit GHZ witness | match (+ ISA) | `989e851f…` |
+| `dbl33e56p51s73cnltvg` | ibm_kingston | 5-circuit GHZ witness | match (+ ISA), both copies | `e11c0805…` |
+| `db8nsvob3g5c73egl760` | ibm_kingston | 5-circuit GHZ witness | match (ISA not in record) | `cc0982e2…` |
+| `db97j9s24mrc7383jm50` | ibm_marrakesh | 1 GHZ circuit (Z basis) | match | `1d23759b…` |
+| `db8r00tckpjs73b1i2b0` | ibm_fez | 1 Bell circuit | match | `4f5a0882…` |
+| `dbfaqmvpc3tc739n3ccg` | ibm_fez | 1 Bell circuit | match | `0dab6dce…` |
+
+All six saved records agree with IBM's API record. The three Kingston jobs and the Marrakesh job share the same compiled GHZ ZZZ circuit, and the two Fez jobs share one Bell circuit. **All retrievals used the operator's own Reader Service ID, so none is yet independent.**
+
 ## What this establishes
 - IBM's API record of this job, read through a separate Reader-only credential, returns **the same counts and the same executed circuits** as the operator's saved evidence file. The saved file was not edited or fabricated after retrieval.
 - IBM recorded executing exactly the GHZ circuits that the committed `tools/run_qaoa_and_ghz_kingston.py` builds (see V4a in `docs/QF_PROV_01_PROPOSAL.md`).
@@ -83,7 +107,7 @@ Files: `LIVE_RECEIPT_db97j9s24mrc7383jm50.json`, `REFERENCE_COUNTS_db97j9s24mrc7
 ## What this does NOT establish
 - **Independence:** the Service ID belongs to the operator's own account, so this is a check by the operator. QF-PROV-01's success criterion requires a **second, independent** principal (a different person with Reader, using their own account) to obtain the same digest.
 - **Hardware origin:** IBM signs nothing (V3). This is agreement with IBM's API record, not cryptographic proof that a QPU produced the counts. IBM remains trusted.
-- The Fez job was not retrieved.
+- Only jobs referenced by the settlement tests and ledger fixture were retrieved; other qf-research pilot jobs were not.
 
 ## Credential handling
 The key was loaded from a `600`-permission env file outside the repo into a single subshell. It never appeared in tool output (checked programmatically) or in these files. A first attempt failed at IAM sign-in (`Provided API key could not be found`) with a 43-character key, which was probably truncated in copying. The second, 44-character key succeeded. **That key was pasted into a chat session and must be treated as exposed: delete it in IBM Cloud.**

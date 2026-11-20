@@ -1,0 +1,34 @@
+{
+  "backend": "ibm_fez",
+  "boundary": "Agreement with IBM's API record as retrieved by this verifier; NOT proof of hardware origin.",
+  "comparison": {
+    "all_match": true,
+    "checks": {
+      "backend": true,
+      "counts": true,
+      "job_id": true,
+      "measurement_digest": true,
+      "pub_count": true
+    },
+    "reference": "/tmp/claude-1000/-home-quant/6e928341-2355-4625-839c-95748d475477/scratchpad/ref_fez_dbfaq_ledger41.json"
+  },
+  "isa_circuit_sha256": [
+    "80664a4c02309fc876b10e7df622149d780cdaa0742d7b2fc9b498572d4bf9da"
+  ],
+  "job_id": "dbfaqmvpc3tc739n3ccg",
+  "job_status": "DONE",
+  "layout": "raw",
+  "measurement_digest_sha256": "0dab6dcef18f72bc10b8dd3301b732ac075c324a0e7985750514c1f350f3c6c6",
+  "pubs": [
+    {
+      "00": 130,
+      "01": 13,
+      "10": 7,
+      "11": 106
+    }
+  ],
+  "shots_per_pub": [
+    256
+  ],
+  "source": "ibm_live_read_only"
+}

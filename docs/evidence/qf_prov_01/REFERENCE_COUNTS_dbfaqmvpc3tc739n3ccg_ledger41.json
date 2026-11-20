@@ -1,0 +1,11 @@
+{
+ "backend": "ibm_fez",
+ "counts": {
+  "00": 130,
+  "01": 13,
+  "10": 7,
+  "11": 106
+ },
+ "job_id": "dbfaqmvpc3tc739n3ccg",
+ "source": "tests/fixtures/evidence_ledger.jsonl entry 41"
+}
