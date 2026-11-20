@@ -11,7 +11,7 @@ import {MockUSDC} from "../../contracts/MockUSDC.sol";
  *   POSITIVE dblq0mhkbkrc73co7dqg raw sha256 dd3bf0d8da62d15ef2654747516e06a099b46d10febab0078be2192e88221efe
  *   NEGATIVE db8nsvob3g5c73egl760 raw sha256 be8024f4ae88f692f6de413389a0b5d53d67782d890500929e2c5cc8ba12b1d8
  * Expected metrics come from the off-chain analysis (tools/verify_hardware_run_db8nsvob.py formula):
- *   F = (1 + <U> + <XXX> - <XYY> - <YXY> - <YYX>) / 8, population variance, UCB = 1/2 - F + 1.96 sigma;
+ *   F = (1 + <U> + <XXX> - <XYY> - <YXY> - <YYX>) / 8, population variance, UCB = 1/2 - F + 1.95996 sigma;
  *   correlation bps = floor(F), UCB bps = ceil(UCB). POSITIVE -> 9438 / -4357, NEGATIVE -> 5078 / +322.
  */
 contract QuantumFlexUSDCSettler_RecomputeTest is Test {
@@ -296,5 +296,51 @@ contract QuantumFlexUSDCSettler_RecomputeTest is Test {
         (bytes32 r, bytes32 sg) = _sign(s, ATTESTER1_PK);
         settler.executeMicroSettlementRecomputed(s, p, r, sg);
         assertEq(usdc.balanceOf(computeProvider), AMOUNT);
+    }
+
+    // ---------------------------------------------------------------- review checks (lock vs ownership, binding)
+
+    /// The lock is contract state, not an owner privilege: a new owner cannot re-enable legacy settlement.
+    function test_LockStrictMode_SurvivesOwnershipTransfer() public {
+        address newOwner = address(0xBEEF);
+        vm.startPrank(owner);
+        settler.lockStrictMode();
+        settler.transferOwnership(newOwner);
+        vm.stopPrank();
+        vm.prank(newOwner);
+        settler.acceptOwnership();
+        assertEq(settler.owner(), newOwner);
+        vm.prank(newOwner);
+        vm.expectRevert(QuantumFlexUSDCSettler.StrictModeLocked.selector);
+        settler.setLegacySettlementAllowed(true);
+        assertTrue(settler.strictModeLocked());
+    }
+
+    /// Changing ANY single circuit's counts (shot total preserved) breaks the payload binding.
+    function test_Binding_EachCircuitTamper_DigestMismatch() public {
+        bytes memory p = _payload(POS_JOB, POS_RAW_SHA, _countsPOS());
+        QuantumFlexUSDCSettler.Settlement memory s = _settlement(p, POS_JOB, 9438, -4357);
+        (bytes32 r, bytes32 sg) = _sign(s, ATTESTER1_PK);
+        for (uint256 k = 0; k < 5; k++) {
+            QuantumFlexUSDCSettler.GhzCounts memory c = _countsPOS();
+            uint32[8] memory arr = k == 0 ? c.zzz : k == 1 ? c.xxx : k == 2 ? c.xyy : k == 3 ? c.yxy : c.yyx;
+            uint256 hi = arr[0] > 0 ? 0 : 7;
+            arr[hi] -= 1;
+            arr[hi == 0 ? 1 : 6] += 1;
+            if (k == 0) c.zzz = arr; else if (k == 1) c.xxx = arr; else if (k == 2) c.xyy = arr; else if (k == 3) c.yxy = arr; else c.yyx = arr;
+            bytes memory t = _payload(POS_JOB, POS_RAW_SHA, c);
+            vm.expectRevert(abi.encodeWithSelector(QuantumFlexUSDCSettler.DigestMismatch.selector, sha256(t), s.blockHash));
+            settler.executeMicroSettlementRecomputed(s, t, r, sg);
+        }
+    }
+
+    /// The raw-acquisition SHA-256 is inside the signed digest: swapping it breaks the binding.
+    function test_Binding_RawAcquisitionHashTamper_DigestMismatch() public {
+        bytes memory p = _payload(POS_JOB, POS_RAW_SHA, _countsPOS());
+        QuantumFlexUSDCSettler.Settlement memory s = _settlement(p, POS_JOB, 9438, -4357);
+        (bytes32 r, bytes32 sg) = _sign(s, ATTESTER1_PK);
+        bytes memory t = _payload(POS_JOB, NEG_RAW_SHA, _countsPOS());
+        vm.expectRevert(abi.encodeWithSelector(QuantumFlexUSDCSettler.DigestMismatch.selector, sha256(t), s.blockHash));
+        settler.executeMicroSettlementRecomputed(s, t, r, sg);
     }
 }

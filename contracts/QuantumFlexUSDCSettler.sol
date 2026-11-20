@@ -340,7 +340,7 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
      * @dev Mirrors tools/verify_hardware_run_db8nsvob.py with 1e18 fixed point:
      *      F = (1 + <U> + <XXX> - <XYY> - <YXY> - <YYX>) / 8, U(s) = +3 on 000/111 else -1 (exact joint
      *      Z covariance), parity P = (even - odd) / n; Var(F) = (Var(U)/N_z + sum (1 - P^2)/n) / 64 with
-     *      population variance; UCB = 1/2 - F + 1.96 * sigma (sigma rounded up).
+     *      population variance; UCB = 1/2 - F + 1.95996 * sigma (z as in the Python verifier; sigma and z*sigma rounded up).
      *      Returns correlation bps = floor(F * 1e4) clamped at 0, and UCB bps = ceil(UCB * 1e4).
      */
     function computeGhzMetrics(GhzCounts memory c) public pure returns (uint256 correlationBps, int256 witnessUcbBps) {
@@ -364,7 +364,7 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
 
         int256 fidelity = numerator / 8;
         uint256 sigma = Math.sqrt(varSum / 64, Math.Rounding.Ceil); // 1e18 scale, rounded up
-        int256 ucb = S / 2 - fidelity + int256(Math.ceilDiv(sigma * 196, 100));
+        int256 ucb = S / 2 - fidelity + int256(Math.ceilDiv(sigma * 195996, 100000)); // z = 1.95996
 
         correlationBps = fidelity > 0 ? (uint256(fidelity) * 1e4) / uint256(S) : 0;
         witnessUcbBps = ucb >= 0
