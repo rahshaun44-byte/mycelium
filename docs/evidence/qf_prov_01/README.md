@@ -61,6 +61,21 @@ All three retrieved ibm_kingston jobs ran **byte-identical ISA circuits** on phy
 
 Because the Nov 3 run used the **same 256 shots** as the Oct 16 run and still certified, the Oct 16 failure is attributable to **device and run conditions on that date**, not to the circuit or the shot count. This corrects an earlier note in this README, which also cited shot count. The positive/negative contrast is therefore a like-for-like control: identical compiled experiment, different hardware outcome.
 
+## Marrakesh run: `db97j9s24mrc7383jm50` (Oct 16, 2026; same Reader Service ID; `--layout raw`)
+No raw acquisition file exists for this job. Its counts are recorded only in the evidence ledger (`tests/fixtures/evidence_ledger.jsonl`, entry #38) and in `marrakeshPayload` in `test/solidity/QuantumFlexUSDCSettler.t.sol`, and those two agree. The reference for comparison is `REFERENCE_COUNTS_db97j9s24mrc7383jm50_ledger38.json`, extracted from entry #38.
+
+| Check | Live (IBM API) vs ledger entry #38 |
+|---|---|
+| Job / status / backend | `db97j9s24mrc7383jm50`, `DONE`, `ibm_marrakesh`, **match** |
+| Circuits | **1** (single GHZ circuit, Z basis), 1,024 shots |
+| Counts | **match**: `000`=486, `111`=467, others 71 |
+| Digest (`--layout raw`: sha256 of canonical JSON {job_id, backend, pubs}) | `1d23759b0de2986fa823200c5fc657b622c3fc1694dcee07b058694211b8595b` |
+| ISA circuit SHA-256 | `aec1b60c5812…`: **identical** (all 64 hex) to the Kingston ZZZ circuit of `dblq0mhkbkrc73co7dqg`. The same compiled GHZ circuit ran on a different processor. |
+
+**Correction for all documents that cite "93.07% GHZ fidelity" for this run:** 0.9307 is the **GHZ population** (000 + 111) / 1024. A single Z-basis circuit cannot measure GHZ fidelity, which needs the X/Y parity circuits as in the Kingston witness. This run is therefore **not** compatible with the on-chain recompute path (which needs all five circuits), and its legacy-path settlement uses an attester-supplied 9307 bps. The ledger's own `circuit_sha256` (`6e4968f9…`) uses a different hashing method from the tool's `qasm3` hash and was not compared.
+
+Files: `LIVE_RECEIPT_db97j9s24mrc7383jm50.json`, `REFERENCE_COUNTS_db97j9s24mrc7383jm50_ledger38.json`.
+
 ## What this establishes
 - IBM's API record of this job, read through a separate Reader-only credential, returns **the same counts and the same executed circuits** as the operator's saved evidence file. The saved file was not edited or fabricated after retrieval.
 - IBM recorded executing exactly the GHZ circuits that the committed `tools/run_qaoa_and_ghz_kingston.py` builds (see V4a in `docs/QF_PROV_01_PROPOSAL.md`).
@@ -68,7 +83,7 @@ Because the Nov 3 run used the **same 256 shots** as the Oct 16 run and still ce
 ## What this does NOT establish
 - **Independence:** the Service ID belongs to the operator's own account, so this is a check by the operator. QF-PROV-01's success criterion requires a **second, independent** principal (a different person with Reader, using their own account) to obtain the same digest.
 - **Hardware origin:** IBM signs nothing (V3). This is agreement with IBM's API record, not cryptographic proof that a QPU produced the counts. IBM remains trusted.
-- The Marrakesh and Fez jobs were not retrieved.
+- The Fez job was not retrieved.
 
 ## Credential handling
 The key was loaded from a `600`-permission env file outside the repo into a single subshell. It never appeared in tool output (checked programmatically) or in these files. A first attempt failed at IAM sign-in (`Provided API key could not be found`) with a 43-character key, which was probably truncated in copying. The second, 44-character key succeeded. **That key was pasted into a chat session and must be treated as exposed: delete it in IBM Cloud.**

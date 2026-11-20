@@ -1,0 +1,38 @@
+{
+  "backend": "ibm_marrakesh",
+  "boundary": "Agreement with IBM's API record as retrieved by this verifier; NOT proof of hardware origin.",
+  "comparison": {
+    "all_match": true,
+    "checks": {
+      "backend": true,
+      "counts": true,
+      "job_id": true,
+      "measurement_digest": true,
+      "pub_count": true
+    },
+    "reference": "/tmp/claude-1000/-home-quant/6e928341-2355-4625-839c-95748d475477/scratchpad/ref_marrakesh_entry38.json"
+  },
+  "isa_circuit_sha256": [
+    "aec1b60c5812dca11d4ea9dc716266edbf5ccd3a7c8cfff25a51084ebdfc6795"
+  ],
+  "job_id": "db97j9s24mrc7383jm50",
+  "job_status": "DONE",
+  "layout": "raw",
+  "measurement_digest_sha256": "1d23759b0de2986fa823200c5fc657b622c3fc1694dcee07b058694211b8595b",
+  "pubs": [
+    {
+      "000": 486,
+      "001": 16,
+      "010": 13,
+      "011": 3,
+      "100": 10,
+      "101": 7,
+      "110": 22,
+      "111": 467
+    }
+  ],
+  "shots_per_pub": [
+    1024
+  ],
+  "source": "ibm_live_read_only"
+}
