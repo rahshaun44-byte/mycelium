@@ -137,3 +137,25 @@ def test_manifest_never_contains_credentials_or_instance():
     text = V.DEFAULT_MANIFEST.read_text()
     for needle in ("crn:v1", "apikey", "QF_PROV_IBM_API_KEY=", "token"):
         assert needle not in text
+
+
+def test_offline_selftest_passes_against_bundled_evidence(manifest):
+    st = V.offline_selftest(manifest, REPO)
+    assert st["all_ok"] is True and len(st["selftest"]) == 6
+
+
+def test_offline_selftest_detects_tampered_evidence(manifest, tmp_path):
+    import shutil
+    root = tmp_path / "kit"
+    (root / "tools").mkdir(parents=True)
+    shutil.copytree(EVID, root / "docs" / "evidence" / "qf_prov_01")
+    f = root / "docs" / "evidence" / "qf_prov_01" / "LIVE_RECEIPT_dbfaqmvpc3tc739n3ccg.json"
+    r = json.loads(f.read_text()); r["pubs"][0]["00"] += 1; f.write_text(json.dumps(r))
+    st = V.offline_selftest(manifest, root)
+    bad = [x["job_id"] for x in st["selftest"] if not x["ok"]]
+    assert st["all_ok"] is False and bad == ["dbfaqmvpc3tc739n3ccg"]
+
+
+def test_offline_selftest_cli(manifest, capsys):
+    assert V.main(["--offline-selftest"]) == 0
+    assert "SELFTEST: PASS" in capsys.readouterr().out

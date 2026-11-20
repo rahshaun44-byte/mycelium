@@ -95,6 +95,26 @@ def run(manifest: Dict[str, Any], fetch: Fetcher, only: Optional[List[str]] = No
             "boundary": manifest.get("boundary", P.BOUNDARY)}
 
 
+def offline_selftest(manifest: Dict[str, Any], root: Path) -> Dict[str, Any]:
+    """No network, no credentials: recompute each manifest digest from the counts in the bundled evidence
+    receipts (paths relative to the kit/repo root) and confirm it equals the manifest's expected digest."""
+    rows = []
+    for j in manifest["jobs"]:
+        path = root / j["evidence_receipt"]
+        try:
+            r = json.loads(path.read_text(encoding="utf-8"))
+            if j["layout"] == "ghz5":
+                arrays = [r["counts"][k] for k in ("ghz_zzz", "ghz_xxx", "ghz_xyy", "ghz_yxy", "ghz_yyx")]
+                got = P.measurement_digest(r["job_id"], r["backend"], arrays)
+            else:
+                got = P.raw_digest(r["job_id"], r["backend"], r["pubs"])
+            ok = got == j["expected_measurement_digest_sha256"] and r["job_id"] == j["job_id"]
+            rows.append({"job_id": j["job_id"], "ok": ok, "recomputed": got})
+        except Exception as exc:
+            rows.append({"job_id": j["job_id"], "ok": False, "error": f"{type(exc).__name__}: {exc}"})
+    return {"selftest": rows, "all_ok": bool(rows) and all(x["ok"] for x in rows)}
+
+
 def print_table(report: Dict[str, Any]) -> None:
     print(f"{'job':22} {'layout':6} {'digest':8} {'isa':11} {'decision':9} result")
     for r in report["jobs"]:
@@ -114,8 +134,16 @@ def main(argv: Optional[List[str]] = None, fetch: Optional[Fetcher] = None) -> i
     ap.add_argument("--job", action="append", help="verify only this job id (repeatable)")
     ap.add_argument("--channel", choices=P.CHANNELS)
     ap.add_argument("--out", type=Path, help="write the full JSON report here")
+    ap.add_argument("--offline-selftest", action="store_true",
+                    help="no network: check manifest digests against the bundled evidence receipts")
     a = ap.parse_args(argv)
     manifest = json.loads(a.manifest.read_text(encoding="utf-8"))
+    if a.offline_selftest:
+        st = offline_selftest(manifest, a.manifest.resolve().parent.parent)
+        for row in st["selftest"]:
+            print(f"{row['job_id']:22} {'OK' if row['ok'] else 'FAIL ' + row.get('error', 'digest mismatch')}")
+        print(f"SELFTEST: {'PASS' if st['all_ok'] else 'FAIL'} (offline; no IBM contact)")
+        return 0 if st["all_ok"] else 1
     report = run(manifest, fetch or live_fetcher(P.make_service(None, a.channel)), a.job)
     if a.out:
         a.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
