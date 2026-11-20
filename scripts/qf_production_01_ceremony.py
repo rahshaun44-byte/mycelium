@@ -122,6 +122,65 @@ def compute_artifact_inventory() -> Dict[str, Any]:
     }
 
 
+DRAFT_SIGNATURE_TEST = "tests/test_qf_bot_operation_requires_signature.py"
+_TRANSPORT_FALLBACK_MARKERS = (
+    "extract_trusted_transport_ip",
+    "x-forwarded-for",
+    "x-real-ip",
+    "request.client",
+)
+
+
+def _verify_no_unsigned_transport_fallback() -> tuple[bool, str]:
+    """Fail-closed check that qf-bot derives device identity from a signature only.
+
+    Two conditions, both required:
+      1. Behaviour: the signature regression suite passes against the bot_server.py on disk
+         (unsigned loopback callers with forged X-Forwarded-For / X-Real-IP are refused).
+      2. Structure: resolve_request_device_id() contains no transport-address fallback.
+    A missing test file, a missing resolver, a timeout or any failure leaves the gate unverified.
+    """
+    import ast
+
+    bot_path = ROOT_DIR / "mcp_layer/qf_bot/bot_server.py"
+    test_path = ROOT_DIR / DRAFT_SIGNATURE_TEST
+    if not bot_path.is_file():
+        return False, f"Missing {bot_path.relative_to(ROOT_DIR)}"
+    if not test_path.is_file():
+        return False, f"Missing {DRAFT_SIGNATURE_TEST}; cannot verify signature-only authority"
+
+    src = bot_path.read_text(encoding="utf-8")
+    resolver = next(
+        (n for n in ast.walk(ast.parse(src))
+         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "resolve_request_device_id"),
+        None,
+    )
+    if resolver is None:
+        return False, "resolve_request_device_id() not found in bot_server.py"
+    body = resolver.body
+    if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant):
+        body = body[1:]  # ignore the docstring, which may describe the removed fallback
+    code = "\n".join(ast.unparse(stmt) for stmt in body).lower()
+    found = [m for m in _TRANSPORT_FALLBACK_MARKERS if m in code]
+    if found:
+        return False, f"resolve_request_device_id() still references transport identity: {found}"
+
+    try:
+        proc = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", DRAFT_SIGNATURE_TEST],
+            cwd=ROOT_DIR, capture_output=True, text=True, timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"{DRAFT_SIGNATURE_TEST} timed out"
+    tail = (proc.stdout.strip().splitlines() or ["<no output>"])[-1]
+    if proc.returncode != 0:
+        return False, f"{DRAFT_SIGNATURE_TEST} failed: {tail}"
+    return True, (
+        f"resolve_request_device_id() has no transport fallback; {DRAFT_SIGNATURE_TEST}: {tail} "
+        f"(bot_server.py sha256={_sha256_file(bot_path)})"
+    )
+
+
 def evaluate_all_gate_dispositions() -> List[GateDisposition]:
     # 1. L1 Identity
     ident = AthenaIdentityLayer.build_identity_envelope()
@@ -140,8 +199,7 @@ def evaluate_all_gate_dispositions() -> List[GateDisposition]:
     priv_ok, priv_msg = c_gate.verify_offline_privacy_posture()
 
     # 5. Draft approvals (verify unsigned X-Forwarded-For fallback is eliminated)
-    bot_server_src = (ROOT_DIR / "mcp_layer/qf_bot/bot_server.py").read_text(encoding="utf-8")
-    draft_sig_enforced = "require_signature: bool = True" in bot_server_src and "if require_signature:\n        return None" in bot_server_src
+    draft_sig_enforced, draft_sig_evidence = _verify_no_unsigned_transport_fallback()
 
     # 6. Titan M3 StrongBox key presence
     pixel_key_path = Path.home() / ".config" / "quantumflex" / "devices" / "pixel-11-pro.pem"
@@ -234,7 +292,7 @@ def evaluate_all_gate_dispositions() -> List[GateDisposition]:
             phase=3,
             disposition="UNSIGNED_XFF_FALLBACK_ELIMINATED" if draft_sig_enforced else "VULNERABLE_FALLBACK",
             verified=draft_sig_enforced,
-            evidence="bot_server.get_request_authority(require_signature=True) rejects unsigned X-Forwarded-For/IP claims with HTTP 403.",
+            evidence=draft_sig_evidence,
         ),
         GateDisposition(
             gate_id="OPA_WASM_POLICIES",
