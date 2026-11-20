@@ -188,6 +188,58 @@ CHANNELS = ("ibm_cloud", "ibm_quantum_platform")
 DEFAULT_CHANNEL = "ibm_cloud"  # instances created on cloud.ibm.com (url https://cloud.ibm.com)
 
 
+def raw_digest(job_id: str, backend: str, pubs: List[Dict[str, int]]) -> str:
+    """Layout-agnostic digest: sha256 of canonical JSON {job_id, backend, pubs:[counts...]} (sorted, compact)."""
+    canon = json.dumps({"job_id": job_id, "backend": backend, "pubs": [dict(sorted(c.items())) for c in pubs]},
+                       sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def fetch_live_raw(job_id: str, service: Any) -> Dict[str, Any]:
+    """READ-ONLY, any circuit layout: every PUB's counts and ISA circuit hash."""
+    job = service.job(job_id)
+    status = str(job.status())
+    if "DONE" not in status.upper():
+        raise RuntimeError(f"job {job_id} not completed (status={status})")
+    result = job.result()
+    pubs = [dict(sorted(list(r.data.values())[0].get_counts().items())) for r in result]
+    isa: List[Optional[str]] = []
+    try:
+        for pub in job.inputs.get("pubs", []):
+            qc = pub[0] if isinstance(pub, (list, tuple)) else getattr(pub, "circuit", pub)
+            isa.append(circuit_sha256(qc))
+    except Exception as exc:
+        isa = [None] * len(pubs)
+        print(f"[warn] job inputs unavailable: {type(exc).__name__}", file=sys.stderr)
+    backend = job.backend()
+    return {"source": "ibm_live_read_only", "layout": "raw", "job_id": job.job_id(),
+            "backend": getattr(backend, "name", str(backend)), "job_status": status,
+            "pubs": pubs, "isa_circuit_sha256": isa}
+
+
+def build_raw_receipt(m: Dict[str, Any]) -> Dict[str, Any]:
+    r = dict(m)
+    r["measurement_digest_sha256"] = raw_digest(m["job_id"], m["backend"], m["pubs"])
+    r["shots_per_pub"] = [sum(c.values()) for c in m["pubs"]]
+    r["boundary"] = BOUNDARY
+    return r
+
+
+def compare_raw(receipt: Dict[str, Any], ref_path: Path) -> Dict[str, Any]:
+    """Reference JSON: {"job_id", "backend", "pubs": [counts, ...]} or a single "counts" object."""
+    ref = json.loads(ref_path.read_text(encoding="utf-8"))
+    ref_pubs = ref.get("pubs") or [ref["counts"]]
+    ref_pubs = [dict(sorted((k, int(v)) for k, v in c.items())) for c in ref_pubs]
+    checks = {
+        "job_id": receipt["job_id"] == ref["job_id"],
+        "backend": receipt["backend"] == ref["backend"],
+        "pub_count": len(receipt["pubs"]) == len(ref_pubs),
+        "counts": receipt["pubs"] == ref_pubs,
+        "measurement_digest": receipt["measurement_digest_sha256"] == raw_digest(ref["job_id"], ref["backend"], ref_pubs),
+    }
+    return {"reference": str(ref_path), "checks": checks, "all_match": all(checks.values())}
+
+
 def make_service(account: Optional[str], channel: Optional[str] = None) -> Any:
     """Builds a QiskitRuntimeService. Never called by the offline tests with a real client."""
     from qiskit_ibm_runtime import QiskitRuntimeService
@@ -245,8 +297,25 @@ def main(argv: Optional[List[str]] = None, service: Any = None) -> int:
                     help=f"IBM channel (default: $QF_PROV_IBM_CHANNEL or {DEFAULT_CHANNEL}); "
                          "use the channel the instance was created on")
     ap.add_argument("--compare-record", type=Path)
+    ap.add_argument("--layout", choices=("ghz5", "raw"), default="ghz5",
+                    help="ghz5: Kingston 5-circuit GHZ witness (default); raw: any layout, all PUB counts")
+    ap.add_argument("--compare-counts", type=Path, help="raw layout: reference JSON {job_id, backend, counts|pubs}")
     ap.add_argument("--out", type=Path, help="write receipt JSON here")
     args = ap.parse_args(argv)
+
+    if args.layout == "raw":
+        if not (args.live and args.job_id):
+            ap.error("--layout raw requires --live --job-id")
+        receipt = build_raw_receipt(fetch_live_raw(args.job_id, service or make_service(args.account, args.channel)))
+        rc = 0
+        if args.compare_counts:
+            receipt["comparison"] = compare_raw(receipt, args.compare_counts)
+            rc = 0 if receipt["comparison"]["all_match"] else 1
+        text = json.dumps(receipt, indent=2, sort_keys=True)
+        if args.out:
+            args.out.write_text(text + "\n", encoding="utf-8")
+        print(text)
+        return rc
 
     if args.live:
         if not args.job_id:

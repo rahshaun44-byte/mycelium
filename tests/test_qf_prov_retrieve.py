@@ -220,3 +220,48 @@ def test_live_record_without_circuit_hashes_reports_not_compared(tmp_path, monke
     assert rc == 0 and rec["comparison"]["all_match"] is True
     assert "isa_circuit_sha256" not in rec["comparison"]["checks"]
     assert any("NOT compared" in n for n in rec["comparison"]["notes"])
+
+
+# --------------------------------------------------------------------------- raw layout (any circuit set)
+
+class _FakeRawJob(_FakeJob):
+    def __init__(self, job_id, backend, pubs_counts, status="DONE"):
+        from qiskit.primitives.containers import BitArray, DataBin, PrimitiveResult, SamplerPubResult
+        self._id, self._backend, self._status = job_id, backend, status
+        self._result = PrimitiveResult([SamplerPubResult(DataBin(c=BitArray.from_counts(c, num_bits=3))) for c in pubs_counts])
+        self.inputs = {}
+
+
+MARRAKESH = {"000": 486, "001": 16, "010": 13, "011": 3, "100": 10, "101": 7, "110": 22, "111": 467}
+
+
+def test_raw_layout_single_pub_matches_reference(tmp_path):
+    ref = tmp_path / "ref.json"
+    ref.write_text(json.dumps({"job_id": "db97j9s24mrc7383jm50", "backend": "ibm_marrakesh", "counts": MARRAKESH}))
+    svc = _FakeService(_FakeRawJob("db97j9s24mrc7383jm50", "ibm_marrakesh", [MARRAKESH]))
+    rc = P.main(["--live", "--layout", "raw", "--job-id", "db97j9s24mrc7383jm50", "--compare-counts", str(ref), "--out", str(tmp_path / "r.json")], service=svc)
+    r = json.loads((tmp_path / "r.json").read_text())
+    assert rc == 0 and r["comparison"]["all_match"] is True and r["shots_per_pub"] == [1024]
+    assert r["measurement_digest_sha256"] == P.raw_digest("db97j9s24mrc7383jm50", "ibm_marrakesh", [MARRAKESH])
+
+
+def test_raw_layout_detects_altered_counts_and_extra_pub(tmp_path):
+    ref = tmp_path / "ref.json"
+    ref.write_text(json.dumps({"job_id": "db97j9s24mrc7383jm50", "backend": "ibm_marrakesh", "counts": MARRAKESH}))
+    bad = dict(MARRAKESH, **{"000": 485, "001": 17})
+    svc = _FakeService(_FakeRawJob("db97j9s24mrc7383jm50", "ibm_marrakesh", [bad]))
+    assert P.main(["--live", "--layout", "raw", "--job-id", "db97j9s24mrc7383jm50", "--compare-counts", str(ref), "--out", str(tmp_path / "a.json")], service=svc) == 1
+    svc2 = _FakeService(_FakeRawJob("db97j9s24mrc7383jm50", "ibm_marrakesh", [MARRAKESH, MARRAKESH]))
+    rc = P.main(["--live", "--layout", "raw", "--job-id", "db97j9s24mrc7383jm50", "--compare-counts", str(ref), "--out", str(tmp_path / "b.json")], service=svc2)
+    assert rc == 1 and json.loads((tmp_path / "b.json").read_text())["comparison"]["checks"]["pub_count"] is False
+
+
+def test_raw_digest_is_order_insensitive_within_counts():
+    a = P.raw_digest("j", "b", [{"000": 1, "111": 2}])
+    b = P.raw_digest("j", "b", [{"111": 2, "000": 1}])
+    assert a == b and a != P.raw_digest("j", "b", [{"000": 2, "111": 1}])
+
+
+def test_raw_layout_requires_live(tmp_path):
+    with pytest.raises(SystemExit):
+        P.main(["--layout", "raw", "--record", str(tmp_path / "x.json")])
