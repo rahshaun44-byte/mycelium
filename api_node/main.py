@@ -391,6 +391,7 @@ async def verify_auth_response(request: Request):
 # ==============================================================================
 
 WITNESS_DB_PATH = Path.home() / ".config" / "quantumflex" / "devices" / "witness_checkpoints.sqlite"
+WITNESS_DB_LOCK_TIMEOUT_S = 5.0
 
 def _init_witness_db():
     WITNESS_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -461,8 +462,17 @@ async def record_audit_checkpoint(request: Request):
 
     now_epoch = int(time.time())
 
-    conn = sqlite3.connect(str(WITNESS_DB_PATH))
+    conn = sqlite3.connect(str(WITNESS_DB_PATH), timeout=WITNESS_DB_LOCK_TIMEOUT_S)
     cur = conn.cursor()
+
+    # Take the write lock BEFORE the rollback/fork checks so check and insert
+    # are one atomic transaction: no other process can record a checkpoint in
+    # between. Early returns close without commit, which rolls back.
+    try:
+        cur.execute("BEGIN IMMEDIATE")
+    except sqlite3.OperationalError:
+        conn.close()
+        raise HTTPException(status_code=503, detail="Witness ledger busy; retry the checkpoint")
 
     # Query latest recorded checkpoint for this node to detect rollback or fork
     cur.execute(
@@ -485,6 +495,30 @@ async def record_audit_checkpoint(request: Request):
                 status_code=409,
                 detail=f"UNKNOWN — EXTERNAL CHECKPOINT FORK DETECTED: Conflicting head hash for sequence {sequence}"
             )
+        if sequence == latest_seq:
+            # Identical retransmission (ECDSA signatures differ per send, the
+            # state does not). Acknowledge with the ORIGINAL receipt; witnessed
+            # history is append-only and is never rewritten.
+            cur.execute(
+                "SELECT head_hash, witness_timestamp, witness_signature_hex FROM witness_checkpoints "
+                "WHERE node_id = ? AND sequence = ?",
+                (node_id, sequence),
+            )
+            orig_head, orig_ts, orig_sig = cur.fetchone()
+            conn.close()
+            return {
+                "status": "DUPLICATE",
+                "decision": "ALLOW",
+                "node_id": node_id,
+                "sequence": sequence,
+                "head_hash": orig_head,
+                "witness_timestamp": orig_ts,
+                "witness_signature_hex": orig_sig,
+                "canonical_receipt": (
+                    f"QF-WITNESS-RECEIPT-v1\nNODE_ID:{node_id}\nSEQUENCE:{sequence}\n"
+                    f"HEAD_HASH:{orig_head}\nWITNESS_TIMESTAMP:{orig_ts}"
+                ),
+            }
 
     # Sign witness receipt with Yoga Ed25519 key
     key_file = Path.home() / "quantum-flex" / "keys" / "ed25519_private.pem"
@@ -492,15 +526,24 @@ async def record_audit_checkpoint(request: Request):
     witness_msg = f"QF-WITNESS-RECEIPT-v1\nNODE_ID:{node_id}\nSEQUENCE:{sequence}\nHEAD_HASH:{head_hash}\nWITNESS_TIMESTAMP:{now_epoch}"
     witness_sig = priv_key.sign(witness_msg.encode("utf-8"))
 
-    cur.execute(
-        """
-        INSERT OR REPLACE INTO witness_checkpoints 
-        (node_id, sequence, timestamp, head_hash, signature_der_hex, witness_timestamp, witness_signature_hex)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (node_id, sequence, timestamp, head_hash, sig_der_hex, now_epoch, witness_sig.hex())
-    )
-    conn.commit()
+    try:
+        # Plain INSERT: a stored checkpoint can never be replaced, even by a
+        # concurrent submission that raced past the checks above.
+        cur.execute(
+            """
+            INSERT INTO witness_checkpoints
+            (node_id, sequence, timestamp, head_hash, signature_der_hex, witness_timestamp, witness_signature_hex)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (node_id, sequence, timestamp, head_hash, sig_der_hex, now_epoch, witness_sig.hex())
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.close()
+        raise HTTPException(
+            status_code=409,
+            detail=f"UNKNOWN — CONCURRENT CHECKPOINT CONFLICT: sequence {sequence} was recorded by another submission"
+        )
     conn.close()
 
     return {
@@ -976,7 +1019,7 @@ async def ingest_edge_heartbeat(payload: EdgeTelemetryPayload, request: Request)
     - Enforces canonical signature binding (QF-EDGE-TRUST-v2)
     - Enforces 60-second timestamp freshness window
     - Atomically consumes (node_id, nonce) in SQLite WAL to prevent replay attacks
-    - Derives transport_peer_ip strictly with reverse-proxy trust boundary (Gate C)
+    - Derives transport_peer_ip from the socket peer only; forwarding headers are ignored (Gate C)
     - Separates caller hardware_claim from hardware_verified attestation
     - Executes durable synchronous write to PostgreSQL before returning 202 Accepted
     """
@@ -984,11 +1027,13 @@ async def ingest_edge_heartbeat(payload: EdgeTelemetryPayload, request: Request)
     from src.edge_verification import (
         verify_heartbeat,
         HeartbeatVerificationError,
-        extract_trusted_transport_ip,
     )
 
-    # 1. Transport Peer IP Authentication with Reverse-Proxy Boundary (Gate C)
-    transport_ip = extract_trusted_transport_ip(request)
+    # 1. Transport peer IP (Gate C): the socket peer, never a forwarding header.
+    # api-node is reached on the tailnet through a raw `tailscale serve` TCP forward, so
+    # every tailnet caller arrives from 127.0.0.1 and any X-Forwarded-For / X-Real-IP was
+    # written by the caller. Loopback is not a trusted proxy here.
+    transport_ip = request.client.host if request.client and request.client.host else ""
 
     # 2. Cryptographic Signature, Freshness & Replay Verification Gate (Phase 2.1)
     raw_body = await request.body()
