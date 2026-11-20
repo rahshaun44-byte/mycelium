@@ -136,7 +136,7 @@ def load_record(record_path: Path) -> Dict[str, Any]:
     isa = {m["name"]: m.get("isa_circuit_sha256") for m in raw.get("transpiled_circuit_metadata", [])}
     return {
         "source": "offline_record",
-        "record_path": str(record_path),
+        "record_path": f"{record_path.parent.name}/{record_path.name}",  # no absolute local paths in receipts
         "record_sha256": hashlib.sha256(record_path.read_bytes()).hexdigest(),
         "record_checksum_ok": verify_record_checksums(record_path),
         "job_id": raw["job_id"],
@@ -237,7 +237,7 @@ def compare_raw(receipt: Dict[str, Any], ref_path: Path) -> Dict[str, Any]:
         "counts": receipt["pubs"] == ref_pubs,
         "measurement_digest": receipt["measurement_digest_sha256"] == raw_digest(ref["job_id"], ref["backend"], ref_pubs),
     }
-    return {"reference": str(ref_path), "checks": checks, "all_match": all(checks.values())}
+    return {"reference": ref_path.name, "checks": checks, "all_match": all(checks.values())}
 
 
 def make_service(account: Optional[str], channel: Optional[str] = None) -> Any:

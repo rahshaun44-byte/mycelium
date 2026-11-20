@@ -265,3 +265,12 @@ def test_raw_digest_is_order_insensitive_within_counts():
 def test_raw_layout_requires_live(tmp_path):
     with pytest.raises(SystemExit):
         P.main(["--layout", "raw", "--record", str(tmp_path / "x.json")])
+
+
+@needs_records
+def test_receipts_contain_no_absolute_local_paths(tmp_path):
+    out = tmp_path / "r.json"
+    assert P.main(["--record", str(POS), "--out", str(out)]) == 0
+    text = out.read_text()
+    assert "/home/" not in text and str(RESEARCH) not in text
+    assert json.loads(text)["record_path"] == "ibm-qaoa-ghz-kingston-20261104T211541Z/raw_acquisition.json"
