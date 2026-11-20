@@ -1,0 +1,107 @@
+# QF-PROV-01: Independent Quantum Measurement Provenance (PROPOSAL)
+
+| Field | Value |
+|---|---|
+| Status | **PROPOSED, NOT STARTED.** No contract change, no IBM API calls, no QPU spend authorized. |
+| Date | 2026-11-19 |
+| Branch context | `settler-hardening-01` at `e608afb` (on-chain recompute from counts, strict mode) |
+| Related | `docs/QF_PROD_RESEAL_02_PROPOSAL.md`; PR #1 |
+
+## Property to establish
+> A settlement must not be approved merely because an attester supplies mathematically valid measurements.
+> There must also be independently verifiable evidence that those measurements came from the claimed IBM Quantum job.
+
+## What `e608afb` already guarantees and what it doesn't
+
+| Layer | Status at `e608afb` |
+|---|---|
+| Integrity: SHA-256 binds payload ↔ signed settlement | **Enforced on-chain** |
+| Mathematical correctness: F / UCB recomputed from the five circuits' counts | **Enforced on-chain** (`computeGhzMetrics`, exact match with signed values) |
+| Authenticity: the counts are what IBM returned for the job ID | **Not established.** `raw_acquisition.json` is an operator-saved file, and fabricated counts are undetectable on-chain. |
+
+## Truth Log Gate
+
+**Why:** the remaining gap in the central claim is authenticity. A dishonest operator controlling the attester key can submit fabricated counts that pass every on-chain check.
+
+**What (this milestone):** design, then implement, a path where someone other than the operator obtains the job's results from IBM and attests to them, and the contract requires that attestation in addition to the existing one.
+
+**Variables:** findings so far, labelled by evidence level.
+
+| # | Question | Finding | Evidence |
+|---|---|---|---|
+| V1 | What does a completed job expose? | `RuntimeJobV2` offers `job_id`, `backend`, `creation_date`, `status`, `inputs` (submitted PUBs/circuits), `result()` (counts), `metrics()`, `usage()`, `properties()` (backend calibration), `instance` (IBM Cloud CRN), `private`, `session_id`, `tags`, `logs`. | **VERIFIED, offline** introspection of `qiskit-ibm-runtime` 0.50.0 installed on qfx-yoga |
+| V2 | Can results be fetched by job ID? | `QiskitRuntimeService.job(job_id)` retrieves a job, but only through an authenticated service with access to the job's IBM Cloud **instance**. A third party needs read access to that instance. | VERIFIED (SDK API shape). Live access rules, sharing and roles: **UNKNOWN** until tested |
+| V3 | Does IBM sign results (Option C)? | No signing, attestation or provenance mechanism exists anywhere in the installed SDK (the only "signature" matches are gate instruction signatures). | **VERIFIED for the SDK.** The raw REST API returning something the SDK drops: UNKNOWN, but unlikely |
+| V4 | Can the circuits be tied to the claim? | Our raw records already store per-circuit `logical_circuit_sha256`, `isa_circuit_sha256` and `physical_layout`. `job.inputs` should let a verifier recompute these and confirm the job ran the claimed GHZ circuits. | Record fields VERIFIED (e.g. `dblq0mhkbkrc73co7dqg`). Reproducing the hashes from `inputs`: **UNKNOWN** until tested |
+| V5 | What are retention and private jobs? | `private` jobs may not keep retrievable inputs/results, and the retention period is not known. | UNKNOWN: check IBM docs plus one live retrieval of an existing job |
+| V6 | Is the canonical encoding reproducible? | The canonical payload `abi.encode(jobId, rawSha, GhzCounts)` is deterministic **given** the counts, and the counts map from `result()` by bitstring. Whether two retrievals return identical counts: UNKNOWN until tested. | Partly verified (encoding) |
+
+## Design options
+
+| Option | Architecture | What it proves | Residual trust |
+|---|---|---|---|
+| **A** | One independent verifier (not the operator) holds read-only instance access, fetches `job(job_id)` over TLS, checks circuits (V4) and backend, builds the canonical payload, and signs `(jobId, backend, payloadHash, rawSha?)` | IBM's API, as observed by an independent party, returned these counts for this job | Verifier honesty; IBM's API; TLS |
+| **B** | Like A, but k-of-n independent verifiers must sign the same payload hash | The same, with no single-verifier trust | Collusion of k verifiers; IBM; TLS |
+| **C** | IBM-signed execution receipt | Provider-signed origin | **Not available** in the SDK (V3) |
+| **D** | The existing attester fetches and signs | Process hygiene only | **No independence.** It is the operator itself. |
+| **E** (research) | zkTLS / TLSNotary-style proof that the HTTPS response came from IBM's API, verified off-chain or on-chain | The response was served by IBM's TLS endpoint, **without trusting any verifier** | IBM; protocol and implementation maturity; cost |
+
+**Recommendation:** **B** (start with a 1-of-1 "A" deployment and grow to k-of-n), with **E** tracked as research. C is ruled out for now by V3.
+
+## Proposed verification chain
+```
+IBM Quantum job (job_id, backend)
+   │  independent verifier(s): read-only instance access, TLS
+   ▼
+job.inputs  ──► recompute logical/ISA circuit SHA-256 ─► must match the claimed GHZ circuits
+job.result() ─► per-circuit counts ─► canonical payload abi.encode(jobId, rawSha, GhzCounts)
+   │
+   ▼  each verifier signs ProvenanceAttestation{jobId, backendHash, payloadHash, circuitSetHash, retrievedAt}
+QuantumFlexUSDCSettler (recompute path)
+   ├─ sha256(payload) == blockHash                          (existing)
+   ├─ computeGhzMetrics(counts) == signed metrics            (existing, e608afb)
+   ├─ k-of-n PROVENANCE verifier signatures over payloadHash (NEW, separate key registry)
+   ├─ attester M-of-N signatures                             (existing)
+   └─ replay guard, payout cap, strict mode                  (existing, unchanged)
+   ▼
+fail-closed settlement
+```
+
+## Contract requirements (future implementation)
+- A **separate provenance-verifier key registry** and threshold, independent of the attester registry. No key may be in both, so the operator cannot sign both roles.
+- Provenance signatures over a typed EIP-712 `ProvenanceAttestation` bound to `jobId`, a backend identifier, `payloadHash` and a circuit-set hash.
+- **Fail closed:** missing or insufficient provenance signatures revert. Strict mode stays; the legacy path stays disabled by default.
+- Gas: measure the k extra P-256 verifications (OpenZeppelin `P256`, or RIP-7212 where available) before fixing k.
+
+## Open questions
+1. Can a non-operator principal get **read-only** access to the instance's jobs (IBM Cloud IAM roles)? Without it, A and B reduce to D.
+2. Do two independent retrievals return byte-identical counts? (V6)
+3. Retention, private jobs and API version drift (V5): how long is a job's result retrievable, and what happens after?
+4. How is a verifier stopped from signing fabricated metadata? (Answer: the payload hash is recomputed by each verifier from IBM's response, and k-of-n limits single-verifier lies. A verifier colluding with the operator is the residual risk.)
+5. Gas budget for k extra signatures plus the existing path.
+6. Verifier key custody: is hardware-backed (StrongBox / TPM) required?
+
+## Acceptance criteria
+| Requirement | Expected |
+|---|---|
+| Independent IBM retrieval by a non-operator principal | Demonstrated |
+| Job identity, backend and circuit hashes | Verified against the raw record |
+| Measurement digest | Independently reproduced by ≥2 retrievals |
+| Provenance signature(s) | Verified on-chain, separate registry |
+| Fabricated or altered measurements | Rejected |
+| Missing provenance | Rejected (fail closed) |
+| Existing positive control (`dblq0mhkbkrc73co7dqg`) | Still settles |
+| Existing negative control (`db8nsvob3g5c73egl760`) | Still reverts |
+| QF-VER-01, QF-SAN-01, sealed manifest | Unchanged |
+
+## Boundary that must stay explicit
+An independently retrieved IBM result proves **consistency with IBM's API record as seen by independent parties.** Without an IBM-signed receipt (unavailable, V3) or a zkTLS proof (Option E), it is **not** cryptographic proof of hardware origin, and IBM itself remains trusted.
+
+## Scope restrictions
+No change to QF-VER-01, QF-SAN-01, frozen Sentinel components or the sealed production manifest. No settlement-contract change during design. No new QPU spend (retrieving existing jobs costs no QPU time). No mainnet deployment. The NLnet grant track stays separate. **The first live step (one read-only retrieval of an existing job) needs explicit operator approval and credentials.**
+
+## Next steps (each needs approval)
+1. Operator: confirm IBM Cloud IAM options for read-only instance access (open question 1).
+2. One read-only retrieval of `dblq0mhkbkrc73co7dqg` with operator credentials. Compare counts and circuit hashes against `raw_acquisition.json` (V2, V4, V5, V6).
+3. Write the verifier tool (off-chain, read-only) and its tests.
+4. Contract: provenance registry and recompute-path requirement, tests first.
