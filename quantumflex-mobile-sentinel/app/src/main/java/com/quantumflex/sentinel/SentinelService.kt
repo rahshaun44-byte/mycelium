@@ -215,19 +215,10 @@ class SentinelService : Service() {
         // 6. Execute Phase 6.2 QuantumFlex Intelligence Assurance (QIAL) Suite
         QuantumFlexIntelligenceAssurance.runAssuranceVerificationSuite(this)
 
-        // Ensure monotonic progression past previous witness checkpoints
-        val curCount = ledger.verifyIntegrity().count
-        if (curCount < 3625) {
-            val needed = (3625 - curCount).toInt()
-            Log.i(TAG, "Advancing ledger chain by $needed events to synchronize past witness sequence 3620...")
-            for (i in 1..needed) {
-                ledger.appendEvent(
-                    timestamp = startEpoch,
-                    eventType = "SYNC_CADENCE_$i",
-                    decision = InvariantDecision.ALLOW
-                )
-            }
-        }
+        // No padding toward the witness's sequence. If the local ledger is
+        // shorter than what the witness last recorded, that is a rollback, and
+        // the witness's 409 ROLLBACK DETECTED is the correct outcome. Synthetic
+        // ALLOW events appended to clear that check would be fabricated evidence.
 
         // 7. Execute Stage 6.4 QuantumFlex External Trust Anchoring (QETA)
         Log.i(TAG, "==================================================")
