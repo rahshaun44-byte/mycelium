@@ -64,7 +64,11 @@ object BackendClassifier {
     )
 
     private val PREFILL_DISPATCH = Regex("""DispatchDelegate::Initialize\s+prefill\w*""")
-    private val DECODE_DISPATCH = Regex("""DispatchDelegate::Initialize\s+decode\b""")
+    // Signature names vary by model: Gemma3 1B uses "decode" / "prefill_128"; Gemma4 E2B
+    // uses "decode_cache_640" / "prefill_128_cache_640" (plus "verify_cache_*" for
+    // speculative decoding). A trailing \b would reject "decode_cache_*" because '_' is a
+    // word character, so match the prefix.
+    private val DECODE_DISPATCH = Regex("""DispatchDelegate::Initialize\s+decode\w*""")
 
     fun classify(e: ExecutionEvidence): BackendVerdict {
         fun v(a: ActualBackend, why: String) = BackendVerdict(e.requested, a, why)

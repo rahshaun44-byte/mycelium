@@ -40,6 +40,20 @@ class BackendClassifierTest {
         assertEquals(TargetBackend.NPU, v.requested)
     }
 
+    @Test fun gemma4CacheSuffixedSignaturesAreMainGraph() {
+        // Exact signature names logged by gemma-4-E2B-it_Google_Tensor_G6 on the Pixel 11 Pro,
+        // which the tachyon service independently confirmed ran on the NPU.
+        val log = listOf("decode_cache_640", "decode_cache_4096", "prefill_128_cache_640", "verify_cache_640")
+            .map { "I litert  : [dispatch_delegate.cc:128] DispatchDelegate::Initialize $it" }
+        assertEquals(ActualBackend.NPU_CONFIRMED, classify(ev(TargetBackend.NPU, log = log)).actual)
+    }
+
+    @Test fun verifySignatureAloneIsNotDecode() {
+        val log = listOf("prefill_128_cache_640", "verify_cache_640")
+            .map { "I litert  : [dispatch_delegate.cc:128] DispatchDelegate::Initialize $it" }
+        assertEquals(ActualBackend.FALLBACK, classify(ev(TargetBackend.NPU, log = log)).actual)
+    }
+
     @Test fun helperSectionsOnCpuDoNotDemoteMainGraphNpu() {
         val v = classify(ev(TargetBackend.NPU, log = listOf(auxOnCpu, embedderOnCpu, dispatchPrefill, dispatchDecode)))
         assertEquals(ActualBackend.NPU_CONFIRMED, v.actual)
