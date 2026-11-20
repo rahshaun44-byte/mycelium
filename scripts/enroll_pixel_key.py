@@ -119,7 +119,7 @@ def main():
     # its activity is exported, so any app could have reset the operator key that way.
     # challenge.hex() is [0-9a-f] only, so it is safe inside the remote shell string.
     adb(args.serial, "shell",
-        f"run-as {package} sh -c 'printf %s {challenge.hex()} > files/qf_enroll_request'")
+        f"run-as {package} sh -c 'umask 077 && printf %s {challenge.hex()} > files/qf_enroll_request'")
     written = adb(args.serial, "shell", "run-as", package, "cat", "files/qf_enroll_request")
     if written.stdout.decode("ascii", "replace").strip() != challenge.hex():
         sys.exit("Could not place the enrollment challenge in app storage (is the build debuggable?). NOT enrolled.")
