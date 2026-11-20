@@ -24,16 +24,16 @@
           <span class="brand-tag">PIXEL 11 PRO</span>
         </div>
       </div>
-      <div class="top-actions" style="display:flex; align-items:center; gap:8px;">
+      <div class="top-actions">
         <div id="streamStatusBadge" class="operator-badge" role="status" aria-live="polite" title="Cockpit stream (SSE) connection only. Not telemetry." style="font-size:0.65rem; padding:3px 6px;">
           <span id="streamDot" style="color:var(--status-green); font-size:0.7rem;" aria-hidden="true">●</span>
-          <span id="streamStatusText">LIVE</span>
+          <span id="streamStatusText">STREAM</span>
         </div>
         <div id="beaconStatusBadge" class="operator-badge" role="status" aria-live="polite" title="Telemetry beacon: waiting for server status" style="font-size:0.65rem; padding:3px 6px;">
           <span id="beaconDot" style="color:var(--text-dim); font-size:0.7rem;" aria-hidden="true">●</span>
           <span id="beaconStatusText">BEACON ?</span>
         </div>
-        <span class="operator-badge">CHIEF ARCHITECT</span>
+        <span id="operatorRoleBadge" class="operator-badge">CHIEF ARCHITECT</span>
         <button type="button" id="btnPwaInstall" class="btn-pwa-install" onclick="installPWA()" style="display:none;" aria-label="Install QuantumFlex app">
           <span aria-hidden="true">📲</span> Install
         </button>

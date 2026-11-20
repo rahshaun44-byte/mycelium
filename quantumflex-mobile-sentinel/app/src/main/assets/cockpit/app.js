@@ -201,7 +201,8 @@ async function checkDeviceRole() {
 
 function applyDevicePermissions(roleData) {
   const brandTag = document.querySelector('.brand-tag');
-  const opBadge = document.querySelector('.operator-badge');
+  // By id: querySelector('.operator-badge') matched the stream badge first and overwrote it.
+  const opBadge = document.getElementById('operatorRoleBadge');
   const secBanner = document.getElementById('securityBanner');
   const bulkOps = document.getElementById('bulkServiceActions');
   const termInput = document.getElementById('termInput');
@@ -851,13 +852,13 @@ function updateConnectionIndicator(state, message) {
   if (!dot || !text) return;
   if (state === 'live') {
     dot.style.color = 'var(--status-green)';
-    text.textContent = 'LIVE';
+    text.textContent = 'STREAM LIVE';
   } else if (state === 'reconnecting') {
     dot.style.color = 'var(--status-amber)';
-    text.textContent = 'RECONNECTING';
+    text.textContent = 'STREAM RECONNECTING';
   } else {
     dot.style.color = 'var(--status-red)';
-    text.textContent = 'OFFLINE';
+    text.textContent = 'STREAM OFFLINE';
   }
 }
 

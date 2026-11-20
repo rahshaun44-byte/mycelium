@@ -92,8 +92,11 @@ body::before {
   border-bottom: 1px solid var(--border-subtle);
   padding: 46px 16px 12px 16px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  row-gap: 8px;
+  column-gap: 10px;
   flex-shrink: 0;
 }
 
@@ -101,6 +104,7 @@ body::before {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .brand-signal-dot {
@@ -134,12 +138,28 @@ body::before {
   background: var(--teal-dim);
   padding: 2px 6px;
   border-radius: 4px;
+  white-space: nowrap;
 }
 
 .top-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
+}
+
+.top-actions .operator-badge {
+  white-space: nowrap;
+}
+
+/* Phones: brand on the first row, status badges on their own row below it. */
+@media (max-width: 520px) {
+  .top-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .btn-pwa-install {
