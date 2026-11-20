@@ -494,8 +494,8 @@ def test_qf_verify_receipt_sha256_and_ast_guard_fail_closed(
             str(good_test),
             "--target",
             "Widget",
-            "--pytest-summary",
-            "1 passed in 0.05s",
+            "--test-cmd",
+            f"{sys.executable} -m pytest -q -p no:cacheprovider test_good.py",
             "--human-reviewed",
         ]
     )
@@ -505,7 +505,10 @@ def test_qf_verify_receipt_sha256_and_ast_guard_fail_closed(
     assert f"sha256:{expected_sha}" in receipt
     assert f"upstream `{head_sha}`" in receipt
     assert "Diff manually inspected and verified prior to submission" in receipt
-    assert "1 passed in 0.05s" in receipt
+    # Test Status comes from the run qf-verify executed, not from a supplied summary
+    assert "**Test Status:** `PASS`" in receipt
+    assert "`1` passed, `0` failed" in receipt
+    assert "**Test Evidence:** command" in receipt
 
 
 def test_qf_verify_receipt_binds_upstream_commit_sha_and_rejects_revision_mismatch(
