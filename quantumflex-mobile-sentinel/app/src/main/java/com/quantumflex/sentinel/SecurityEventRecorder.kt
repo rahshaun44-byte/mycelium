@@ -85,12 +85,18 @@ object SecurityEventRecorder {
 
     private const val UNTRUSTED_LIMIT_PER_WINDOW = 10
     private const val UNTRUSTED_WINDOW_MS = 60_000L
-    private val untrustedWindows = HashMap<String, Pair<Long, Int>>() // name -> (windowStart, count)
+    private val untrustedLimiter = EventRateLimiter(UNTRUSTED_LIMIT_PER_WINDOW, UNTRUSTED_WINDOW_MS) {
+        android.os.SystemClock.elapsedRealtime()
+    }
 
     /**
-     * For events a hostile page can trigger at will (blocked navigation, untrusted-origin
-     * sign). Caps each name at [UNTRUSTED_LIMIT_PER_WINDOW] per minute so a loop cannot
-     * flood the ledger; the first drop in a window is itself recorded once.
+     * For events a hostile page can trigger at will (blocked navigation, rejected key-channel
+     * requests). Caps each name at [UNTRUSTED_LIMIT_PER_WINDOW] per minute so a loop cannot
+     * flood the ledger. Suppression is bounded to one window, the first drop in a window is
+     * recorded as <NAME>_RATE_LIMITED, and the exact number dropped is recorded as
+     * <NAME>_SUPPRESSED:dropped=N before the next event of that name (see [EventRateLimiter]).
+     * Security-critical events (key use, key changes, enrollment, model integrity, witness
+     * verdicts) use [record] and are never rate-limited.
      */
     fun recordUntrusted(
         context: Context,
@@ -98,19 +104,17 @@ object SecurityEventRecorder {
         decision: InvariantDecision,
         vararg attrs: Pair<String, String>
     ): Boolean {
-        val now = android.os.SystemClock.elapsedRealtime()
-        val count = synchronized(untrustedWindows) {
-            val (start, n) = untrustedWindows[name] ?: (now to 0)
-            val (s, c) = if (now - start >= UNTRUSTED_WINDOW_MS) now to 1 else start to n + 1
-            untrustedWindows[name] = s to c
-            c
+        val v = untrustedLimiter.check(name)
+        if (v.droppedInPreviousWindow > 0) {
+            record(context, "${name}_SUPPRESSED", InvariantDecision.DENY,
+                "dropped" to "${v.droppedInPreviousWindow}", "window_s" to "${UNTRUSTED_WINDOW_MS / 1000}")
         }
-        return when {
-            count <= UNTRUSTED_LIMIT_PER_WINDOW -> record(context, name, decision, *attrs)
-            count == UNTRUSTED_LIMIT_PER_WINDOW + 1 ->
+        return when (v.action) {
+            EventRateLimiter.Action.RECORD -> record(context, name, decision, *attrs)
+            EventRateLimiter.Action.MARK ->
                 record(context, "${name}_RATE_LIMITED", InvariantDecision.DENY,
                     "limit" to "$UNTRUSTED_LIMIT_PER_WINDOW", "window_s" to "${UNTRUSTED_WINDOW_MS / 1000}")
-            else -> { Log.w(TAG, "Rate-limited production event dropped: $name"); false }
+            EventRateLimiter.Action.DROP -> { Log.w(TAG, "Rate-limited production event dropped: $name"); false }
         }
     }
 
