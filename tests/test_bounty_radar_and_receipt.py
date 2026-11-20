@@ -468,9 +468,6 @@ def test_qf_verify_receipt_sha256_and_ast_guard_fail_closed(
         text=True,
         check=True,
     ).stdout.replace("\r\n", "\n")
-    expected_sha = hashlib.sha256(
-        f"upstream-commit:{head_sha}\n".encode("utf-8") + expected_diff.encode("utf-8")
-    ).hexdigest()
 
     # Contaminated test file (redeclares Widget) must fail-closed
     bad_test = repo / "test_bad.py"
@@ -484,6 +481,12 @@ def test_qf_verify_receipt_sha256_and_ast_guard_fail_closed(
     # Clean test file must pass and emit deterministic commit-bound SHA-256 handle
     good_test = repo / "test_good.py"
     good_test.write_text("from widget import Widget\n\ndef test_val():\n    assert Widget().value() == 2\n", encoding="utf-8")
+    # The digest binds the diff AND every untracked, non-ignored file (path + content hash),
+    # since new test files are usually untracked.
+    payload = f"upstream-commit:{head_sha}\n".encode("utf-8") + expected_diff.encode("utf-8")
+    for name in sorted(["test_bad.py", "test_good.py"]):
+        payload += f"untracked:{name}\nsha256:{hashlib.sha256((repo / name).read_bytes()).hexdigest()}\n".encode()
+    expected_sha = hashlib.sha256(payload).hexdigest()
     rc_good = qf_verify_receipt.main(
         [
             "--repo",

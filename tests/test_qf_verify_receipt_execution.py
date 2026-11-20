@@ -484,3 +484,155 @@ def test_bad_trusted_key_spec_rejected(repo: Path, tmp_path: Path, capsys: pytes
     _, evidence, _ = _mint(repo, tmp_path, capsys)
     rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", "zz-not-a-key")
     assert rc == 2
+
+
+# ── Review fixes (code-review of qf-prov-01..fix/qf-verify-receipt-real-exec) ──
+import time as _time  # noqa: E402
+
+
+# R1: untracked files (where new tests usually live) are bound by the digest
+def test_r1_swapping_untracked_test_file_after_minting_fails(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys)
+    _write(repo, "test_ok.py", "def test_x():\n    pass\n")
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 1 and "[FAIL] source revision: working-tree diff matches" in out
+    assert qv.main(["--repo", str(repo), "--verify-receipt", str(receipt)]) == 1
+    capsys.readouterr()
+
+
+def test_r1_bytecode_caches_are_not_bound(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    (repo / "__pycache__").mkdir(exist_ok=True)
+    (repo / "__pycache__" / "x.cpython-314.pyc").write_bytes(b"\0")
+    assert _verify(repo, capsys, evidence)[0] == 0
+
+
+# R2: the verifier's --base decides which revision is checked, not the evidence file
+def test_r2_evidence_cannot_choose_its_own_base_ref(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    commit1 = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "same content, new commit")
+    rec = json.loads(evidence.read_text(encoding="utf-8"))
+    rec["base_ref"] = commit1
+    evidence.write_text(json.dumps(rec), encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 1 and "[FAIL] source revision: repo is at recorded commit" in out
+
+
+# R3: an edited receipt no longer verifies against its evidence
+def test_r3_edited_receipt_test_status_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys)
+    text = receipt.read_text(encoding="utf-8")
+    assert "`1` passed" in text
+    receipt.write_text(text.replace("`1` passed", "`250` passed"), encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 1 and "[FAIL] receipt Test Status line matches the evidence" in out
+
+
+# R4: a test command that rewrites the tree it is testing fails closed
+def test_r4_test_command_modifying_tracked_files_fails(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "rewrite.py", "open('calc.py', 'w').write('def add(a, b):\\n    return 0\\n')\nprint('1 passed')\n")
+    rc, out, err = _run(repo, capsys, "--test-cmd", f"{PY} rewrite.py")
+    assert rc == 1
+    assert "modified the worktree" in err
+    assert "`PASS`" not in out
+
+
+# R5: a non-strict xpass is not a failure
+def test_r5_non_strict_xpass_is_pass(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_x.py", "import pytest\n\ndef test_ok():\n    assert True\n\n@pytest.mark.xfail(strict=False)\ndef test_xp():\n    assert True\n")
+    rc, out, _ = _run(repo, capsys, "--test-cmd", f"{PYTEST} test_x.py")
+    assert rc == 0, out
+    assert "**Test Status:** `PASS`" in out
+
+
+# R6: counts come from the runner's final summary line only
+def test_r6_counts_only_from_final_summary_line() -> None:
+    assert qv.parse_test_counts("captured: 2 failed\n=== 10 passed in 1s ===\n")["failed"] == 0
+    assert qv.parse_test_counts("=== 10 passed in 1s ===\n", "plugin: 0 passed\n")["passed"] == 10
+    # ANSI colour codes don't hide the summary
+    assert qv.parse_test_counts("\x1b[32m=== 3 passed in 0.1s ===\x1b[0m\n")["passed"] == 3
+
+
+def test_r6_captured_failure_text_does_not_fail_clean_run(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "noisy.py", "print('log: 2 failed earlier, recovered')\nprint('=== 4 passed in 0.1s ===')\n")
+    rc, out, _ = _run(repo, capsys, "--test-cmd", f"{PY} noisy.py")
+    assert rc == 0, out
+
+
+# R7: an escaped background process can't hang qf-verify
+_DAEMON = (
+    "import subprocess, sys\n"
+    "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True)\n"
+    "print('=== 1 passed in 0.1s ===', flush=True)\n"
+)
+
+
+def test_r7_escaped_daemon_does_not_block_a_finished_run(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "daemon.py", _DAEMON)
+    t0 = _time.monotonic()
+    rc, out, _ = _run(repo, capsys, "--test-cmd", f"{PY} daemon.py", "--test-timeout", "30")
+    assert _time.monotonic() - t0 < 15
+    assert rc == 0 and "**Test Status:** `PASS`" in out
+
+
+def test_r7_timeout_with_escaped_daemon_ends_incomplete(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "daemon_slow.py", _DAEMON + "import time\ntime.sleep(60)\n")
+    t0 = _time.monotonic()
+    rc, out, _ = _run(repo, capsys, "--test-cmd", f"{PY} daemon_slow.py", "--test-timeout", "1")
+    assert _time.monotonic() - t0 < 15
+    assert rc == 1 and "**Test Status:** `INCOMPLETE`" in out
+
+
+# R8: no receipt is printed unless its evidence file was written
+def test_r8_unwritable_evidence_prints_no_receipt(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    rc, out, err = _run(repo, capsys, "--test-cmd", OK_CMD, "--evidence-out", str(tmp_path / "missing" / "ev.json"))
+    assert rc == 2 and out == "" and "could not write evidence" in err
+
+
+def test_r8_evidence_inside_target_repo_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    rc, out, err = _run(repo, capsys, "--test-cmd", OK_CMD, "--evidence-out", str(repo / "ev.json"))
+    assert rc == 2 and out == "" and "inside the target repo" in err
+
+
+# R9: wrapped git/gh invocations are refused too (best-effort; isolation is the real guard)
+@pytest.mark.parametrize("cmd", ["env git push origin main", "sh -c 'gh pr create --fill'", "bash -c 'cd . && git commit -am x'"])
+def test_r9_wrapped_git_and_gh_refused(repo: Path, capsys: pytest.CaptureFixture[str], cmd: str) -> None:
+    rc, out, err = _run(repo, capsys, "--test-cmd", cmd)
+    assert rc == 2 and out == "" and "refusing" in err
+
+
+def test_r9_names_merely_containing_git_are_allowed() -> None:
+    qv._refuse_publishing_commands(["python3", "-m", "pytest", "-k", "github_api"])  # does not raise
+
+
+# R10: flags that would be silently ignored are rejected; template claims nothing
+def test_r10_template_scope_claims_nothing(capsys: pytest.CaptureFixture[str]) -> None:
+    qv.main(["--template"])
+    scope = [ln for ln in capsys.readouterr().out.splitlines() if "**Scope:**" in ln][0]
+    assert "pytest" not in scope and "executed" not in scope
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--verify-receipt", "r.md", "--test-cmd", "pytest -q"],
+        ["--rerun"],
+        ["--trusted-pubkey", "00" * 32],
+        ["--signature", "x.sig"],
+    ],
+)
+def test_r10_ignored_flags_are_rejected(repo: Path, capsys: pytest.CaptureFixture[str], extra: list[str]) -> None:
+    rc, out, err = _run(repo, capsys, *extra)
+    assert rc == 2 and out == ""
+    assert "only with --verify-evidence" in err
