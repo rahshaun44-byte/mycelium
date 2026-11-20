@@ -209,6 +209,7 @@ contract QuantumFlexUSDCSettlerInvariantTest is StdInvariant, Test {
         (uint256 x, uint256 y) = vm.publicKeyP256(0xA11CE);
         settler.setAttester(bytes32(x), bytes32(y));
         settler.setMaxPayout(100 * 10 ** 6);
+        settler.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         settler.setProtocolFee(200, address(0xCC3)); // 2% protocol fee
         vm.stopPrank();
 

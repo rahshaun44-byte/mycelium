@@ -35,12 +35,21 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
  *    never lowered implicitly: removeAttester refuses removals that would leave 0 < keys < threshold,
  *    and revokeAttester (emergency) leaves the threshold unchanged, failing closed.
  * 8. Economic Non-Truncation: 1-unit minimum fee floor prevents fee evasion on micro-settlements (SEC-03).
+ * 9. Recompute-from-Counts (QF-SETTLER-RECOMPUTE-01): executeMicroSettlementRecomputed[Threshold] decodes
+ *    the five GHZ circuits' raw counts from the payload, recomputes fidelity and the witness 95% UCB
+ *    on-chain (computeGhzMetrics), and requires the signed correlationBps / witnessUcbBps to match
+ *    EXACTLY; otherwise MetricsMismatch. A valid signature cannot make unsupported metrics settle.
+ * 10. Strict Mode: the attester-supplied-metrics entrypoints are disabled on deploy
+ *    (legacySettlementAllowed = false); the owner may enable them for migration, and lockStrictMode()
+ *    disables them permanently.
  *
  * SEC-06 Architecture Notice (Oracle Trust Boundary):
  * The settler contract enforces cryptographic binding between `s.blockHash` and `canonicalPayload`.
  * However, semantic extraction of quantum metrics (`correlationBps`, `witnessUcbBps`) from raw JSON
  * is delegated to the hardware-anchored attester key(s) acting as an authoritative Oracle.
  * M-of-N threshold attestation prevents any single compromised attester from falsifying metrics.
+ * With the recompute path (invariant 9) the metrics are derived on-chain from the counts, so the
+ * remaining trust is in the AUTHENTICITY of the counts: the contract cannot prove a QPU produced them.
  */
 contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP712 {
     using SafeERC20 for IERC20;
@@ -62,6 +71,17 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes32 sigS;
         bytes32 qx;
         bytes32 qy;
+    }
+
+    /// @notice Raw measurement counts of the five 3-qubit GHZ witness circuits (recompute path).
+    /// @dev Index = outcome bitstring as an integer (e.g. "101" -> 5). zzz: Z-basis circuit;
+    ///      xxx/xyy/yxy/yyx: the four parity circuits. Each circuit must have at least one shot.
+    struct GhzCounts {
+        uint32[8] zzz;
+        uint32[8] xxx;
+        uint32[8] xyy;
+        uint32[8] yxy;
+        uint32[8] yyx;
     }
 
     // --- Constants ---
@@ -123,6 +143,14 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     /// @dev 1-based position of each registered keyId in registeredAttesterKeys (0 = absent), for O(1) removal
     mapping(bytes32 => uint256) private attesterKeyIndex;
 
+    /// @notice When false (default on deploy), the attester-supplied-metrics entrypoints
+    ///         (executeMicroSettlement / executeMicroSettlementThreshold) are disabled and only the
+    ///         recompute-from-counts path can settle. Owner-controlled.
+    bool public legacySettlementAllowed;
+
+    /// @notice Once true, legacy settlement is permanently disabled (lockStrictMode is one-way).
+    bool public strictModeLocked;
+
     // --- Custom Errors ---
 
     error AttesterNotSet();
@@ -149,6 +177,11 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     error InvalidAttestationThreshold(uint256 requested, uint256 maxAvailable);
     error ThresholdExceedsSingleSignature(uint256 threshold);
     error RemovalBreaksThreshold(uint256 threshold, uint256 remainingKeys);
+    error LegacySettlementDisabled();
+    error StrictModeLocked();
+    error InvalidGhzCounts();
+    error PayloadJobIdMismatch();
+    error MetricsMismatch(uint256 signedCorrelationBps, int256 signedWitnessUcbBps, uint256 recomputedCorrelationBps, int256 recomputedWitnessUcbBps);
 
     // --- Events ---
 
@@ -170,6 +203,8 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     event AttestationThresholdUpdated(uint256 threshold);
     event MinCorrelationThresholdUpdated(uint256 minCorrelationBps);
     event MaxPayoutUpdated(uint256 maxUSDC);
+    event LegacySettlementAllowedUpdated(bool allowed);
+    event StrictModePermanentlyLocked();
     event EmergencyWithdrawn(address indexed token, address indexed recipient, uint256 amount);
 
     // --- Constructor ---
@@ -249,20 +284,8 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes32 r,
         bytes32 sigS
     ) external nonReentrant whenNotPaused returns (bytes32 idempotencyKey) {
-        if (attestationThreshold > 1) {
-            revert ThresholdExceedsSingleSignature(attestationThreshold);
-        }
-        if (attesterQx == bytes32(0) && attesterQy == bytes32(0)) revert AttesterNotSet();
-
-        AttestationSignature[] memory sigs = new AttestationSignature[](1);
-        sigs[0] = AttestationSignature({
-            r: r,
-            sigS: sigS,
-            qx: attesterQx,
-            qy: attesterQy
-        });
-
-        return _executeSettlementInternal(s, canonicalPayload, sigs);
+        if (!legacySettlementAllowed) revert LegacySettlementDisabled();
+        return _executeSettlementInternal(s, canonicalPayload, _primarySingleSignature(r, sigS));
     }
 
     /**
@@ -276,7 +299,123 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
         bytes calldata canonicalPayload,
         AttestationSignature[] calldata signatures
     ) external nonReentrant whenNotPaused returns (bytes32 idempotencyKey) {
+        if (!legacySettlementAllowed) revert LegacySettlementDisabled();
         return _executeSettlementInternal(s, canonicalPayload, signatures);
+    }
+
+    // --- Recompute-from-counts settlement path ---
+
+    /**
+     * @notice Single-signature settlement where the contract recomputes the GHZ metrics from counts.
+     * @param canonicalPayload abi.encode(string jobId, bytes32 rawAcquisitionSha256, GhzCounts counts);
+     *        sha256(canonicalPayload) must equal s.blockHash and jobId must equal s.jobId.
+     * @dev s.correlationBps and s.witnessUcbBps must EXACTLY equal computeGhzMetrics(counts), so an
+     *      attester cannot sign metrics the counts do not support. Trust narrows to the authenticity of
+     *      the counts themselves (SEC-06): the contract cannot prove a QPU produced them.
+     */
+    function executeMicroSettlementRecomputed(
+        Settlement calldata s,
+        bytes calldata canonicalPayload,
+        bytes32 r,
+        bytes32 sigS
+    ) external nonReentrant whenNotPaused returns (bytes32 idempotencyKey) {
+        _checkRecomputedMetrics(s, canonicalPayload);
+        return _executeSettlementInternal(s, canonicalPayload, _primarySingleSignature(r, sigS));
+    }
+
+    /**
+     * @notice M-of-N threshold variant of executeMicroSettlementRecomputed.
+     */
+    function executeMicroSettlementRecomputedThreshold(
+        Settlement calldata s,
+        bytes calldata canonicalPayload,
+        AttestationSignature[] calldata signatures
+    ) external nonReentrant whenNotPaused returns (bytes32 idempotencyKey) {
+        _checkRecomputedMetrics(s, canonicalPayload);
+        return _executeSettlementInternal(s, canonicalPayload, signatures);
+    }
+
+    /**
+     * @notice Recomputes GHZ fidelity and the witness 95% upper confidence bound from raw counts.
+     * @dev Mirrors tools/verify_hardware_run_db8nsvob.py with 1e18 fixed point:
+     *      F = (1 + <U> + <XXX> - <XYY> - <YXY> - <YYX>) / 8, U(s) = +3 on 000/111 else -1 (exact joint
+     *      Z covariance), parity P = (even - odd) / n; Var(F) = (Var(U)/N_z + sum (1 - P^2)/n) / 64 with
+     *      population variance; UCB = 1/2 - F + 1.96 * sigma (sigma rounded up).
+     *      Returns correlation bps = floor(F * 1e4) clamped at 0, and UCB bps = ceil(UCB * 1e4).
+     */
+    function computeGhzMetrics(GhzCounts memory c) public pure returns (uint256 correlationBps, int256 witnessUcbBps) {
+        int256 S = 1e18;
+        (int256 u, uint256 varSum, uint256 shots) = _zzzTerms(c.zzz, S);
+        int256 numerator = S + u;
+        int256 p;
+        uint256 v;
+        (p, v) = _parity(c.xxx, S, shots);
+        numerator += p;
+        varSum += v;
+        (p, v) = _parity(c.xyy, S, shots);
+        numerator -= p;
+        varSum += v;
+        (p, v) = _parity(c.yxy, S, shots);
+        numerator -= p;
+        varSum += v;
+        (p, v) = _parity(c.yyx, S, shots);
+        numerator -= p;
+        varSum += v;
+
+        int256 fidelity = numerator / 8;
+        uint256 sigma = Math.sqrt(varSum / 64, Math.Rounding.Ceil); // 1e18 scale, rounded up
+        int256 ucb = S / 2 - fidelity + int256(Math.ceilDiv(sigma * 196, 100));
+
+        correlationBps = fidelity > 0 ? (uint256(fidelity) * 1e4) / uint256(S) : 0;
+        witnessUcbBps = ucb >= 0
+            ? int256(Math.ceilDiv(uint256(ucb) * 1e4, uint256(S)))
+            : -int256((uint256(-ucb) * 1e4) / uint256(S));
+    }
+
+    /// @dev <U> (1e18), Var(U)/N (1e36) and shot total for the Z-basis circuit.
+    function _zzzTerms(uint32[8] memory zzz, int256 S) private pure returns (int256 u, uint256 varMean, uint256 shots) {
+        for (uint256 i = 0; i < 8; i++) shots += zzz[i];
+        if (shots == 0) revert InvalidGhzCounts();
+        int256 n = int256(shots);
+        int256 target = int256(uint256(zzz[0]) + uint256(zzz[7]));
+        u = ((4 * target - n) * S) / n;          // truncates toward zero
+        int256 eu2 = ((8 * target + n) * S) / n; // <U^2>
+        varMean = uint256(eu2 * S - u * u) / shots;
+    }
+
+    /// @dev Parity expectation (1e18) and Var(mean) = (1 - P^2)/n (1e36). Shot total must equal ZZZ's.
+    function _parity(uint32[8] memory counts, int256 S, uint256 shots) private pure returns (int256 p, uint256 varMean) {
+        uint256 total;
+        uint256 even;
+        for (uint256 i = 0; i < 8; i++) {
+            total += counts[i];
+            // popcount of a 3-bit index is even for 0, 3, 5, 6
+            if (i == 0 || i == 3 || i == 5 || i == 6) even += counts[i];
+        }
+        if (total != shots) revert InvalidGhzCounts(); // also rejects a missing (zero-shot) circuit
+        int256 n = int256(total);
+        p = ((2 * int256(even) - n) * S) / n;
+        varMean = uint256(S * S - p * p) / total;
+    }
+
+    /// @dev Binds payload to s (digest, jobId) and requires signed metrics == recomputed metrics.
+    function _checkRecomputedMetrics(Settlement calldata s, bytes calldata canonicalPayload) private pure {
+        bytes32 computedHash = sha256(canonicalPayload);
+        if (computedHash != s.blockHash) revert DigestMismatch(computedHash, s.blockHash);
+        (string memory jobId, , GhzCounts memory counts) = abi.decode(canonicalPayload, (string, bytes32, GhzCounts));
+        if (keccak256(bytes(jobId)) != keccak256(bytes(s.jobId))) revert PayloadJobIdMismatch();
+        (uint256 corr, int256 ucb) = computeGhzMetrics(counts);
+        if (corr != s.correlationBps || ucb != s.witnessUcbBps) {
+            revert MetricsMismatch(s.correlationBps, s.witnessUcbBps, corr, ucb);
+        }
+    }
+
+    /// @dev Builds the one-element signature array for the primary attester key.
+    function _primarySingleSignature(bytes32 r, bytes32 sigS) private view returns (AttestationSignature[] memory sigs) {
+        if (attestationThreshold > 1) revert ThresholdExceedsSingleSignature(attestationThreshold);
+        if (attesterQx == bytes32(0) && attesterQy == bytes32(0)) revert AttesterNotSet();
+        sigs = new AttestationSignature[](1);
+        sigs[0] = AttestationSignature({r: r, sigS: sigS, qx: attesterQx, qy: attesterQy});
     }
 
     /**
@@ -572,6 +711,25 @@ contract QuantumFlexUSDCSettler is Ownable2Step, Pausable, ReentrancyGuard, EIP7
     function setMaxPayout(uint256 maxUSDC) external onlyOwner {
         maxPayoutUSDC = maxUSDC;
         emit MaxPayoutUpdated(maxUSDC);
+    }
+
+    /**
+     * @notice Enables or disables the attester-supplied-metrics entrypoints. Disabled on deploy.
+     */
+    function setLegacySettlementAllowed(bool allowed) external onlyOwner {
+        if (allowed && strictModeLocked) revert StrictModeLocked();
+        legacySettlementAllowed = allowed;
+        emit LegacySettlementAllowedUpdated(allowed);
+    }
+
+    /**
+     * @notice Permanently disables the legacy (attester-supplied metrics) entrypoints. Irreversible.
+     */
+    function lockStrictMode() external onlyOwner {
+        legacySettlementAllowed = false;
+        strictModeLocked = true;
+        emit LegacySettlementAllowedUpdated(false);
+        emit StrictModePermanentlyLocked();
     }
 
     /**

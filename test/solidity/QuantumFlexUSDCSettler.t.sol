@@ -50,6 +50,7 @@ contract QuantumFlexUSDCSettlerTest is Test {
         qy = bytes32(y);
         settler.setAttester(qx, qy);
         settler.setMaxPayout(100 * 10 ** 6);
+        settler.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         vm.stopPrank();
     }
 
@@ -195,6 +196,7 @@ contract QuantumFlexUSDCSettlerTest is Test {
         vm.startPrank(owner);
         other.setAttester(qx, qy);
         other.setMaxPayout(100 * 10 ** 6);
+        other.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         vm.stopPrank();
 
         QuantumFlexUSDCSettler.Settlement memory s = _fez(20 * 10 ** 6);
@@ -241,6 +243,8 @@ contract QuantumFlexUSDCSettlerTest is Test {
         QuantumFlexUSDCSettler f = _freshSettler();
         vm.prank(owner);
         f.setMaxPayout(100 * 10 ** 6);
+        vm.prank(owner);
+        f.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         QuantumFlexUSDCSettler.Settlement memory s = _fez(20 * 10 ** 6);
         (bytes32 r, bytes32 sg) = _signFor(f, s, ATTESTER_PK);
         vm.expectRevert(QuantumFlexUSDCSettler.AttesterNotSet.selector);
@@ -251,6 +255,10 @@ contract QuantumFlexUSDCSettlerTest is Test {
         QuantumFlexUSDCSettler f = _freshSettler();
         vm.prank(owner);
         f.setAttester(qx, qy);
+        // Fresh deploys also start in strict mode (see Recompute tests); enable legacy here so this
+        // test still proves the zero payout cap on its own refuses payment.
+        vm.prank(owner);
+        f.setLegacySettlementAllowed(true);
         QuantumFlexUSDCSettler.Settlement memory s = _fez(20 * 10 ** 6);
         (bytes32 r, bytes32 sg) = _signFor(f, s, ATTESTER_PK);
         vm.expectRevert(abi.encodeWithSelector(QuantumFlexUSDCSettler.AmountExceedsCap.selector, 20 * 10 ** 6, 0));

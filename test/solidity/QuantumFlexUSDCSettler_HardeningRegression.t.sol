@@ -63,6 +63,7 @@ contract QuantumFlexUSDCSettler_HardeningRegressionTest is Test {
 
         settler.setAttester(qx1, qy1);
         settler.setMaxPayout(SETTLE_AMOUNT);
+        settler.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         settler.setProtocolFee(200, treasuryAddr);
         vm.stopPrank();
 

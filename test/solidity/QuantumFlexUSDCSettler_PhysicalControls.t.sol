@@ -50,6 +50,7 @@ contract QuantumFlexUSDCSettler_PhysicalControlsTest is Test {
         (uint256 x, uint256 y) = vm.publicKeyP256(ATTESTER_PK);
         settler.setAttester(bytes32(x), bytes32(y));
         settler.setMaxPayout(100 * 10 ** 6);
+        settler.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         vm.stopPrank();
 
         address funder = address(0xF00D);

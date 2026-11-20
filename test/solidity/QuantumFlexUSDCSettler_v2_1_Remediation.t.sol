@@ -52,6 +52,7 @@ contract QuantumFlexUSDCSettler_v2_1_RemediationTest is Test {
 
         settler.setAttester(qx1, qy1);
         settler.setMaxPayout(100 * 10 ** 6);
+        settler.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         settler.setProtocolFee(200, treasuryAddr); // 2.0%
         vm.stopPrank();
 
@@ -554,6 +555,7 @@ contract QuantumFlexUSDCSettler_v2_1_RemediationTest is Test {
         vm.startPrank(owner);
         settler2.setAttester(qx1, qy1);
         settler2.setMaxPayout(100 * 10 ** 6);
+        settler2.setLegacySettlementAllowed(true); // pre-recompute tests exercise the attester-supplied path
         vm.stopPrank();
 
         QuantumFlexUSDCSettler.Settlement memory s = _settlement(testBlockHash, "job_cc", 100 * 10 ** 6, 9258, 0);
