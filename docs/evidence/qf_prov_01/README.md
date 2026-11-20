@@ -100,6 +100,14 @@ Files: `LIVE_RECEIPT_db8r00tckpjs73b1i2b0.json`, `LIVE_RECEIPT_dbfaqmvpc3tc739n3
 
 All six saved records agree with IBM's API record. The three Kingston jobs and the Marrakesh job share the same compiled GHZ ZZZ circuit, and the two Fez jobs share one Bell circuit. **All retrievals used the operator's own Reader Service ID, so none is yet independent.**
 
+## Operator baseline: verifier-kit run (2026-11-19)
+`OPERATOR_BASELINE_VERIFICATION.json` is the report from `tools/qf_prov_verify_all.py` (commit `2c05ae5`), run
+once with the operator's Reader Service ID: **OVERALL PASS**, all six jobs, every ISA circuit hash checked,
+and the negative control reproduced as **rejects**. The IBM SDK logged that the saved personal account was
+not used. **This is the baseline an independent verifier's `my_verification.json` is compared against**: the
+per-job `measurement_digest_sha256`, `isa_circuit_sha256`, metrics/population and decision must all be
+equal. It is not itself independent.
+
 ## What this establishes
 - IBM's API record of this job, read through a separate Reader-only credential, returns **the same counts and the same executed circuits** as the operator's saved evidence file. The saved file was not edited or fabricated after retrieval.
 - IBM recorded executing exactly the GHZ circuits that the committed `tools/run_qaoa_and_ghz_kingston.py` builds (see V4a in `docs/QF_PROV_01_PROPOSAL.md`).
