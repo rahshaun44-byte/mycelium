@@ -1,0 +1,74 @@
+{
+  "backend": "ibm_kingston",
+  "boundary": "Agreement with IBM's API record as retrieved by this verifier; NOT proof of hardware origin.",
+  "counts": {
+    "ghz_xxx": [
+      31,
+      24,
+      7,
+      55,
+      5,
+      54,
+      42,
+      38
+    ],
+    "ghz_xyy": [
+      6,
+      44,
+      41,
+      35,
+      32,
+      25,
+      14,
+      59
+    ],
+    "ghz_yxy": [
+      16,
+      41,
+      42,
+      40,
+      17,
+      26,
+      21,
+      53
+    ],
+    "ghz_yyx": [
+      13,
+      43,
+      32,
+      44,
+      31,
+      28,
+      20,
+      45
+    ],
+    "ghz_zzz": [
+      80,
+      37,
+      8,
+      11,
+      0,
+      1,
+      14,
+      105
+    ]
+  },
+  "isa_circuit_sha256": [
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "job_id": "db8nsvob3g5c73egl760",
+  "measurement_digest_sha256": "cc0982e274c80a7ae906e669b5dde6e6f0713005ac4b8f63b31cf5ce88a8b539",
+  "metrics": {
+    "correlation_bps": 5078,
+    "shots_per_circuit": 256,
+    "witness_ucb_bps": 322
+  },
+  "record_checksum_ok": true,
+  "record_path": "/home/quant/qf-research/ibm-qaoa-ghz-kingston-20261016T013409Z/raw_acquisition.json",
+  "record_sha256": "be8024f4ae88f692f6de413389a0b5d53d67782d890500929e2c5cc8ba12b1d8",
+  "source": "offline_record"
+}

@@ -104,7 +104,8 @@ No change to QF-VER-01, QF-SAN-01, frozen Sentinel components or the sealed prod
 ## Status and next steps
 - **Done (offline):** `tools/qf_prov_retrieve.py`, a read-only retrieval and measurement-digest tool with 11 offline tests (ABI encoding byte-identical to `cast`). Also the circuit-identity regression in V4a. Offline digests: `dblq0mhkbkrc73co7dqg` = `989e851f507b95d9…`, `db8nsvob3g5c73egl760` = `cc0982e274c80a7a…`.
 - **Done (live, 2026-11-19):** first read-only retrieval of `dblq0mhkbkrc73co7dqg` via a dedicated **Reader-only Service ID** (not the operator's personal credentials). **All checks match:** job, backend, counts, ISA circuit hashes, digest `989e851f507b95d9…`. Evidence: `docs/evidence/qf_prov_01/`. **Caveat:** that Service ID is in the operator's own account, so this is not yet an *independent* verifier.
-- **Still open:** a second, **independent** principal (another person with Reader, own account) reproducing the digest; the negative-control job; the contract integration.
+- **Done (live):** negative control `db8nsvob3g5c73egl760` retrieved: counts and digest `cc0982e2…` match the saved record. Its ISA circuits are **identical** to the positive control's (same compiled experiment, same qubits).
+- **Still open:** a second, **independent** principal (another person with Reader, own account) reproducing both digests; the contract integration.
 - **Credentials:** the operator's personal credentials are not used. Live retrieval resumes only with a separate principal: preferably a second person invited to the instance with `Reader`, using **their own** account (which is also the genuinely independent option), or, only if the operator opts in, a dedicated `Reader`-only Service ID.
 - Until then, **provenance is unproven**, and the boundary statement in PR #1 stands unchanged.
 
