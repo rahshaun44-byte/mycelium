@@ -200,7 +200,7 @@ object QuantumFlexIntelligenceAssurance {
      * Executes the comprehensive S6.2 / QIAL Verification Suite
      */
     fun runAssuranceVerificationSuite(context: Context): List<EvidenceVerificationResult> {
-        val ledger = DurableAuditLedger.getInstance(context)
+        val ledger = DurableAuditLedger.getDiagnosticInstance(context)
         val epoch = System.currentTimeMillis() / 1000L
         val results = mutableListOf<EvidenceVerificationResult>()
 
@@ -709,7 +709,7 @@ object QuantumFlexIntelligenceAssurance {
     }
 
     fun runEnergyBenchmark(context: Context, backend: TargetBackend, totalIterations: Int = 500) {
-        val ledger = DurableAuditLedger.getInstance(context)
+        val ledger = DurableAuditLedger.getDiagnosticInstance(context)
         val epoch = System.currentTimeMillis() / 1000L
 
         val candidateInFiles = File(context.filesDir, "mobile-actions_q8_ekv1024.litertlm")

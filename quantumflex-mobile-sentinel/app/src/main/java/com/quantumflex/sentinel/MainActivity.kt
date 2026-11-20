@@ -476,6 +476,7 @@ class MainActivity : Activity() {
         val version = NativeBridge.getVersion()
         val ledger = DurableAuditLedger.getInstance(this)
         val report = ledger.verifyIntegrity()
+        val diagReport = DurableAuditLedger.getDiagnosticInstance(this).verifyIntegrity()
         val aiReport = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(this)
         val keyEnrolled = HardwareAdapter.isKeyEnrolled()
         val keyFp = HardwareAdapter.getPublicKeyFingerprintSha256().ifEmpty { "NONE (Run enroll_pixel_key.py over USB)" }
@@ -490,11 +491,13 @@ class MainActivity : Activity() {
             • Key SPKI SHA-256: $keyFp
 
             [PHASE 6.1: DURABLE AUDIT & SECURITY HARDENING]
-            • SQLite WAL Database: sentinel_audit.db (Active)
+            • Production Ledger: ${DurableAuditLedger.DB_NAME} (real events; checkpointed to witness)
             • Cryptographic SHA-256 Hash Chain: ${if (report.valid) "VERIFIED" else "CORRUPT"}
             • Total Hash-Chained Events: ${report.count}
             • Hash Chain Genesis: ${DurableAuditLedger.GENESIS_HASH.take(16)}...
             • Hash Chain Head: ${report.headHash.take(16)}...
+            • Diagnostic Ledger: ${DurableAuditLedger.DIAGNOSTIC_DB_NAME} (self-tests; never checkpointed)
+            • Diagnostic Chain: ${if (diagReport.valid) "VERIFIED" else "CORRUPT"}, ${diagReport.count} events
             • Monotonic / Op-Binding / Node-ID Gates: ACTIVE
 
             [PHASE 6.2: INTELLIGENCE ASSURANCE LAYER (QIAL)]

@@ -32,11 +32,24 @@ data class CheckpointPayload(
     val signatureDerHex: String
 )
 
-class DurableAuditLedger private constructor(context: Context) {
+/**
+ * Two physically separate hash-chained ledgers share this implementation:
+ *
+ *  - Production ([getInstance], `sentinel_audit.db`): real security events only.
+ *    The only ledger that may be checkpointed and sent to the Yoga witness.
+ *  - Diagnostic ([getDiagnosticInstance], `sentinel_diagnostics.db`): self-tests,
+ *    benchmarks and assurance-suite events. Never checkpointed or signed.
+ */
+class DurableAuditLedger private constructor(
+    context: Context,
+    val dbName: String,
+    val isDiagnostic: Boolean
+) {
 
     companion object {
         const val TAG = "QuantumFlexAudit"
         const val DB_NAME = "sentinel_audit.db"
+        const val DIAGNOSTIC_DB_NAME = "sentinel_diagnostics.db"
         const val DB_VERSION = 1
         const val TABLE_AUDIT = "audit_log"
         const val GENESIS_HASH = "0000000000000000000000000000000000000000000000000000000000000000"
@@ -44,14 +57,27 @@ class DurableAuditLedger private constructor(context: Context) {
         @Volatile
         private var INSTANCE: DurableAuditLedger? = null
 
+        @Volatile
+        private var DIAGNOSTIC_INSTANCE: DurableAuditLedger? = null
+
+        /** Production audit ledger: real security events only. */
         fun getInstance(context: Context): DurableAuditLedger {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: DurableAuditLedger(context.applicationContext).also { INSTANCE = it }
+                INSTANCE ?: DurableAuditLedger(context.applicationContext, DB_NAME, isDiagnostic = false)
+                    .also { INSTANCE = it }
+            }
+        }
+
+        /** Diagnostic ledger for self-tests and benchmarks. Cannot produce checkpoints. */
+        fun getDiagnosticInstance(context: Context): DurableAuditLedger {
+            return DIAGNOSTIC_INSTANCE ?: synchronized(this) {
+                DIAGNOSTIC_INSTANCE ?: DurableAuditLedger(context.applicationContext, DIAGNOSTIC_DB_NAME, isDiagnostic = true)
+                    .also { DIAGNOSTIC_INSTANCE = it }
             }
         }
     }
 
-    private val dbHelper = object : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+    private val dbHelper = object : SQLiteOpenHelper(context, dbName, null, DB_VERSION) {
         override fun onConfigure(db: SQLiteDatabase) {
             super.onConfigure(db)
             db.enableWriteAheadLogging()
@@ -247,8 +273,13 @@ class DurableAuditLedger private constructor(context: Context) {
 
     /**
      * Generates a canonical checkpoint string and signs it with the StrongBox hardware key.
+     * Production ledger only: a diagnostic ledger must never be signed or sent to the witness.
      */
     fun createSignedCheckpoint(nodeId: String = "pixel-11-pro"): CheckpointPayload? {
+        if (isDiagnostic) {
+            Log.e(TAG, "Refusing to checkpoint diagnostic ledger $dbName: only the production audit ledger may be signed")
+            return null
+        }
         val latest = getLatestRecord() ?: return null
         val canonicalCheckpoint = "QF-CHECKPOINT-v1\nNODE_ID:$nodeId\nSEQUENCE:${latest.sequence}\nTIMESTAMP:${latest.timestamp}\nHEAD_HASH:${latest.currentHash}"
         val sigBytes = HardwareAdapter.signChallenge(canonicalCheckpoint.toByteArray(Charsets.UTF_8))

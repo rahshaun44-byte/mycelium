@@ -63,11 +63,16 @@ class SentinelService : Service() {
         Log.i(TAG, "BEGIN PHASE 6.1: DURABLE AUDIT & SECURITY HARDENING")
         Log.i(TAG, "==================================================")
 
-        val ledger = DurableAuditLedger.getInstance(this)
+        // Self-test events go to the diagnostic ledger; the production audit
+        // ledger is read-only here and is the only one ever checkpointed.
+        val ledger = DurableAuditLedger.getDiagnosticInstance(this)
+        val productionLedger = DurableAuditLedger.getInstance(this)
         val startEpoch = System.currentTimeMillis() / 1000L
         val monotonicStart = SystemClock.elapsedRealtime()
 
-        // 1. Startup Integrity Verification of Existing Ledger
+        // 1. Startup Integrity Verification of the production and diagnostic ledgers
+        val productionReport = productionLedger.verifyIntegrity()
+        Log.i(TAG, "[TEST 6.1.0] Production Ledger Integrity: valid=${productionReport.valid}, events=${productionReport.count}, head=${productionReport.headHash.take(16)}..., failureReason=${productionReport.failureReason}")
         val initialReport = ledger.verifyIntegrity()
         Log.i(TAG, "[TEST 6.1.1] Startup Ledger Integrity: valid=${initialReport.valid}, prior_events=${initialReport.count}, head=${initialReport.headHash.take(16)}...")
 
@@ -224,7 +229,7 @@ class SentinelService : Service() {
         Log.i(TAG, "==================================================")
         Log.i(TAG, "BEGIN STAGE 6.4: EXTERNAL TRUST ANCHORING (QETA)")
         Log.i(TAG, "==================================================")
-        val checkpoint = ledger.createSignedCheckpoint("pixel-11-pro")
+        val checkpoint = productionLedger.createSignedCheckpoint("pixel-11-pro")
         if (checkpoint != null) {
             Log.i(TAG, "[QETA] Created signed checkpoint: seq=${checkpoint.sequence}, head=${checkpoint.headHash.take(16)}...")
             val dispatchRes = MeshClient.dispatchAuditCheckpoint(
