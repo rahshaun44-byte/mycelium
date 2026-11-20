@@ -114,10 +114,21 @@ def main():
     challenge = secrets.token_bytes(32)
     adb(args.serial, "shell", "run-as", package, "rm", "-f", "files/qf_enroll.json")
     adb(args.serial, "shell", "am", "force-stop", package)
-    adb(args.serial, "shell", "am", "start", "-n", activity, "--es", "qf_enroll_challenge", challenge.hex())
+    # The challenge goes into the app's private storage via run-as (debuggable build,
+    # authorised USB). The app no longer honours a challenge passed as an intent extra:
+    # its activity is exported, so any app could have reset the operator key that way.
+    # challenge.hex() is [0-9a-f] only, so it is safe inside the remote shell string.
+    adb(args.serial, "shell",
+        f"run-as {package} sh -c 'printf %s {challenge.hex()} > files/qf_enroll_request'")
+    written = adb(args.serial, "shell", "run-as", package, "cat", "files/qf_enroll_request")
+    if written.stdout.decode("ascii", "replace").strip() != challenge.hex():
+        sys.exit("Could not place the enrollment challenge in app storage (is the build debuggable?). NOT enrolled.")
+    adb(args.serial, "shell", "am", "start", "-n", activity)
 
+    print("If the phone already has an operator key, confirm the replacement on its screen "
+          "(the request expires after 2 minutes).")
     raw = None
-    for _ in range(30):
+    for _ in range(120):
         time.sleep(1)
         p = subprocess.run(["adb", "-s", args.serial, "exec-out", "run-as", package, "cat", "files/qf_enroll.json"],
                            capture_output=True)
@@ -125,7 +136,8 @@ def main():
             raw = json.loads(p.stdout)
             break
     if raw is None:
-        sys.exit("No enrollment result from the device (is the new APK installed and the screen unlocked?).")
+        sys.exit("No enrollment result from the device (new APK installed? screen unlocked? "
+                 "replacement declined on the phone?). NOT enrolled.")
     if "error" in raw:
         sys.exit(f"Device reported: {raw['error']}")
 

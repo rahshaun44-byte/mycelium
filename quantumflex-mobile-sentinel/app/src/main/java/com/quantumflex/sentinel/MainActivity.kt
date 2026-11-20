@@ -3,6 +3,7 @@ package com.quantumflex.sentinel
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -48,7 +49,12 @@ class MainActivity : Activity() {
         private const val REQ_POST_NOTIFICATIONS = 1001
         private const val REQ_RECORD_AUDIO = 1002
         private const val LOCAL_COCKPIT_ORIGIN = "https://localhost/index.html"
+        /** Legacy enrollment trigger: now refused and recorded, never honoured. */
         private const val ENROLL_EXTRA = "qf_enroll_challenge"
+        /** One-shot challenge file in filesDir, written over USB via `run-as`. */
+        private const val ENROLL_REQUEST_FILE = "qf_enroll_request"
+        private val ENROLL_CHALLENGE_RE = Regex("^[0-9a-f]{64}$")
+        private const val ENROLL_REQUEST_MAX_AGE_MS = 120_000L
         private val ALLOWED_HOSTS = setOf(
             "localhost",
             "127.0.0.1",
@@ -292,9 +298,10 @@ class MainActivity : Activity() {
         showCockpitTab()
         requestNotificationPermissionIfNeeded()
 
-        val hasEnrollChallenge = intent?.hasExtra(ENROLL_EXTRA) == true
-        if (hasEnrollChallenge) {
-            handleEnrollAndBoot(intent)
+        rejectEnrollExtra(intent)
+        val enrollChallenge = takeEnrollRequest()
+        if (enrollChallenge != null) {
+            handleEnrollAndBoot(enrollChallenge)
         } else {
             startForegroundService(Intent(this, SentinelService::class.java))
             cockpitWebView.loadUrl(LOCAL_COCKPIT_ORIGIN)
@@ -308,14 +315,88 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.hasExtra(ENROLL_EXTRA)) {
-            handleEnrollAndBoot(intent)
-        }
+        rejectEnrollExtra(intent)
+        takeEnrollRequest()?.let { handleEnrollAndBoot(it) }
     }
 
-    private fun handleEnrollAndBoot(intent: Intent?) {
-        val challengeHex = intent?.getStringExtra(ENROLL_EXTRA) ?: return
+    /**
+     * Enrollment used to trigger on an intent extra. This activity is exported, so any
+     * app on the device could delete and replace the operator key with one intent.
+     * The extra is now refused outright and the attempt is recorded.
+     */
+    private fun rejectEnrollExtra(intent: Intent?) {
+        if (intent?.hasExtra(ENROLL_EXTRA) != true) return
         intent.removeExtra(ENROLL_EXTRA)
+        SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.STRONGBOX_ENROLL_INTENT_REJECTED,
+            InvariantDecision.DENY, "referrer" to (referrer?.host ?: "unknown"))
+    }
+
+    /**
+     * Returns a one-shot enrollment challenge written into this app's private storage,
+     * or null. Only this app's uid can write there; from outside, that takes
+     * `adb shell run-as` (debuggable build, authorised USB debugging), which is what
+     * scripts/enroll_pixel_key.py does. The file is deleted before it is validated so
+     * a challenge can never be replayed.
+     */
+    private fun takeEnrollRequest(): String? {
+        val f = java.io.File(filesDir, ENROLL_REQUEST_FILE)
+        if (!f.exists()) return null
+        val ageMs = System.currentTimeMillis() - f.lastModified()
+        val raw = try { f.readText().trim() } catch (e: Exception) { "" }
+        if (!f.delete()) {
+            SecurityEventRecorder.record(this, SecurityEventRecorder.STRONGBOX_ENROLL_REQUEST_REJECTED,
+                InvariantDecision.DENY, "reason" to "undeletable")
+            return null
+        }
+        // A request left behind by an interrupted run must not enroll later with a
+        // challenge the host no longer expects: the new key would never be pinned.
+        if (ageMs !in 0..ENROLL_REQUEST_MAX_AGE_MS) {
+            SecurityEventRecorder.record(this, SecurityEventRecorder.STRONGBOX_ENROLL_REQUEST_REJECTED,
+                InvariantDecision.DENY, "reason" to "expired", "age_s" to (ageMs / 1000).toString())
+            return null
+        }
+        if (!ENROLL_CHALLENGE_RE.matches(raw)) {
+            SecurityEventRecorder.record(this, SecurityEventRecorder.STRONGBOX_ENROLL_REQUEST_REJECTED,
+                InvariantDecision.DENY, "reason" to "malformed")
+            return null
+        }
+        return raw
+    }
+
+    /**
+     * Enrollment deletes the existing operator key. If one exists, an on-screen
+     * confirmation is required first: USB authorisation alone must not let a
+     * compromised host rotate the out-of-band signer's identity.
+     */
+    private fun handleEnrollAndBoot(challengeHex: String) {
+        if (!HardwareAdapter.isKeyEnrolled()) {
+            performEnrollment(challengeHex)
+            return
+        }
+        val fp = HardwareAdapter.getPublicKeyFingerprintSha256().take(16)
+        AlertDialog.Builder(this)
+            .setTitle("Replace operator key?")
+            .setMessage(
+                "An enrollment request arrived over USB.\n\n" +
+                "Continuing permanently destroys the current StrongBox operator key " +
+                "(SPKI $fp…) and creates a new one. Checkpoints signed by the old key " +
+                "will no longer verify against the new pin.\n\n" +
+                "Only continue if you started this enrollment yourself."
+            )
+            .setCancelable(false)
+            .setNegativeButton("Keep current key") { _, _ ->
+                Thread {
+                    SecurityEventRecorder.record(this, SecurityEventRecorder.STRONGBOX_KEY_ROTATION_DECLINED,
+                        InvariantDecision.DENY, "spki" to fp)
+                }.start()
+                startForegroundService(Intent(this, SentinelService::class.java))
+                cockpitWebView.loadUrl(LOCAL_COCKPIT_ORIGIN)
+            }
+            .setPositiveButton("Replace key") { _, _ -> performEnrollment(challengeHex) }
+            .show()
+    }
+
+    private fun performEnrollment(challengeHex: String) {
         enrollBannerView.visibility = View.VISIBLE
         enrollBannerView.text = "Attesting Titan M3 StrongBox key (qflex_edge_identity)..."
 
