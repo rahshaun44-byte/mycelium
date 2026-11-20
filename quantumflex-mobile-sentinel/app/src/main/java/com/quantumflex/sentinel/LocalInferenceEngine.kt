@@ -10,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.io.FileInputStream
-import java.security.MessageDigest
 
 /**
  * Model-independent Local Inference Abstraction
@@ -63,8 +61,8 @@ enum class TargetBackend {
  */
 class LiteRtLmInferenceEngine(
     private val context: Context,
-    private val modelFile: File,
-    private val expectedSha256: String? = null,
+    /** Registered model only: there is no way to load a path with a caller-supplied hash. */
+    private val spec: ModelSpec,
     val targetBackend: TargetBackend = TargetBackend.CPU,
     val forceCpuOnly: Boolean = (targetBackend == TargetBackend.CPU)
 ) : LocalInferenceEngine {
@@ -73,7 +71,10 @@ class LiteRtLmInferenceEngine(
         private const val TAG = "LiteRtLmEngine"
     }
 
-    override val modelId: String = modelFile.name
+    /** Always the private installed copy; never the staging directory. */
+    private val modelFile: File = AppModels.storage(context).installedFile(spec)
+
+    override val modelId: String = spec.id
     override val isSynthetic: Boolean = false
     private var _backendName: String = "UNINITIALIZED"
     override val backendName: String get() = _backendName
@@ -84,17 +85,16 @@ class LiteRtLmInferenceEngine(
         Log.i(TAG, "Initializing LiteRT-LM runtime with model: ${modelFile.absolutePath} (targetBackend=$targetBackend)")
 
         // S6-01: Verify model artifact integrity & provenance
-        if (!modelFile.exists()) {
-            throw IllegalArgumentException("Model file does not exist: ${modelFile.absolutePath}")
+        // Verify the exact bytes about to be loaded, immediately before loading, against
+        // the digest pinned in the signed APK. Missing, malformed or mismatched -> no load.
+        try {
+            ModelIntegrityManager.requireVerified(modelFile, spec)
+        } catch (e: ModelIntegrityException) {
+            SecurityEventRecorder.record(context, ModelStorageManager.EVENT_REJECTED, InvariantDecision.DENY,
+                "model" to spec.id, "where" to "load", "reason" to e.reason)
+            throw e
         }
-
-        if (expectedSha256 != null) {
-            val actualSha256 = computeFileSha256(modelFile)
-            if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                throw SecurityException("Model SHA-256 hash mismatch! Untrusted artifact rejected: $actualSha256 != $expectedSha256")
-            }
-            Log.i(TAG, "Model artifact integrity verified: $actualSha256")
-        }
+        Log.i(TAG, "Model ${spec.id} integrity verified against pinned ${spec.sha256.take(16)}")
 
         val hw = QuantumFlexIntelligenceAssurance.getHardwareCapabilities(context)
 
@@ -344,23 +344,6 @@ class LiteRtLmInferenceEngine(
             Log.e(TAG, "Error closing LiteRT-LM engine: ${e.message}")
         }
         return@withContext
-    }
-
-    private fun computeFileSha256(file: File): String {
-        val md = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { fis ->
-            val buf = ByteArray(65536)
-            var n: Int
-            while (fis.read(buf).also { n = it } > 0) {
-                md.update(buf, 0, n)
-            }
-        }
-        val bytes = md.digest()
-        val sb = java.lang.StringBuilder()
-        for (b in bytes) {
-            sb.append(String.format("%02x", b))
-        }
-        return sb.toString()
     }
 }
 

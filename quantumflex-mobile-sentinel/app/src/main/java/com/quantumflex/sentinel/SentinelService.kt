@@ -49,6 +49,10 @@ class SentinelService : Service() {
             // Real state check first: records only if the operator key changed or
             // vanished since the last observation. Routine starts add nothing.
             SecurityEventRecorder.observeOperatorKey(this)
+            // Install / re-verify registered models in private storage before anything
+            // can load one. Never loads from staging; failures are production events.
+            val models = AppModels.storage(this).installAll()
+            Log.i(TAG, "[MODELS] ${models.entries.joinToString { "${it.key}=${it.value}" }}")
             runPhase61HardeningSuite()
         }.start()
     }

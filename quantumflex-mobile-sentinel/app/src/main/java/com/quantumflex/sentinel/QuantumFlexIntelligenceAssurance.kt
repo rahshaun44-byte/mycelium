@@ -338,24 +338,17 @@ object QuantumFlexIntelligenceAssurance {
         Log.i(TAG, "BEGIN STAGE 6.2B-R: REAL MODEL CPU INFERENCE BENCHMARK (30 TRIALS)")
         Log.i(TAG, "--------------------------------------------------")
 
-        val candidateInFiles = File(context.filesDir, "mobile-actions_q8_ekv1024.litertlm")
-        val candidateInTmp = File("/data/local/tmp/mobile-actions_q8_ekv1024.litertlm")
-        val modelFile = when {
-            candidateInFiles.exists() -> candidateInFiles
-            candidateInTmp.exists() && candidateInTmp.canRead() -> candidateInTmp
-            else -> null
-        }
+        val spec = ModelRegistry.MOBILE_ACTIONS
+        val modelFile = AppModels.storage(context).installedOrNull(spec)
 
         if (modelFile == null) {
-            Log.w(TAG, "Real model artifact mobile-actions_q8_ekv1024.litertlm not found in ${context.filesDir} or /data/local/tmp; skipping real inference benchmark")
+            Log.w(TAG, "Model ${spec.id} not installed in private storage; skipping real inference benchmark")
             return
         }
 
-        val expectedSha = "510c8257d1f9d12b5be630b5d6a593732e10896e9ee0b3f3d20b2eebff8e1b13"
         val engine = LiteRtLmInferenceEngine(
             context = context,
-            modelFile = modelFile,
-            expectedSha256 = expectedSha,
+            spec = spec,
             forceCpuOnly = true
         )
 
@@ -457,7 +450,7 @@ object QuantumFlexIntelligenceAssurance {
             Model path: ${modelFile.absolutePath}
             Model size: ${modelFile.length()} bytes
             Model revision: 5d08507ee504b40476f8ab68486050837a093003
-            Model SHA-256: $expectedSha
+            Model SHA-256: ${spec.sha256}
             Model license: Gemma-Open-Model-License
             LiteRT-LM version: 0.19.1
 
@@ -498,39 +491,29 @@ object QuantumFlexIntelligenceAssurance {
         Log.i(TAG, "BEGIN STAGE 6.2C: HARDWARE ACCELERATION COMPARISON")
         Log.i(TAG, "--------------------------------------------------")
 
-        val candidateInFiles = File(context.filesDir, "mobile-actions_q8_ekv1024.litertlm")
-        val candidateInTmp = File("/data/local/tmp/mobile-actions_q8_ekv1024.litertlm")
-        val modelFile = when {
-            candidateInFiles.exists() -> candidateInFiles
-            candidateInTmp.exists() && candidateInTmp.canRead() -> candidateInTmp
-            else -> null
-        }
+        val spec = ModelRegistry.MOBILE_ACTIONS
+        val modelFile = AppModels.storage(context).installedOrNull(spec)
 
         if (modelFile != null) {
             // Experiment B: Probe GPU (Vulkan / PowerVR)
             Log.i(TAG, "Probing Experiment B: Backend.GPU()...")
-            val gpuResult = probeBackend(context, modelFile, TargetBackend.GPU)
+            val gpuResult = probeBackend(context, spec, TargetBackend.GPU)
             Log.i(TAG, "[EXPERIMENT B - GPU] $gpuResult")
 
             // Experiment C1: Full 30-Trial NPU Acceleration Benchmark on Google Tensor G6 Edge TPU
-            runStage62cNpuBenchmark(context, ledger, epoch, modelFile)
+            runStage62cNpuBenchmark(context, ledger, epoch, spec)
         }
 
         // Experiment C2: Probe Dedicated 1B AOT Artifact (Gemma3-1B-IT_int8_aot_ekv4096_G6) on Edge TPU
-        val g6CandidateInFiles = File(context.filesDir, "Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm")
-        val g6CandidateInTmp = File("/data/local/tmp/Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm")
-        val g6ModelFile = when {
-            g6CandidateInFiles.exists() -> g6CandidateInFiles
-            g6CandidateInTmp.exists() && g6CandidateInTmp.canRead() -> g6CandidateInTmp
-            else -> null
-        }
+        val g6Spec = ModelRegistry.GEMMA3_1B_G6
+        val g6ModelFile = AppModels.storage(context).installedOrNull(g6Spec)
 
         if (g6ModelFile != null) {
             Log.i(TAG, "Probing Experiment C2: Dedicated 1B AOT Tensor G6 Artifact (${g6ModelFile.length()} bytes)...")
-            val g6Result = probeBackend(context, g6ModelFile, TargetBackend.NPU)
+            val g6Result = probeBackend(context, g6Spec, TargetBackend.NPU)
             Log.i(TAG, "[EXPERIMENT C2 - 1B AOT ON NPU] $g6Result")
         } else {
-            Log.i(TAG, "Tensor G6 AOT artifact Gemma3-1B-IT_int8_aot_ekv4096_G6.litertlm not staged yet on device.")
+            Log.i(TAG, "Model ${g6Spec.id} not installed in private storage.")
         }
 
         Log.i(TAG, "--------------------------------------------------")
@@ -542,25 +525,20 @@ object QuantumFlexIntelligenceAssurance {
         context: Context,
         ledger: DurableAuditLedger,
         epoch: Long,
-        modelFile: File
+        spec: ModelSpec
     ) {
         Log.i(TAG, "--------------------------------------------------")
         Log.i(TAG, "BEGIN STAGE 6.2C: TENSOR G6 NPU BENCHMARK (30 TRIALS)")
         Log.i(TAG, "--------------------------------------------------")
 
-        val expectedSha = if (modelFile.name.contains("Gemma3")) {
-            "de1caa5ed962eb99b8a3da63423085bfe39f2db09f66e226db523cf3a7126f55"
-        } else {
-            "510c8257d1f9d12b5be630b5d6a593732e10896e9ee0b3f3d20b2eebff8e1b13"
-        }
         val engine = LiteRtLmInferenceEngine(
             context = context,
-            modelFile = modelFile,
-            expectedSha256 = expectedSha,
+            spec = spec,
             targetBackend = TargetBackend.NPU
         )
 
-        Log.i(TAG, "Initializing LiteRT-LM on Google Tensor NPU with AOT artifact: ${modelFile.name} (${modelFile.length()} bytes)...")
+        val modelFile = AppModels.storage(context).installedFile(spec)
+        Log.i(TAG, "Initializing LiteRT-LM on Google Tensor NPU with model ${spec.id} (${spec.sizeBytes} bytes pinned)...")
         val initStart = SystemClock.elapsedRealtime()
         val capReport = try {
             kotlinx.coroutines.runBlocking { engine.initialize() }
@@ -655,7 +633,7 @@ object QuantumFlexIntelligenceAssurance {
             Model path: ${modelFile.absolutePath}
             Model size: ${modelFile.length()} bytes
             Model revision: c8d7806dc0b810ccbd51286dd977dd0688efff6f
-            Model SHA-256: $expectedSha
+            Model SHA-256: ${spec.sha256}
             Model license: Gemma-Open-Model-License
             LiteRT-LM version: 0.19.1
 
@@ -690,12 +668,11 @@ object QuantumFlexIntelligenceAssurance {
         }
     }
 
-    private fun probeBackend(context: Context, modelFile: File, backend: TargetBackend): String {
+    private fun probeBackend(context: Context, spec: ModelSpec, backend: TargetBackend): String {
         return try {
             val engine = LiteRtLmInferenceEngine(
                 context = context,
-                modelFile = modelFile,
-                expectedSha256 = null,
+                spec = spec,
                 targetBackend = backend
             )
             val report = kotlinx.coroutines.runBlocking { engine.initialize() }
@@ -712,13 +689,8 @@ object QuantumFlexIntelligenceAssurance {
         val ledger = DurableAuditLedger.getDiagnosticInstance(context)
         val epoch = System.currentTimeMillis() / 1000L
 
-        val candidateInFiles = File(context.filesDir, "mobile-actions_q8_ekv1024.litertlm")
-        val candidateInTmp = File("/data/local/tmp/mobile-actions_q8_ekv1024.litertlm")
-        val modelFile = when {
-            candidateInFiles.exists() -> candidateInFiles
-            candidateInTmp.exists() && candidateInTmp.canRead() -> candidateInTmp
-            else -> null
-        }
+        val spec = ModelRegistry.MOBILE_ACTIONS
+        val modelFile = AppModels.storage(context).installedOrNull(spec)
 
         if (modelFile == null) {
             Log.e(TAG, "Model file not found for energy benchmark")
@@ -730,11 +702,9 @@ object QuantumFlexIntelligenceAssurance {
         Log.i(TAG, "BEGIN EXPERIMENT 1: ENERGY BENCHMARK ($totalIterations RUNS on $backendLabel)")
         Log.i(TAG, "==================================================")
 
-        val expectedSha = "510c8257d1f9d12b5be630b5d6a593732e10896e9ee0b3f3d20b2eebff8e1b13"
         val engine = LiteRtLmInferenceEngine(
             context = context,
-            modelFile = modelFile,
-            expectedSha256 = expectedSha,
+            spec = spec,
             targetBackend = backend
         )
 
