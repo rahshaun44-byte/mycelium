@@ -366,3 +366,121 @@ def test_garbage_and_old_schema_rejected(repo: Path, tmp_path: Path, capsys: pyt
     bad.write_text(json.dumps({"schema": "qf-verify-evidence/1"}), encoding="utf-8")
     rc, out = _verify(repo, capsys, bad)
     assert rc == 1 and "[FAIL] schema is qf-verify-evidence/2" in out
+
+
+# ── Ed25519 signatures over the evidence file ─────────────────────────────────
+from cryptography.hazmat.primitives import serialization  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import ed25519, ec  # noqa: E402
+
+
+def _key(tmp_path: Path, name: str = "signer.pem", mode: int = 0o600) -> tuple[Path, str]:
+    key = ed25519.Ed25519PrivateKey.generate()
+    path = tmp_path / name
+    path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                       serialization.NoEncryption()))
+    path.chmod(mode)
+    raw = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    return path, raw.hex()
+
+
+def _mint_signed(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], key: Path,
+                 cmd: str = OK_CMD) -> tuple[int, Path, Path, str]:
+    evidence = tmp_path / "evidence.json"
+    rc, out, err = _run(repo, capsys, "--test-cmd", cmd, "--evidence-out", str(evidence), "--sign-key", str(key))
+    receipt = tmp_path / "receipt.md"
+    receipt.write_text(out, encoding="utf-8")
+    return rc, evidence, receipt, err
+
+
+def test_signed_evidence_verifies_under_pinned_key(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    key, pub = _key(tmp_path)
+    rc, evidence, receipt, _ = _mint_signed(repo, tmp_path, capsys, key)
+    assert rc == 0
+    sig = Path(str(evidence) + ".sig")
+    assert sig.is_file()
+    assert "`SIGNED` (Ed25519 key" in receipt.read_text(encoding="utf-8")
+    assert "PRIVATE KEY" not in receipt.read_text(encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", pub, "--verify-receipt", str(receipt))
+    assert rc == 0, out
+    assert "[OK] Ed25519 signature verifies under pinned key" in out
+
+
+def test_pem_public_key_file_is_accepted(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    key, pub = _key(tmp_path)
+    _, evidence, _, _ = _mint_signed(repo, tmp_path, capsys, key)
+    pem = tmp_path / "pub.pem"
+    pem.write_bytes(ed25519.Ed25519PublicKey.from_public_bytes(bytes.fromhex(pub)).public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", str(pem))
+    assert rc == 0, out
+
+
+def test_forged_record_fails_signature(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """The internally consistent forgery from step 5 is now caught by the evidence alone."""
+    _write(repo, "test_bad.py", "def test_x():\n    assert 1 == 2\n")
+    key, pub = _key(tmp_path)
+    _, evidence, _, _ = _mint_signed(repo, tmp_path, capsys, key, cmd=f"{PYTEST} test_bad.py")
+    _forge_pass(evidence)
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", pub)
+    assert rc == 1
+    assert "[FAIL] Ed25519 signature does NOT verify under pinned key" in out
+
+
+def test_attacker_resigning_with_own_key_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Replacing the .sig (including its embedded public key) doesn't help: only the pinned key counts."""
+    _write(repo, "test_ok.py", OK_TEST)
+    key, pub = _key(tmp_path)
+    _, evidence, _, _ = _mint_signed(repo, tmp_path, capsys, key)
+    attacker_key, _ = _key(tmp_path, "attacker.pem")
+    sig = Path(str(evidence) + ".sig")
+    sig.write_bytes(qv.sign_evidence(evidence.read_bytes(), qv.load_signing_key(attacker_key)))
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", pub)
+    assert rc == 1 and "does NOT verify" in out
+
+
+def test_pinned_key_makes_signature_mandatory(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, pub = _key(tmp_path)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)  # unsigned
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", pub)
+    assert rc == 1 and "[FAIL] evidence signature present" in out
+
+
+def test_unpinned_verification_says_signature_not_checked(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    key, _ = _key(tmp_path)
+    _, evidence, _, _ = _mint_signed(repo, tmp_path, capsys, key)
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 0
+    assert "[NOTE] signature not checked" in out
+
+
+def test_signing_key_problems_fail_before_tests_run(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    marker = tmp_path / "ran"
+    _write(repo, "touch.py", f"open({str(marker)!r}, 'w').close()\nprint('1 passed')\n")
+    cmd = f"{PY} touch.py"
+    loose, _ = _key(tmp_path, "loose.pem", mode=0o644)
+    ev = tmp_path / "ev.json"
+    rc, _, err = _run(repo, capsys, "--test-cmd", cmd, "--evidence-out", str(ev), "--sign-key", str(loose))
+    assert rc == 2 and "readable by group/others" in err
+    ec_path = tmp_path / "ec.pem"
+    ec_path.write_bytes(ec.generate_private_key(ec.SECP256R1()).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    ec_path.chmod(0o600)
+    rc, _, err = _run(repo, capsys, "--test-cmd", cmd, "--evidence-out", str(ev), "--sign-key", str(ec_path))
+    assert rc == 2 and "not an Ed25519" in err
+    rc, _, err = _run(repo, capsys, "--test-cmd", cmd, "--sign-key", str(ec_path))
+    assert rc == 2 and "requires --evidence-out" in err
+    rc, _, err = _run(repo, capsys, "--test-cmd", cmd, "--evidence-out", str(ev), "--sign-key", str(tmp_path / "missing.pem"))
+    assert rc == 2 and "not found" in err
+    assert not marker.exists()  # no test command ran in any of these cases
+    assert not ev.exists()
+
+
+def test_bad_trusted_key_spec_rejected(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    rc, out = _verify(repo, capsys, evidence, "--trusted-pubkey", "zz-not-a-key")
+    assert rc == 2

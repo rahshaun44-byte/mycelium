@@ -46,6 +46,9 @@ RECEIPT_SHA256_RE = re.compile(r"`sha256:([0-9a-f]{64})`")
 RECEIPT_UPSTREAM_COMMIT_RE = re.compile(r"upstream\s+`([0-9a-f]{40})`")
 RECEIPT_EVIDENCE_RE = re.compile(r"`evidence-sha256:([0-9a-f]{64})`")
 EVIDENCE_SCHEMA = "qf-verify-evidence/2"
+SIGNATURE_SCHEMA = "qf-verify-evidence-sig/1"
+# Domain separation: a qf-verify evidence signature can't be replayed as any other signed object.
+SIGNATURE_CONTEXT = b"qf-verify-evidence-sig/1\n"
 
 STATIC_RECEIPT_TEMPLATE = f"""### Verification Receipt (`qf-verify`)
 - **Operator:** `{OPERATOR_HANDLE}` ({OPERATOR_LABEL})
@@ -337,6 +340,7 @@ def render_receipt(
     ast_guard_results: list[dict[str, str | int | bool]] | None = None,
     human_reviewed: bool = False,
     evidence_sha256: str | None = None,
+    signer_key_id: str | None = None,
 ) -> str:
     """Formats the standardized Verification Receipt (`qf-verify`) Markdown block.
     Test Status comes only from `test_run` (a command this script executed itself)."""
@@ -398,11 +402,17 @@ def render_receipt(
         if test_run is None
         else f"`{test_run['status']}` — executed by `qf-verify` on the operator's machine"
     )
-    evidence_claim = (
-        f"`evidence-sha256:{evidence_sha256}` — re-check with `--verify-evidence <file>`"
-        if evidence_sha256
-        else "`NONE` — no evidence file written (use `--evidence-out`)"
-    )
+    if not evidence_sha256:
+        evidence_claim = "`NONE` — no evidence file written (use `--evidence-out`)"
+    elif signer_key_id:
+        evidence_claim = (
+            f"`evidence-sha256:{evidence_sha256}` `SIGNED` (Ed25519 key `{signer_key_id}`) — re-check with "
+            "`--verify-evidence <file> --trusted-pubkey <key>`"
+        )
+    else:
+        evidence_claim = (
+            f"`evidence-sha256:{evidence_sha256}` `UNSIGNED` — re-check with `--verify-evidence <file>`"
+        )
     lines.extend(
         [
             "- **Claims:**",
@@ -433,6 +443,8 @@ def verify_evidence(
     timeout_s: float = DEFAULT_TEST_TIMEOUT_S,
     receipt_text: str | None = None,
     verifier_test_argv: list[str] | None = None,
+    signature_bytes: bytes | None = None,
+    trusted_raw_pub: bytes | None = None,
 ) -> tuple[bool, list[str]]:
     """Re-checks an evidence record without trusting any field it contains.
     ok is True only if every check passes AND the re-derived test status is PASS."""
@@ -442,11 +454,25 @@ def verify_evidence(
         checks.append((ok, label))
         return ok
 
+    notes: list[str] = []
+
     def done() -> tuple[bool, list[str]]:
         lines = [f"[{'OK' if ok else 'FAIL'}] {label}" for ok, label in checks]
-        return all(ok for ok, _ in checks), lines
+        return all(ok for ok, _ in checks), lines + notes
 
     file_sha = hashlib.sha256(evidence_bytes).hexdigest()
+    if trusted_raw_pub is not None:
+        # A pinned key makes the signature mandatory.
+        if signature_bytes is None:
+            check(False, "evidence signature present (required because a trusted key was pinned)")
+        else:
+            sig_ok, sig_msg = verify_evidence_signature(evidence_bytes, signature_bytes, trusted_raw_pub)
+            check(sig_ok, sig_msg)
+    else:
+        notes.append(
+            "[NOTE] signature not checked: no --trusted-pubkey pinned, so this file is only "
+            "self-consistent (anyone could have rewritten it)"
+        )
     try:
         record = json.loads(evidence_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -514,6 +540,99 @@ def verify_evidence(
                 check(fresh["status"] == status and fresh["counts"] == counts,
                       f"re-run on this machine: {fresh['status']} {fresh['counts']} matches the record")
     return done()
+
+
+# ── Ed25519 evidence signatures ───────────────────────────────────────────────
+
+
+def load_signing_key(key_path: Path):
+    """Loads an unencrypted Ed25519 PEM private key. Refuses keys readable by group/others.
+    Never prints or returns key material other than the key object."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    if not key_path.is_file():
+        raise ValueError(f"signing key not found: {key_path}")
+    mode = key_path.stat().st_mode & 0o077
+    if mode:
+        raise ValueError(f"signing key {key_path} is readable by group/others (chmod 600 it)")
+    try:
+        key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+    except (ValueError, TypeError) as exc:
+        raise ValueError(f"signing key could not be loaded: {type(exc).__name__}") from None
+    if not isinstance(key, ed25519.Ed25519PrivateKey):
+        raise ValueError("signing key is not an Ed25519 private key")
+    return key
+
+
+def _raw_public_key(public_key) -> bytes:
+    from cryptography.hazmat.primitives import serialization
+
+    return public_key.public_bytes(
+        encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw
+    )
+
+
+def key_id_for(raw_public_key: bytes) -> str:
+    return hashlib.sha256(raw_public_key).hexdigest()[:16]
+
+
+def sign_evidence(evidence_bytes: bytes, private_key) -> bytes:
+    """Detached signature record over SIGNATURE_CONTEXT + the exact evidence file bytes."""
+    raw_pub = _raw_public_key(private_key.public_key())
+    record = {
+        "schema": SIGNATURE_SCHEMA,
+        "algorithm": "Ed25519",
+        "evidence_sha256": hashlib.sha256(evidence_bytes).hexdigest(),
+        "key_id": key_id_for(raw_pub),
+        "public_key": raw_pub.hex(),  # informational only; verifiers must pin their own copy
+        "signature": private_key.sign(SIGNATURE_CONTEXT + evidence_bytes).hex(),
+    }
+    return (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def load_trusted_public_key(spec: str) -> bytes:
+    """Pinned verifier key: 64 hex chars (raw Ed25519) or a path to a PEM public key."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    s = spec.strip().lower()
+    if re.fullmatch(r"[0-9a-f]{64}", s):
+        return bytes.fromhex(s)
+    path = Path(spec)
+    if not path.is_file():
+        raise ValueError(f"trusted public key is neither 64 hex chars nor a file: {spec!r}")
+    try:
+        key = serialization.load_pem_public_key(path.read_bytes())
+    except ValueError as exc:
+        raise ValueError(f"trusted public key could not be loaded: {exc}") from None
+    if not isinstance(key, ed25519.Ed25519PublicKey):
+        raise ValueError("trusted public key is not Ed25519")
+    return _raw_public_key(key)
+
+
+def verify_evidence_signature(evidence_bytes: bytes, signature_bytes: bytes, trusted_raw_pub: bytes) -> tuple[bool, str]:
+    """Checks the detached signature against the verifier's PINNED key only."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    try:
+        sig = json.loads(signature_bytes.decode("utf-8"))
+        signature = bytes.fromhex(str(sig["signature"]))
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return False, "signature file is malformed"
+    if sig.get("schema") != SIGNATURE_SCHEMA or sig.get("algorithm") != "Ed25519":
+        return False, "signature file has an unknown schema or algorithm"
+    pinned_id = key_id_for(trusted_raw_pub)
+    try:
+        ed25519.Ed25519PublicKey.from_public_bytes(trusted_raw_pub).verify(
+            signature, SIGNATURE_CONTEXT + evidence_bytes
+        )
+    except InvalidSignature:
+        return False, f"Ed25519 signature does NOT verify under pinned key {pinned_id}"
+    except ValueError:
+        return False, "pinned public key is not a valid Ed25519 key"
+    return True, f"Ed25519 signature verifies under pinned key {pinned_id}"
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -597,6 +716,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--sign-key",
+        type=Path,
+        default=None,
+        help=(
+            "Ed25519 PEM private key (chmod 600, unencrypted) used to sign the evidence file; "
+            "writes <evidence-out>.sig. Requires --evidence-out. No default: choose the key explicitly."
+        ),
+    )
+    parser.add_argument(
+        "--trusted-pubkey",
+        default=None,
+        help=(
+            "With --verify-evidence: pinned Ed25519 public key (64 hex chars or PEM path), obtained "
+            "out of band. Makes a valid signature mandatory. The key inside a .sig file is never trusted."
+        ),
+    )
+    parser.add_argument(
+        "--signature",
+        type=Path,
+        default=None,
+        help="With --verify-evidence: signature file (default: <evidence>.sig if it exists).",
+    )
+    parser.add_argument(
         "--pytest-summary",
         default=None,
         help=argparse.SUPPRESS,  # removed: self-reported summaries are rejected
@@ -645,6 +787,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[!] Receipt file not found: {args.verify_receipt}", file=sys.stderr)
                 return 2
             receipt_text = args.verify_receipt.read_text(encoding="utf-8")
+        sig_path = args.signature or evidence_path.with_name(evidence_path.name + ".sig")
+        signature_bytes = sig_path.read_bytes() if sig_path.is_file() else None
+        trusted_raw_pub = None
+        if args.trusted_pubkey is not None:
+            try:
+                trusted_raw_pub = load_trusted_public_key(args.trusted_pubkey)
+            except ValueError as exc:
+                print(f"[FAIL-CLOSED] {exc}", file=sys.stderr)
+                return 2
         try:
             ok, lines = verify_evidence(
                 evidence_path.read_bytes(),
@@ -653,6 +804,8 @@ def main(argv: list[str] | None = None) -> int:
                 timeout_s=args.test_timeout,
                 receipt_text=receipt_text,
                 verifier_test_argv=shlex.split(args.test_cmd) if args.test_cmd else None,
+                signature_bytes=signature_bytes,
+                trusted_raw_pub=trusted_raw_pub,
             )
         except ValueError as exc:
             print(f"[FAIL-CLOSED] {exc}", file=sys.stderr)
@@ -683,6 +836,17 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(msg)
         return 0
+
+    signing_key = None
+    if args.sign_key is not None:
+        if args.evidence_out is None:
+            print("[FAIL-CLOSED] --sign-key requires --evidence-out", file=sys.stderr)
+            return 2
+        try:
+            signing_key = load_signing_key(args.sign_key)
+        except ValueError as exc:
+            print(f"[FAIL-CLOSED] {exc}", file=sys.stderr)
+            return 2
 
     try:
         patch_meta = compute_patch_sha256(repo_path, base_ref=args.base)
@@ -753,6 +917,9 @@ def main(argv: list[str] | None = None) -> int:
         evidence_bytes = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
         evidence_sha256 = hashlib.sha256(evidence_bytes).hexdigest()
 
+    signature_bytes = sign_evidence(evidence_bytes, signing_key) if signing_key and evidence_bytes else None
+    signer_key_id = json.loads(signature_bytes)["key_id"] if signature_bytes else None
+
     print(
         render_receipt(
             patch_meta=patch_meta,
@@ -760,11 +927,14 @@ def main(argv: list[str] | None = None) -> int:
             ast_guard_results=ast_results,
             human_reviewed=args.human_reviewed,
             evidence_sha256=evidence_sha256,
+            signer_key_id=signer_key_id,
         )
     )
 
     if args.evidence_out is not None and evidence_bytes is not None:
         args.evidence_out.write_bytes(evidence_bytes)
+        if signature_bytes is not None:
+            args.evidence_out.with_name(args.evidence_out.name + ".sig").write_bytes(signature_bytes)
 
     if test_run is not None and test_run["status"] != STATUS_PASS:
         print(f"[FAIL-CLOSED] test run status {test_run['status']}: {test_run['reason']}", file=sys.stderr)
