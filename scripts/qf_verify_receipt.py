@@ -31,6 +31,7 @@ import platform
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -50,7 +51,8 @@ RECEIPT_HANDLE_RE = re.compile(r"`(qf-verify:[0-9a-f]{16})`")
 RECEIPT_SHA256_RE = re.compile(r"`sha256:([0-9a-f]{64})`")
 RECEIPT_UPSTREAM_COMMIT_RE = re.compile(r"upstream\s+`([0-9a-f]{40})`")
 RECEIPT_EVIDENCE_RE = re.compile(r"`evidence-sha256:([0-9a-f]{64})`")
-EVIDENCE_SCHEMA = "qf-verify-evidence/2"
+EVIDENCE_SCHEMA = "qf-verify-evidence/3"
+RECEIPT_OUTPUTS_RE = re.compile(r"^- \*\*Run Outputs:\*\* .*?: `(\[.*\])`$", re.MULTILINE)
 SIGNATURE_SCHEMA = "qf-verify-evidence-sig/1"
 # Domain separation: a qf-verify evidence signature can't be replayed as any other signed object.
 SIGNATURE_CONTEXT = b"qf-verify-evidence-sig/1\n"
@@ -79,19 +81,47 @@ def _run_git_readonly(repo_path: Path, args: list[str]) -> tuple[int, str, str]:
     return proc.returncode, proc.stdout, proc.stderr
 
 
-_UNBOUND_CACHE_PARTS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+# Tool caches that never change what code runs. Selection flags that DO read .pytest_cache
+# (--lf, --ff, --sw, --nf) are refused as test commands, so its content stays irrelevant.
+_UNBOUND_TOOL_CACHES = {".pytest_cache", ".mypy_cache", ".ruff_cache"}
+# A file the test run creates with one of these suffixes could be imported by a later run, so it
+# can never be treated as a mere "run output".
+SOURCE_SUFFIXES = (".py", ".pyc", ".pyo", ".pth", ".so", ".pyd")
 
 
-def untracked_file_digests(repo_path: Path) -> list[tuple[str, str]]:
-    """Sorted (path, sha256) for untracked, non-ignored files, skipping interpreter/tool caches
-    that running tests creates. Symlinks are bound by their target string, not followed."""
-    rc, out, err = _run_git_readonly(repo_path, ["ls-files", "--others", "--exclude-standard", "-z"])
+def _is_unbound_cache(rel: str) -> bool:
+    parts = Path(rel).parts
+    if any(part in _UNBOUND_TOOL_CACHES for part in parts):
+        return True
+    # PEP 3147: Python only uses __pycache__/*.pyc when the matching source exists, so these are
+    # derived from bound sources. A sourceless top-level .pyc IS importable and stays bound.
+    return "__pycache__" in parts[:-1] and rel.endswith(".pyc")
+
+
+def _is_source_path(rel: str) -> bool:
+    return rel.endswith(SOURCE_SUFFIXES) and not _is_unbound_cache(rel)
+
+
+def _list_untracked(repo_path: Path) -> list[str]:
+    """Untracked, non-ignored paths using ONLY the repo's own .gitignore files. Machine-local
+    rules (.git/info/exclude, core.excludesFile) are deliberately not applied: they aren't part
+    of the patch, so they must not decide what is bound."""
+    rc, out, err = _run_git_readonly(
+        repo_path, ["ls-files", "--others", "--exclude-per-directory=.gitignore", "-z"]
+    )
     if rc != 0:
         raise RuntimeError(f"Unable to list untracked files in {repo_path}: {err.strip()}")
+    return sorted(p for p in out.split("\0") if p)
+
+
+def untracked_file_digests(
+    repo_path: Path, exclude: frozenset[str] = frozenset()
+) -> list[tuple[str, str]]:
+    """Sorted (path, sha256) for untracked, non-ignored files, minus unbound caches and any
+    `exclude` paths (recorded run outputs). Symlinks are bound by their target, not followed."""
     result: list[tuple[str, str]] = []
-    for rel in sorted(p for p in out.split("\0") if p):
-        parts = Path(rel).parts
-        if any(part in _UNBOUND_CACHE_PARTS for part in parts) or rel.endswith(".pyc"):
+    for rel in _list_untracked(repo_path):
+        if _is_unbound_cache(rel) or rel in exclude:
             continue
         path = repo_path / rel
         if path.is_symlink():
@@ -104,7 +134,9 @@ def untracked_file_digests(repo_path: Path) -> list[tuple[str, str]]:
     return result
 
 
-def compute_patch_sha256(repo_path: Path, base_ref: str = "HEAD") -> dict[str, object]:
+def compute_patch_sha256(
+    repo_path: Path, base_ref: str = "HEAD", exclude_untracked: frozenset[str] = frozenset()
+) -> dict[str, object]:
     """
     Computes deterministic SHA-256 digest of normalized `git diff <base_ref>`
     cryptographically bound to the exact full 40-char upstream commit SHA.
@@ -136,7 +168,7 @@ def compute_patch_sha256(repo_path: Path, base_ref: str = "HEAD") -> dict[str, o
 
     # New files (often the tests that produced the PASS) are untracked, so `git diff` misses
     # them. Bind each untracked, non-ignored file by path + content hash.
-    untracked = untracked_file_digests(repo_path)
+    untracked = untracked_file_digests(repo_path, exclude=exclude_untracked)
     for rel, file_sha in untracked:
         bound_payload += f"untracked:{rel}\nsha256:{file_sha}\n".encode("utf-8")
     digest = hashlib.sha256(bound_payload).hexdigest()
@@ -150,6 +182,54 @@ def compute_patch_sha256(repo_path: Path, base_ref: str = "HEAD") -> dict[str, o
         "sha256": digest,
         "handle": f"qf-verify:{digest[:16]}",
     }
+
+
+def validate_run_outputs(paths: object) -> frozenset[str]:
+    """Run-output paths from a receipt or evidence file (untrusted). Rejects anything that
+    could hide code: absolute or parent paths, and source-like suffixes."""
+    if not isinstance(paths, list) or not all(isinstance(x, str) and x for x in paths):
+        raise ValueError("run outputs must be a list of non-empty path strings")
+    for rel in paths:
+        if rel.startswith("/") or ".." in Path(rel).parts or "\n" in rel or "`" in rel:
+            raise ValueError(f"run output path not allowed: {rel!r}")
+        if _is_source_path(rel):
+            raise ValueError(f"run output {rel!r} is a source file and can't be left unbound")
+    return frozenset(paths)
+
+
+def receipt_run_outputs(receipt_text: str) -> frozenset[str]:
+    m = RECEIPT_OUTPUTS_RE.search(receipt_text)
+    if not m:
+        return frozenset()
+    try:
+        return validate_run_outputs(json.loads(m.group(1)))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"receipt Run Outputs list is malformed: {exc}") from None
+
+
+def tree_after_run(
+    repo_path: Path,
+    base_ref: str,
+    bound_sha256: str,
+    before: dict[str, str],
+    already_unbound: frozenset[str] = frozenset(),
+) -> tuple[bool, str, list[dict[str, str]]]:
+    """After a test run: every pre-existing file (tracked or untracked) must be unchanged; new
+    files are allowed only as non-source run outputs. Returns (ok, message, new outputs)."""
+    after = dict(untracked_file_digests(repo_path, exclude=already_unbound))
+    created = sorted(set(after) - set(before))
+    sources = [rel for rel in created if _is_source_path(rel)]
+    if sources:
+        return False, f"the test run created source file(s) {sources}; they could change later runs", []
+    meta = compute_patch_sha256(repo_path, base_ref=base_ref, exclude_untracked=already_unbound | frozenset(created))
+    if meta["sha256"] != bound_sha256:
+        return False, (
+            "the test command modified the worktree (patch digest changed); "
+            "the code tested is not the code bound"
+        ), []
+    return True, f"{len(created)} new file(s) recorded as run outputs", [
+        {"path": rel, "sha256": after[rel]} for rel in created
+    ]
 
 
 def verify_receipt_binding(
@@ -181,7 +261,11 @@ def verify_receipt_binding(
     receipt_handle = handle_match.group(1).lower()
     receipt_sha = sha_match.group(1).lower()
 
-    live_meta = compute_patch_sha256(repo_path, base_ref=base_ref)
+    try:
+        outputs = receipt_run_outputs(receipt_text)
+    except ValueError as exc:
+        return False, f"MALFORMED_RECEIPT: {exc}"
+    live_meta = compute_patch_sha256(repo_path, base_ref=base_ref, exclude_untracked=outputs)
     live_upstream = str(live_meta["upstream_commit"]).lower()
     if receipt_upstream != live_upstream:
         return (
@@ -248,13 +332,55 @@ _COUNT_RE = re.compile(
 # best-effort tripwire (wrappers like `env git …` or `sh -c 'gh …'` are caught too), NOT a
 # sandbox: the real protection is running qf-verify in an isolated worktree with no credentials.
 _REFUSED_TEST_EXECUTABLES = {"git", "gh"}
-_REFUSED_IN_SHELL_STRING = re.compile(r"(?:^|[\s;&|(`$/])(?:git|gh)(?:\s|$)")
+# Programs that run another program given later in argv.
+_COMMAND_WRAPPERS = {
+    "env", "nice", "nohup", "time", "timeout", "stdbuf", "command", "exec", "xargs", "sudo",
+    "doas", "ionice", "setsid", "chrt", "taskset",
+}
+_SHELLS = {"sh", "bash", "dash", "zsh", "ksh", "fish"}
+# git/gh at a command position inside a `-c` script: start, after ; & | ( ` { ! $( or newline,
+# optionally after VAR=val assignments, `env`, or a path prefix.
+_SHELL_GIT_RE = re.compile(
+    r"(?:^|[;&|(`{!\n]|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:env\s+(?:\S+=\S*\s+)*)?"
+    r"(?:\S*/)?(?:git|gh)(?=$|[\s;&|)`])"
+)
+# These make pytest choose tests from .pytest_cache, which is not bound into the digest.
+_CACHE_SELECTION_FLAGS = {
+    "--lf", "--last-failed", "--ff", "--failed-first", "--nf", "--new-first",
+    "--sw", "--stepwise", "--sw-skip", "--stepwise-skip",
+}
+_WRAPPER_ARG_RE = re.compile(r"[\d.]+[smhd]?")
 
 
 def _refuse_publishing_commands(test_argv: list[str]) -> None:
+    """Best-effort tripwire: refuses git/gh as the command (directly, behind wrappers like
+    `env`/`nice`, or at a command position in `sh -c`), and cache-dependent test selection.
+    It does not parse every language (e.g. `python -c "os.system('git push')"`)."""
     for token in test_argv:
-        if Path(token).name in _REFUSED_TEST_EXECUTABLES or _REFUSED_IN_SHELL_STRING.search(token):
-            raise ValueError(f"refusing to run a test command that invokes git/gh: {token!r}")
+        if token.split("=", 1)[0] in _CACHE_SELECTION_FLAGS:
+            raise ValueError(f"refusing {token}: test selection depends on the unbound pytest cache")
+    i = 0
+    while i < len(test_argv):
+        name = Path(test_argv[i]).name
+        if name in _REFUSED_TEST_EXECUTABLES:
+            raise ValueError(f"refusing to run a test command that invokes git/gh: {test_argv[i]!r}")
+        if name in _SHELLS:
+            for j in range(i + 1, len(test_argv)):
+                flag = test_argv[j]
+                if flag.startswith("-") and not flag.startswith("--") and "c" in flag[1:]:
+                    script = test_argv[j + 1] if j + 1 < len(test_argv) else ""
+                    if _SHELL_GIT_RE.search(script):
+                        raise ValueError(f"refusing to run a test command that invokes git/gh: {script!r}")
+                    break
+            return
+        if name in _COMMAND_WRAPPERS:
+            i += 1
+            while i < len(test_argv) and (
+                test_argv[i].startswith("-") or "=" in test_argv[i] or _WRAPPER_ARG_RE.fullmatch(test_argv[i])
+            ):
+                i += 1
+            continue
+        return
 
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -327,6 +453,25 @@ def _tool_versions() -> dict[str, str]:
     return versions
 
 
+def _wait_unreaped(proc: subprocess.Popen, timeout_s: float) -> tuple[bool, bool]:
+    """Polls until the child exits or the timeout passes. Returns (exited, reaped). With
+    os.waitid(WNOWAIT) the exited child stays a zombie (not reaped); without it, poll() reaps."""
+    deadline = time.monotonic() + timeout_s
+    can_peek = hasattr(os, "waitid") and hasattr(os, "WNOWAIT")
+    while True:
+        if can_peek:
+            try:
+                if os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None:
+                    return True, False
+            except ChildProcessError:
+                return True, True
+        elif proc.poll() is not None:
+            return True, True
+        if time.monotonic() >= deadline:
+            return False, False
+        time.sleep(0.05)
+
+
 def run_test_command(
     test_argv: list[str],
     repo_path: Path,
@@ -359,20 +504,19 @@ def run_test_command(
         except OSError as exc:
             launch_error = f"{type(exc).__name__}: {exc}"
         else:
-            try:
-                exit_code = proc.wait(timeout=timeout_s)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-            # Kill the group whether it timed out or finished (leftover helpers die too).
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass
-            if timed_out:
+            # Wait for exit WITHOUT reaping the leader, so its PID (= the process-group id) can't
+            # be reused before we kill the group's leftovers.
+            exited, reaped = _wait_unreaped(proc, timeout_s)
+            timed_out = not exited
+            if not reaped:
                 try:
-                    exit_code = proc.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    exit_code = None
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+            try:
+                exit_code = proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                exit_code = None
         out_f.seek(0)
         err_f.seek(0)
         stdout = out_f.read().decode("utf-8", errors="replace")
@@ -407,15 +551,16 @@ def receipt_test_lines(test_run: dict[str, object] | None) -> tuple[str, str | N
     if test_run is None:
         return f"- **Test Status:** `{STATUS_NOT_VERIFIED}` — no test command was executed for this receipt", None
     counts = test_run["counts"]
-    assert isinstance(counts, dict)
+    versions = test_run["tool_versions"]
+    command = test_run["command"]
+    if not isinstance(counts, dict) or not isinstance(versions, dict) or not isinstance(command, list):
+        raise TypeError("test run has malformed counts, tool_versions or command")
     status_line = (
         f"- **Test Status:** `{test_run['status']}` — {test_run['reason']} "
         f"(`{counts['passed']}` passed, `{counts['failed']}` failed, "
         f"`{counts['errors']}` error(s), `{counts['skipped']}` skipped)"
     )
-    cmd = " ".join(shlex.quote(str(a)) for a in test_run["command"])  # type: ignore[union-attr]
-    versions = test_run["tool_versions"]
-    assert isinstance(versions, dict)
+    cmd = " ".join(shlex.quote(str(a)) for a in command)
     evidence_line = (
         f"- **Test Evidence:** command `{cmd}` | exit `{test_run['exit_code']}` | `{test_run['duration_s']}s` | "
         f"started `{test_run['started_utc']}` | stdout `sha256:{test_run['stdout_sha256']}` | "
@@ -425,6 +570,29 @@ def receipt_test_lines(test_run: dict[str, object] | None) -> tuple[str, str | N
     return status_line, evidence_line
 
 
+def evidence_claim_line(evidence_sha256: str | None, signer_key_id: str | None) -> str:
+    if not evidence_sha256:
+        return "  - Evidence integrity: `NONE` — no evidence file written (use `--evidence-out`)"
+    if signer_key_id:
+        return (
+            f"  - Evidence integrity: `evidence-sha256:{evidence_sha256}` `SIGNED` (Ed25519 key "
+            f"`{signer_key_id}`) — re-check with `--verify-evidence <file> --trusted-pubkey <key>`"
+        )
+    return (
+        f"  - Evidence integrity: `evidence-sha256:{evidence_sha256}` `UNSIGNED` — re-check with "
+        "`--verify-evidence <file>`"
+    )
+
+
+def run_outputs_line(run_outputs: list[str]) -> str | None:
+    if not run_outputs:
+        return None
+    return (
+        f"- **Run Outputs:** `{len(run_outputs)}` new file(s) created by the test run, recorded but "
+        f"not bound: `{json.dumps(sorted(run_outputs))}`"
+    )
+
+
 def render_receipt(
     patch_meta: dict[str, object],
     test_run: dict[str, object] | None = None,
@@ -432,6 +600,7 @@ def render_receipt(
     human_reviewed: bool = False,
     evidence_sha256: str | None = None,
     signer_key_id: str | None = None,
+    run_outputs: list[str] | None = None,
 ) -> str:
     """Formats the standardized Verification Receipt (`qf-verify`) Markdown block.
     Test Status comes only from `test_run` (a command this script executed itself)."""
@@ -467,6 +636,9 @@ def render_receipt(
     ]
     if test_evidence_line is not None:
         lines.append(test_evidence_line)
+    outputs_line = run_outputs_line(run_outputs or [])
+    if outputs_line is not None:
+        lines.append(outputs_line)
     lines.append(f"- **Human Review:** {review_line}")
     # Separate claims, so one PASS never stands in for things that were not checked.
     execution_claim = (
@@ -474,23 +646,12 @@ def render_receipt(
         if test_run is None
         else f"`{test_run['status']}` — executed by `qf-verify` on the operator's machine"
     )
-    if not evidence_sha256:
-        evidence_claim = "`NONE` — no evidence file written (use `--evidence-out`)"
-    elif signer_key_id:
-        evidence_claim = (
-            f"`evidence-sha256:{evidence_sha256}` `SIGNED` (Ed25519 key `{signer_key_id}`) — re-check with "
-            "`--verify-evidence <file> --trusted-pubkey <key>`"
-        )
-    else:
-        evidence_claim = (
-            f"`evidence-sha256:{evidence_sha256}` `UNSIGNED` — re-check with `--verify-evidence <file>`"
-        )
     lines.extend(
         [
             "- **Claims:**",
             "  - Source revision: `BOUND` — patch handle tied to the upstream commit above; re-check with `--verify-receipt`",
             f"  - Test execution: {execution_claim}",
-            f"  - Evidence integrity: {evidence_claim}",
+            evidence_claim_line(evidence_sha256, signer_key_id),
             "  - Independent verification: `NOT_DONE` — only a second party running "
             "`--verify-evidence <file> --rerun --test-cmd <cmd>` on their own machine can establish this",
             "  - Human review: "
@@ -534,13 +695,15 @@ def verify_evidence(
         return all(ok for ok, _ in checks), lines + notes
 
     file_sha = hashlib.sha256(evidence_bytes).hexdigest()
+    verified_key_id: str | None = None
     if trusted_raw_pub is not None:
         # A pinned key makes the signature mandatory.
         if signature_bytes is None:
             check(False, "evidence signature present (required because a trusted key was pinned)")
         else:
             sig_ok, sig_msg = verify_evidence_signature(evidence_bytes, signature_bytes, trusted_raw_pub)
-            check(sig_ok, sig_msg)
+            if check(sig_ok, sig_msg):
+                verified_key_id = key_id_for(trusted_raw_pub)
     else:
         notes.append(
             "[NOTE] signature not checked: no --trusted-pubkey pinned, so this file is only "
@@ -555,10 +718,32 @@ def verify_evidence(
                  f"schema is {EVIDENCE_SCHEMA}"):
         return done()
 
+    try:
+        outputs = validate_run_outputs([o["path"] for o in record.get("run_outputs", [])])
+    except (ValueError, TypeError, KeyError) as exc:
+        check(False, f"recorded run outputs are acceptable: {exc}")
+        return done()
+
     if receipt_text is not None:
         m = RECEIPT_EVIDENCE_RE.search(receipt_text)
         check(bool(m) and m.group(1) == file_sha,
               f"receipt names this evidence file (evidence-sha256:{file_sha[:16]}…)")
+        # The receipt's SIGNED/UNSIGNED claim must match what was actually verified here.
+        claim = next((ln for ln in receipt_text.splitlines() if ln.startswith("  - Evidence integrity:")), None)
+        allowed = {evidence_claim_line(file_sha, None)}
+        if verified_key_id:
+            allowed.add(evidence_claim_line(file_sha, verified_key_id))
+        check(
+            claim in allowed,
+            "receipt evidence-integrity claim matches what was verified"
+            + ("" if verified_key_id else " (a SIGNED claim needs --trusted-pubkey to be confirmed)"),
+        )
+        expected_outputs = run_outputs_line(sorted(outputs))
+        have_outputs = [ln for ln in receipt_text.splitlines() if ln.startswith("- **Run Outputs:**")]
+        check(
+            have_outputs == ([expected_outputs] if expected_outputs else []),
+            "receipt Run Outputs line matches the evidence",
+        )
         try:
             bound, msg = verify_receipt_binding(receipt_text, repo_path, base_ref=base_ref)
         except RuntimeError as exc:
@@ -569,7 +754,7 @@ def verify_evidence(
     # resolve to the recorded commit, with the recorded diff and untracked files.
     patch = record.get("patch") or {}
     try:
-        live = compute_patch_sha256(repo_path, base_ref=base_ref)
+        live = compute_patch_sha256(repo_path, base_ref=base_ref, exclude_untracked=outputs)
     except RuntimeError as exc:
         check(False, f"source revision: {exc}")
     else:
@@ -586,7 +771,11 @@ def verify_evidence(
         return done()
 
     if receipt_text is not None:
-        want_status, want_evidence = receipt_test_lines(run)
+        try:
+            want_status, want_evidence = receipt_test_lines(run)
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            check(False, f"evidence test run is well-formed: {type(exc).__name__}: {exc}")
+            return done()
         have = receipt_text.splitlines()
         check(want_status in have, "receipt Test Status line matches the evidence")
         check(want_evidence in have, "receipt Test Evidence line matches the evidence")
@@ -612,6 +801,7 @@ def verify_evidence(
         # state the command they are willing to run, and it must equal the recorded one.
         if check(isinstance(command, list) and bool(command) and command == verifier_test_argv,
                  "verifier's own --test-cmd equals the recorded command"):
+            before = dict(untracked_file_digests(repo_path, exclude=outputs))
             try:
                 fresh = run_test_command(command, repo_path, timeout_s=timeout_s)
             except ValueError as exc:
@@ -619,6 +809,13 @@ def verify_evidence(
             else:
                 check(fresh["status"] == status and fresh["counts"] == counts,
                       f"re-run on this machine: {fresh['status']} {fresh['counts']} matches the record")
+                try:
+                    unchanged, msg, _ = tree_after_run(
+                        repo_path, base_ref, str(patch.get("sha256")), before, already_unbound=outputs
+                    )
+                except RuntimeError as exc:
+                    unchanged, msg = False, str(exc)
+                check(unchanged, f"re-run left the worktree unchanged ({msg})")
     return done()
 
 
@@ -836,8 +1033,50 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _stdout_file_in_repo(repo_path: Path) -> str | None:
+    """If stdout is redirected into a file inside the repo (`> receipt.md`), return its path.
+    Such a file exists (empty) before hashing, so the receipt would bind its own empty file."""
+    try:
+        out_stat = os.fstat(sys.stdout.fileno())
+    except (AttributeError, OSError, ValueError):
+        return None
+    if not stat.S_ISREG(out_stat.st_mode):
+        return None
+    rc, tracked, _ = _run_git_readonly(repo_path, ["ls-files", "-z"])
+    candidates = (tracked.split("\0") if rc == 0 else []) + _list_untracked(repo_path)
+    for rel in candidates:
+        if not rel:
+            continue
+        try:
+            if os.path.samestat(out_stat, os.stat(repo_path / rel)):
+                return rel
+        except OSError:
+            continue
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_arg_parser().parse_args(argv)
+
+    # Flags that only mean something while generating a receipt must not be silently ignored.
+    if args.template or args.verify_evidence is not None or args.verify_receipt is not None:
+        generation_only = [
+            flag
+            for flag, value in (
+                ("--sign-key", args.sign_key), ("--evidence-out", args.evidence_out),
+                ("--test-file", args.test_file), ("--human-reviewed", args.human_reviewed),
+                ("--expected-commit", args.expected_commit), ("--allow-empty", args.allow_empty),
+                ("--test-cmd", args.test_cmd if args.template else None),
+            )
+            if value
+        ]
+        if generation_only:
+            print(
+                f"[FAIL-CLOSED] {', '.join(generation_only)} can be used only when generating a receipt "
+                "(not with --template, --verify-receipt or --verify-evidence)",
+                file=sys.stderr,
+            )
+            return 2
 
     if args.template:
         print(STATIC_RECEIPT_TEMPLATE)
@@ -945,6 +1184,15 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
 
+    redirected = _stdout_file_in_repo(repo_path)
+    if redirected is not None:
+        print(
+            f"[FAIL-CLOSED] stdout is a file inside the target repo ({redirected}); the receipt would "
+            "bind its own empty file and never verify. Redirect the receipt outside the repo.",
+            file=sys.stderr,
+        )
+        return 2
+
     signing_key = None
     if args.sign_key is not None:
         if args.evidence_out is None:
@@ -1003,7 +1251,9 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     test_run: dict[str, object] | None = None
+    run_outputs: list[dict[str, str]] = []
     if args.test_cmd is not None:
+        before = dict(untracked_file_digests(repo_path))
         try:
             test_argv = shlex.split(args.test_cmd)
             test_run = run_test_command(test_argv, repo_path, timeout_s=args.test_timeout)
@@ -1011,17 +1261,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[FAIL-CLOSED] invalid --test-cmd: {exc}", file=sys.stderr)
             return 2
         try:
-            after = compute_patch_sha256(repo_path, base_ref=args.base)
+            unchanged, msg, run_outputs = tree_after_run(repo_path, args.base, str(patch_meta["sha256"]), before)
+            if unchanged:
+                validate_run_outputs([o["path"] for o in run_outputs])
         except RuntimeError as exc:
             print(f"[!] {exc}", file=sys.stderr)
             return 2
-        if after["sha256"] != patch_meta["sha256"]:
-            print(
-                "[FAIL-CLOSED] the test command modified the worktree (patch digest changed from "
-                f"{patch_meta['handle']} to {after['handle']}); the code tested is not the code bound. "
-                "No receipt issued.",
-                file=sys.stderr,
-            )
+        except ValueError as exc:
+            unchanged, msg = False, str(exc)
+        if not unchanged:
+            print(f"[FAIL-CLOSED] {msg}. No receipt issued.", file=sys.stderr)
             return 1
 
     evidence_bytes: bytes | None = None
@@ -1032,6 +1281,7 @@ def main(argv: list[str] | None = None) -> int:
             "base_ref": args.base,
             "patch": patch_meta,
             "test_run": test_run,
+            "run_outputs": run_outputs,
             "ast_guard": ast_results,
             "human_reviewed": bool(args.human_reviewed),
         }
@@ -1059,6 +1309,7 @@ def main(argv: list[str] | None = None) -> int:
             human_reviewed=args.human_reviewed,
             evidence_sha256=evidence_sha256,
             signer_key_id=signer_key_id,
+            run_outputs=[o["path"] for o in run_outputs],
         )
     )
 

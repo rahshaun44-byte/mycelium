@@ -365,7 +365,7 @@ def test_garbage_and_old_schema_rejected(repo: Path, tmp_path: Path, capsys: pyt
     assert _verify(repo, capsys, bad)[0] == 1
     bad.write_text(json.dumps({"schema": "qf-verify-evidence/1"}), encoding="utf-8")
     rc, out = _verify(repo, capsys, bad)
-    assert rc == 1 and "[FAIL] schema is qf-verify-evidence/2" in out
+    assert rc == 1 and f"[FAIL] schema is {qv.EVIDENCE_SCHEMA}" in out
 
 
 # ── Ed25519 signatures over the evidence file ─────────────────────────────────
@@ -636,3 +636,203 @@ def test_r10_ignored_flags_are_rejected(repo: Path, capsys: pytest.CaptureFixtur
     rc, out, err = _run(repo, capsys, *extra)
     assert rc == 2 and out == ""
     assert "only with --verify-evidence" in err
+
+
+# ── Second review (758c825..4207b0f) ──────────────────────────────────────────
+SCRIPT = REPO_ROOT / "scripts" / "qf_verify_receipt.py"
+
+
+# S1: a receipt redirected into the repo can't silently bind its own (empty) file
+def test_s1_stdout_redirected_into_repo_is_refused(repo: Path) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    with open(repo / "receipt.md", "w", encoding="utf-8") as fh:
+        proc = subprocess.run([PY, str(SCRIPT), "--repo", str(repo), "--test-cmd", OK_CMD],
+                              stdout=fh, stderr=subprocess.PIPE, text=True)
+    assert proc.returncode == 2
+    assert "stdout is a file inside the target repo" in proc.stderr
+
+
+# S2: malformed evidence fails closed instead of crashing
+@pytest.mark.parametrize("bad_run", [
+    {"stdout": "", "stderr": ""},
+    {"stdout": "", "stderr": "", "counts": "nope", "command": 5, "tool_versions": [], "status": "PASS", "reason": "x"},
+])
+def test_s2_malformed_evidence_with_receipt_fails_closed(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], bad_run: dict
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys)
+    rec = json.loads(evidence.read_text(encoding="utf-8"))
+    rec["test_run"] = bad_run
+    evidence.write_text(json.dumps(rec), encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 1 and "[FAIL]" in out
+
+
+# S3/#10: files the test run creates are recorded, not bound — and can't hide new code
+_MAKES_ARTIFACTS = (
+    "import os\n"
+    "os.makedirs('.hypothesis/examples', exist_ok=True)\n"
+    "open('.hypothesis/examples/a', 'w').write('x')\n"
+    "open('junit.xml', 'w').write('<testsuite/>')\n"
+    "print('=== 1 passed in 0.1s ===')\n"
+)
+
+
+def test_s3_run_created_artifacts_do_not_block_a_pass(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "artifacts.py", _MAKES_ARTIFACTS)
+    rc, evidence, receipt = _mint(repo, tmp_path, capsys, cmd=f"{PY} artifacts.py")
+    assert rc == 0, receipt.read_text(encoding="utf-8")
+    text = receipt.read_text(encoding="utf-8")
+    assert "**Run Outputs:**" in text and "junit.xml" in text
+    rec = json.loads(evidence.read_text(encoding="utf-8"))
+    assert sorted(o["path"] for o in rec["run_outputs"]) == [".hypothesis/examples/a", "junit.xml"]
+    assert qv.main(["--repo", str(repo), "--verify-receipt", str(receipt)]) == 0
+    capsys.readouterr()
+    assert _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))[0] == 0
+    # A run output's content is not bound (a re-run may rewrite it) …
+    _write(repo, "junit.xml", "<testsuite tests='2'/>")
+    assert _verify(repo, capsys, evidence)[0] == 0
+
+
+def test_s3_new_file_after_run_is_not_hidden_by_outputs(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "artifacts.py", _MAKES_ARTIFACTS)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys, cmd=f"{PY} artifacts.py")
+    _write(repo, "conftest.py", "import pytest\n")
+    assert _verify(repo, capsys, evidence)[0] == 1
+    assert qv.main(["--repo", str(repo), "--verify-receipt", str(receipt)]) == 1
+    capsys.readouterr()
+
+
+def test_s3_run_creating_source_files_fails(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "gen.py", "open('conftest.py', 'w').write('x = 1\\n')\nprint('=== 1 passed in 0.1s ===')\n")
+    rc, out, err = _run(repo, capsys, "--test-cmd", f"{PY} gen.py")
+    assert rc == 1 and "created source file" in err and "`PASS`" not in out
+
+
+def test_s3_run_modifying_existing_untracked_file_fails(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "data.txt", "before\n")
+    _write(repo, "mod.py", "open('data.txt', 'w').write('after\\n')\nprint('=== 1 passed in 0.1s ===')\n")
+    rc, _, err = _run(repo, capsys, "--test-cmd", f"{PY} mod.py")
+    assert rc == 1 and "modified the worktree" in err
+
+
+# S4: generation-only flags are rejected in verify/template modes
+@pytest.mark.parametrize("extra", [
+    ["--verify-receipt", "r.md", "--sign-key", "k.pem"],
+    ["--verify-receipt", "r.md", "--evidence-out", "e.json"],
+    ["--template", "--sign-key", "k.pem"],
+    ["--template", "--evidence-out", "e.json"],
+    ["--verify-evidence", "e.json", "--sign-key", "k.pem"],
+    ["--verify-receipt", "r.md", "--human-reviewed"],
+])
+def test_s4_generation_flags_rejected_in_other_modes(repo: Path, capsys: pytest.CaptureFixture[str], extra: list[str]) -> None:
+    rc, out, err = _run(repo, capsys, *extra)
+    assert rc == 2 and out == "" and "only when generating a receipt" in err
+
+
+# S5: the receipt's SIGNED claim must match a verified signature under the pinned key
+def test_s5_fake_signed_claim_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys)  # unsigned
+    text = receipt.read_text(encoding="utf-8")
+    assert "`UNSIGNED`" in text
+    receipt.write_text(text.replace("`UNSIGNED`", "`SIGNED` (Ed25519 key `deadbeefdeadbeef`)"), encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 1 and "[FAIL] receipt evidence-integrity claim" in out
+
+
+def test_s5_signed_receipt_without_pinned_key_cannot_confirm_claim(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    key, pub = _key(tmp_path)
+    _, evidence, receipt, _ = _mint_signed(repo, tmp_path, capsys, key)
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 1 and "[FAIL] receipt evidence-integrity claim" in out
+    assert _verify(repo, capsys, evidence, "--verify-receipt", str(receipt), "--trusted-pubkey", pub)[0] == 0
+
+
+# S6: machine-local ignore rules don't decide what is bound
+@pytest.mark.parametrize("where", ["excludesfile", "info_exclude"])
+def test_s6_local_ignore_rules_do_not_unbind_files(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], where: str
+) -> None:
+    if where == "excludesfile":
+        ignore = tmp_path / "global_ignore"
+        ignore.write_text("helper_local.py\n", encoding="utf-8")
+        _git(repo, "config", "core.excludesFile", str(ignore))
+    else:
+        (repo / ".git" / "info").mkdir(exist_ok=True)
+        (repo / ".git" / "info" / "exclude").write_text("helper_local.py\n", encoding="utf-8")
+    _write(repo, "helper_local.py", "X = 1\n")
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    _write(repo, "helper_local.py", "X = 2\n")
+    assert _verify(repo, capsys, evidence)[0] == 1
+
+
+# S7: --rerun re-checks the tree after its own run
+def test_s7_rerun_that_modifies_tree_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    marker = tmp_path / "second_run"
+    _write(repo, "flaky.py",
+           f"import os\nif os.path.exists({str(marker)!r}):\n"
+           "    open('calc.py', 'a').write('# touched\\n')\n"
+           "print('=== 1 passed in 0.1s ===')\n")
+    cmd = f"{PY} flaky.py"
+    rc, evidence, _ = _mint(repo, tmp_path, capsys, cmd=cmd)
+    assert rc == 0
+    marker.write_text("x", encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence, "--rerun", "--test-cmd", cmd)
+    assert rc == 1 and "[FAIL] re-run left the worktree unchanged" in out
+
+
+# S8: a sourceless top-level .pyc is importable, so it stays bound
+def test_s8_top_level_pyc_is_bound(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (repo / "helper.pyc").write_bytes(b"\x00one")
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    (repo / "helper.pyc").write_bytes(b"\x00two")
+    assert _verify(repo, capsys, evidence)[0] == 1
+
+
+@pytest.mark.parametrize("flag", ["--lf", "--last-failed", "--ff", "--failed-first", "--sw", "--stepwise"])
+def test_s8_cache_dependent_selection_flags_refused(flag: str) -> None:
+    with pytest.raises(ValueError, match="depends on the unbound pytest cache"):
+        qv._refuse_publishing_commands([PY, "-m", "pytest", flag])
+
+
+# S9: the tripwire no longer refuses ordinary commands that merely mention git
+@pytest.mark.parametrize("argv", [
+    ["pytest", "-k", "git"], ["pytest", "-k", "not git"], ["pytest", "tests/git"],
+    ["pytest", "--rootdir=/src/gh"], [PY, "-m", "pytest", "tests/test_git.py"],
+])
+def test_s9_mentions_of_git_are_allowed(argv: list[str]) -> None:
+    qv._refuse_publishing_commands(argv)
+
+
+@pytest.mark.parametrize("argv", [
+    ["git", "push"], ["/usr/bin/gh", "pr", "create"], ["env", "FOO=1", "git", "push"],
+    ["nice", "-n", "5", "gh", "pr", "create"], ["sh", "-c", "pytest && git push"],
+    ["bash", "-c", "cd . && /usr/bin/git commit -am x"], ["bash", "-lc", "$(git push)"],
+])
+def test_s9_real_git_invocations_still_refused(argv: list[str]) -> None:
+    with pytest.raises(ValueError, match="git/gh"):
+        qv._refuse_publishing_commands(argv)
+
+
+# S10: the process group is killed only while the leader is still unreaped (no PID reuse)
+@pytest.mark.skipif(not Path("/proc/self/stat").exists(), reason="needs /proc")
+def test_s10_killpg_happens_before_leader_is_reaped(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[bool] = []
+    real_killpg = qv.os.killpg
+
+    def spy(pgid: int, sig: int) -> None:
+        calls.append(Path(f"/proc/{pgid}").exists())  # leader still a (zombie) process?
+        real_killpg(pgid, sig)
+
+    monkeypatch.setattr(qv.os, "killpg", spy)
+    _write(repo, "quick.py", "print('=== 1 passed in 0.1s ===')\n")
+    run = qv.run_test_command([PY, "quick.py"], repo, timeout_s=30)
+    assert run["status"] == "PASS"
+    assert calls and all(calls)
