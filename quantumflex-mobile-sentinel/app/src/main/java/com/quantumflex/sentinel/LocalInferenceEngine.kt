@@ -367,7 +367,8 @@ class LiteRtLmInferenceEngine(
                 inferenceSucceeded = succeeded,
                 mappedLibraries = AndroidExecutionEvidence.mappedLibraries(),
                 nativeLog = AndroidExecutionEvidence.nativeLogSince(initStartEpochMs),
-                error = error
+                error = error,
+                runtimeVersion = BuildConfig.LITERT_LM_VERSION
             )
         )
         Log.i(TAG, "[BACKEND] model=${spec.id} requested=${v.requested} actual=${v.actual} reason=${v.reason}")

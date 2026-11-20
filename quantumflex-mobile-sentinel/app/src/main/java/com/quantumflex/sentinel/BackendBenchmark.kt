@@ -22,7 +22,7 @@ object BackendBenchmark {
 
     private const val TAG = "QFBenchmark"
     /** Build-time dependency versions (app/build.gradle). */
-    const val LITERT_LM_VERSION = "litertlm-android 0.19.1"
+    val LITERT_LM_VERSION = "litertlm-android ${BuildConfig.LITERT_LM_VERSION}"
     const val LITERT_VERSION = "litert 2.3.2 + litert-npu-runtime-google-tensor 2.3.2"
     const val REQUEST_FILE = "qf_benchmark_request"
 
@@ -108,7 +108,8 @@ object BackendBenchmark {
                     inferenceSucceeded = initOk && out.optInt("decode_tokens", 0) > 0,
                     mappedLibraries = AndroidExecutionEvidence.mappedLibraries(),
                     nativeLog = AndroidExecutionEvidence.nativeLogSince(startMs),
-                    error = error
+                    error = error,
+                    runtimeVersion = BuildConfig.LITERT_LM_VERSION
                 )
             )
         }

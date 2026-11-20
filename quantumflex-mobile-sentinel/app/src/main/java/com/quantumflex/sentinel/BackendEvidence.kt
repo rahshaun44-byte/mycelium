@@ -27,10 +27,24 @@ data class ExecutionEvidence(
     val mappedLibraries: Set<String>,
     /** This process's log lines from engine initialisation through first inference. */
     val nativeLog: List<String>,
-    val error: String? = null
+    val error: String? = null,
+    /** LiteRT-LM version actually built in (BuildConfig.LITERT_LM_VERSION). */
+    val runtimeVersion: String = ""
 )
 
 object BackendClassifier {
+
+    /**
+     * LiteRT-LM versions whose NPU evidence markers (dispatch-delegate signature lines and
+     * dispatch failure wording) have been validated on-device against independent
+     * EdgeTPU-service activity. NPU_CONFIRMED is only possible on these: an unvalidated
+     * runtime could keep the success lines but reword its failures, which would turn a
+     * failed dispatch into a false confirmation. Adding a version requires repeating that
+     * on-device validation.
+     *   0.18.1 - legacy dispatch interface (LiteRtDispatchGetApi); NPU runs confirmed.
+     *   0.19.1 - LiteRtDispatchQueryInterface; failures confirmed correctly detected.
+     */
+    val NPU_VALIDATED_RUNTIMES = setOf("0.18.1", "0.19.1")
 
     const val NPU_DISPATCH_LIB = "libLiteRtDispatch_GoogleTensor.so"
     const val NPU_VENDOR_LIB = "libedgetpu_litert.so"
@@ -98,8 +112,12 @@ object BackendClassifier {
                     return v(ActualBackend.FALLBACK,
                         "main graph not dispatched to NPU (prefill=${prefill}, decode=${decode})")
                 }
+                if (e.runtimeVersion !in NPU_VALIDATED_RUNTIMES) {
+                    return v(ActualBackend.FALLBACK,
+                        "NPU evidence markers not validated for LiteRT-LM '${e.runtimeVersion}'; refusing to confirm")
+                }
                 v(ActualBackend.NPU_CONFIRMED,
-                    "dispatch runtime + EdgeTPU runtime loaded; prefill and decode delegated; no dispatch failures")
+                    "dispatch runtime + EdgeTPU runtime loaded; prefill and decode delegated; no dispatch failures (LiteRT-LM ${e.runtimeVersion})")
             }
 
             TargetBackend.GPU -> {

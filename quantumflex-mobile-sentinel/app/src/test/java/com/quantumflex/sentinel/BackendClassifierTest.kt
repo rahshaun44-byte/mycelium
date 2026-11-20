@@ -27,8 +27,9 @@ class BackendClassifierTest {
         log: List<String> = listOf(dispatchPrefill, dispatchDecode),
         init: Boolean = true,
         inference: Boolean = true,
-        error: String? = null
-    ) = ExecutionEvidence(requested, init, inference, libs, log, error)
+        error: String? = null,
+        runtime: String = "0.19.1"
+    ) = ExecutionEvidence(requested, init, inference, libs, log, error, runtime)
 
     private fun classify(e: ExecutionEvidence) = BackendClassifier.classify(e)
 
@@ -52,6 +53,34 @@ class BackendClassifierTest {
         val log = listOf("prefill_128_cache_640", "verify_cache_640")
             .map { "I litert  : [dispatch_delegate.cc:128] DispatchDelegate::Initialize $it" }
         assertEquals(ActualBackend.FALLBACK, classify(ev(TargetBackend.NPU, log = log)).actual)
+    }
+
+    // ---- version-aware evidence ----
+
+    @Test fun legacyDispatchRuntimeIsValidated() {
+        assertEquals(ActualBackend.NPU_CONFIRMED, classify(ev(TargetBackend.NPU, runtime = "0.18.1")).actual)
+    }
+
+    @Test fun unvalidatedRuntimeCannotConfirmNpu() {
+        val v = classify(ev(TargetBackend.NPU, runtime = "0.20.0"))
+        assertEquals(ActualBackend.FALLBACK, v.actual)
+        assertTrue(v.reason, v.reason.contains("not validated"))
+    }
+
+    @Test fun unvalidatedRuntimeWithRewordedFailureIsNotConfirmed() {
+        // A future runtime keeps the success lines but words its failure differently,
+        // so no known failure marker fires. Without the version gate this would be a
+        // false NPU_CONFIRMED.
+        val log = listOf(dispatchPrefill, dispatchDecode, "E litert  : dispatch backend unavailable (code 7)")
+        assertEquals(ActualBackend.FALLBACK, classify(ev(TargetBackend.NPU, log = log, runtime = "0.20.0")).actual)
+    }
+
+    @Test fun missingRuntimeVersionCannotConfirmNpu() {
+        assertEquals(ActualBackend.FALLBACK, classify(ev(TargetBackend.NPU, runtime = "")).actual)
+    }
+
+    @Test fun versionGateDoesNotAffectCpuOrGpu() {
+        assertEquals(ActualBackend.CPU_CONFIRMED, classify(ev(TargetBackend.CPU, runtime = "0.20.0")).actual)
     }
 
     @Test fun helperSectionsOnCpuDoNotDemoteMainGraphNpu() {
