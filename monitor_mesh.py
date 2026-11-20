@@ -4,6 +4,11 @@ import urllib.request
 import json
 import time
 import datetime
+import sys
+
+# The live unit runs without -u / PYTHONUNBUFFERED; without this, every status
+# line sits in a block buffer and the journal stays empty.
+sys.stdout.reconfigure(line_buffering=True)
 
 OPA_HEALTH_URL = "http://127.0.0.1:8181/health"
 CHECK_INTERVAL_SEC = 30
@@ -33,18 +38,10 @@ def check_tailscale():
             self_node = data.get("Self", {})
             self_online = self_node.get("Online", False)
             is_healthy = (backend_state == "Running" and self_online)
-            
-            # Auto-heal if stopped
-            if backend_state == "Stopped":
-                print("[!] Tailscale backend is Stopped. Bringing online with all flags...")
-                subprocess.run(
-                    ["tailscale", "up", "--accept-routes=false", "--ssh", "--advertise-exit-node"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=10,
-                )
-                return True, "HEALED_ONLINE"
-                
+
+            # Observe only. A Stopped backend may be a deliberate operator or
+            # ForensicLockdown isolation; re-running `tailscale up --ssh` here
+            # would silently undo it. Recovery never grants authority.
             return is_healthy, f"{backend_state} (Online={self_online})"
         else:
             return False, f"Command failed: {result.stderr.strip()}"
