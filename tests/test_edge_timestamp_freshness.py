@@ -23,6 +23,10 @@ from cryptography.hazmat.primitives import serialization
 from api_node.main import app
 from src.edge_verification import sign_heartbeat_v2
 
+# These heartbeats write the live node_registry row for qfx-pixel when the signature
+# verifies; snapshot and restore it so a test run never leaves a fake 'last seen'.
+from tests.test_edge_telemetry_heartbeat import preserve_live_node_registry  # noqa: F401
+
 client = TestClient(app)
 
 
