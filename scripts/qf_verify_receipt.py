@@ -44,6 +44,8 @@ FULL_COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 RECEIPT_HANDLE_RE = re.compile(r"`(qf-verify:[0-9a-f]{16})`")
 RECEIPT_SHA256_RE = re.compile(r"`sha256:([0-9a-f]{64})`")
 RECEIPT_UPSTREAM_COMMIT_RE = re.compile(r"upstream\s+`([0-9a-f]{40})`")
+RECEIPT_EVIDENCE_RE = re.compile(r"`evidence-sha256:([0-9a-f]{64})`")
+EVIDENCE_SCHEMA = "qf-verify-evidence/2"
 
 STATIC_RECEIPT_TEMPLATE = f"""### Verification Receipt (`qf-verify`)
 - **Operator:** `{OPERATOR_HANDLE}` ({OPERATOR_LABEL})
@@ -195,7 +197,6 @@ STATUS_INCOMPLETE = "INCOMPLETE"
 STATUS_NOT_VERIFIED = "NOT_VERIFIED"
 
 DEFAULT_TEST_TIMEOUT_S = 1800.0
-OUTPUT_TAIL_CHARS = 2000
 
 # "12 passed", "1 failed", "3 errors", "2 skipped" (pytest); "4 passed; 0 failed; 1 skipped" (forge)
 _COUNT_RE = re.compile(
@@ -322,8 +323,10 @@ def run_test_command(
         "started_utc": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "stdout_sha256": hashlib.sha256(stdout.encode("utf-8")).hexdigest(),
         "stderr_sha256": hashlib.sha256(stderr.encode("utf-8")).hexdigest(),
-        "stdout_tail": stdout[-OUTPUT_TAIL_CHARS:],
-        "stderr_tail": stderr[-OUTPUT_TAIL_CHARS:],
+        "launch_error": launch_error,
+        # Full output is kept so a second party can recompute the hashes, counts and status.
+        "stdout": stdout,
+        "stderr": stderr,
         "tool_versions": _tool_versions(),
     }
 
@@ -333,6 +336,7 @@ def render_receipt(
     test_run: dict[str, object] | None = None,
     ast_guard_results: list[dict[str, str | int | bool]] | None = None,
     human_reviewed: bool = False,
+    evidence_sha256: str | None = None,
 ) -> str:
     """Formats the standardized Verification Receipt (`qf-verify`) Markdown block.
     Test Status comes only from `test_run` (a command this script executed itself)."""
@@ -388,6 +392,29 @@ def render_receipt(
     if test_evidence is not None:
         lines.append(f"- **Test Evidence:** {test_evidence}")
     lines.append(f"- **Human Review:** {review_line}")
+    # Separate claims, so one PASS never stands in for things that were not checked.
+    execution_claim = (
+        f"`{STATUS_NOT_VERIFIED}` — no test command executed"
+        if test_run is None
+        else f"`{test_run['status']}` — executed by `qf-verify` on the operator's machine"
+    )
+    evidence_claim = (
+        f"`evidence-sha256:{evidence_sha256}` — re-check with `--verify-evidence <file>`"
+        if evidence_sha256
+        else "`NONE` — no evidence file written (use `--evidence-out`)"
+    )
+    lines.extend(
+        [
+            "- **Claims:**",
+            "  - Source revision: `BOUND` — patch handle tied to the upstream commit above; re-check with `--verify-receipt`",
+            f"  - Test execution: {execution_claim}",
+            f"  - Evidence integrity: {evidence_claim}",
+            "  - Independent verification: `NOT_DONE` — only a second party running "
+            "`--verify-evidence <file> --rerun --test-cmd <cmd>` on their own machine can establish this",
+            "  - Human review: "
+            + ("`SELF_DECLARED` by the operator" if human_reviewed else "`PENDING`"),
+        ]
+    )
     lines.append(
         "- **AI Assistance Disclosure:** Local/gated synthesis used for draft patch; "
         + (
@@ -397,6 +424,96 @@ def render_receipt(
         )
     )
     return "\n".join(lines)
+
+
+def verify_evidence(
+    evidence_bytes: bytes,
+    repo_path: Path,
+    rerun: bool = False,
+    timeout_s: float = DEFAULT_TEST_TIMEOUT_S,
+    receipt_text: str | None = None,
+    verifier_test_argv: list[str] | None = None,
+) -> tuple[bool, list[str]]:
+    """Re-checks an evidence record without trusting any field it contains.
+    ok is True only if every check passes AND the re-derived test status is PASS."""
+    checks: list[tuple[bool, str]] = []
+
+    def check(ok: bool, label: str) -> bool:
+        checks.append((ok, label))
+        return ok
+
+    def done() -> tuple[bool, list[str]]:
+        lines = [f"[{'OK' if ok else 'FAIL'}] {label}" for ok, label in checks]
+        return all(ok for ok, _ in checks), lines
+
+    file_sha = hashlib.sha256(evidence_bytes).hexdigest()
+    try:
+        record = json.loads(evidence_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        check(False, f"evidence file is not valid JSON: {exc}")
+        return done()
+    if not check(isinstance(record, dict) and record.get("schema") == EVIDENCE_SCHEMA,
+                 f"schema is {EVIDENCE_SCHEMA}"):
+        return done()
+
+    if receipt_text is not None:
+        m = RECEIPT_EVIDENCE_RE.search(receipt_text)
+        check(bool(m) and m.group(1) == file_sha,
+              f"receipt names this evidence file (evidence-sha256:{file_sha[:16]}…)")
+        try:
+            bound, msg = verify_receipt_binding(receipt_text, repo_path, base_ref=str(record.get("base_ref") or "HEAD"))
+        except RuntimeError as exc:
+            bound, msg = False, str(exc)
+        check(bound, f"receipt binding: {msg}")
+
+    # Source revision: the repo must be at the recorded commit with the recorded diff.
+    patch = record.get("patch") or {}
+    try:
+        live = compute_patch_sha256(repo_path, base_ref=str(record.get("base_ref") or "HEAD"))
+    except RuntimeError as exc:
+        check(False, f"source revision: {exc}")
+    else:
+        check(live["upstream_commit"] == patch.get("upstream_commit"),
+              f"source revision: repo is at recorded commit {str(patch.get('upstream_commit'))[:12]}")
+        check(live["sha256"] == patch.get("sha256"), "source revision: working-tree diff matches recorded patch digest")
+
+    run = record.get("test_run")
+    if not check(isinstance(run, dict), "evidence contains a test run"):
+        return done()
+    stdout = run.get("stdout")
+    stderr = run.get("stderr")
+    if not check(isinstance(stdout, str) and isinstance(stderr, str), "full stdout/stderr are stored"):
+        return done()
+
+    # Evidence integrity: everything below is recomputed, not read back.
+    check(hashlib.sha256(stdout.encode("utf-8")).hexdigest() == run.get("stdout_sha256"), "stdout hash recomputes")
+    check(hashlib.sha256(stderr.encode("utf-8")).hexdigest() == run.get("stderr_sha256"), "stderr hash recomputes")
+    counts = parse_test_counts(stdout + "\n" + stderr)
+    check(counts == run.get("counts"), f"test counts re-derived from output: {counts}")
+    exit_code = run.get("exit_code")
+    status, reason = classify_test_run(
+        exit_code if isinstance(exit_code, int) else None,
+        counts,
+        timed_out=bool(run.get("timed_out")),
+        launch_error=run.get("launch_error"),
+    )
+    check(status == run.get("status"), f"status re-derived from exit code and output: {status} ({reason})")
+    check(status == STATUS_PASS, f"re-derived test status is {STATUS_PASS}")
+
+    if rerun:
+        command = run.get("command")
+        # Never execute a command just because an evidence file names it: the verifier must
+        # state the command they are willing to run, and it must equal the recorded one.
+        if check(isinstance(command, list) and bool(command) and command == verifier_test_argv,
+                 "verifier's own --test-cmd equals the recorded command"):
+            try:
+                fresh = run_test_command(command, repo_path, timeout_s=timeout_s)
+            except ValueError as exc:
+                check(False, f"re-run refused: {exc}")
+            else:
+                check(fresh["status"] == status and fresh["counts"] == counts,
+                      f"re-run on this machine: {fresh['status']} {fresh['counts']} matches the record")
+    return done()
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
@@ -463,6 +580,23 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Write the full JSON evidence record (patch digests + test run) to this path.",
     )
     parser.add_argument(
+        "--verify-evidence",
+        type=Path,
+        default=None,
+        help=(
+            "Re-check an evidence JSON against --repo: recompute output hashes, counts and status, "
+            "and the source revision. Combine with --verify-receipt to check the receipt names it."
+        ),
+    )
+    parser.add_argument(
+        "--rerun",
+        action="store_true",
+        help=(
+            "With --verify-evidence: re-execute the test command here and compare results. Requires "
+            "--test-cmd, which must equal the recorded command (an evidence file never picks what runs)."
+        ),
+    )
+    parser.add_argument(
         "--pytest-summary",
         default=None,
         help=argparse.SUPPRESS,  # removed: self-reported summaries are rejected
@@ -499,6 +633,36 @@ def main(argv: list[str] | None = None) -> int:
     if not repo_path.exists():
         print(f"[!] Target repo path does not exist: {repo_path}", file=sys.stderr)
         return 2
+
+    if args.verify_evidence is not None:
+        evidence_path = args.verify_evidence.resolve()
+        if not evidence_path.is_file():
+            print(f"[!] Evidence file not found: {evidence_path}", file=sys.stderr)
+            return 2
+        receipt_text = None
+        if args.verify_receipt is not None:
+            if not args.verify_receipt.is_file():
+                print(f"[!] Receipt file not found: {args.verify_receipt}", file=sys.stderr)
+                return 2
+            receipt_text = args.verify_receipt.read_text(encoding="utf-8")
+        try:
+            ok, lines = verify_evidence(
+                evidence_path.read_bytes(),
+                repo_path,
+                rerun=args.rerun,
+                timeout_s=args.test_timeout,
+                receipt_text=receipt_text,
+                verifier_test_argv=shlex.split(args.test_cmd) if args.test_cmd else None,
+            )
+        except ValueError as exc:
+            print(f"[FAIL-CLOSED] {exc}", file=sys.stderr)
+            return 2
+        print("\n".join(lines))
+        if not ok:
+            print("[FAIL-CLOSED] evidence did not verify", file=sys.stderr)
+            return 1
+        print("EVIDENCE VERIFIED" + (" (re-run matched)" if args.rerun else " (not re-run)"))
+        return 0
 
     if args.verify_receipt is not None:
         receipt_path = args.verify_receipt.resolve()
@@ -575,24 +739,32 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[FAIL-CLOSED] invalid --test-cmd: {exc}", file=sys.stderr)
             return 2
 
+    evidence_bytes: bytes | None = None
+    evidence_sha256: str | None = None
+    if args.evidence_out is not None:
+        record = {
+            "schema": EVIDENCE_SCHEMA,
+            "base_ref": args.base,
+            "patch": patch_meta,
+            "test_run": test_run,
+            "ast_guard": ast_results,
+            "human_reviewed": bool(args.human_reviewed),
+        }
+        evidence_bytes = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        evidence_sha256 = hashlib.sha256(evidence_bytes).hexdigest()
+
     print(
         render_receipt(
             patch_meta=patch_meta,
             test_run=test_run,
             ast_guard_results=ast_results,
             human_reviewed=args.human_reviewed,
+            evidence_sha256=evidence_sha256,
         )
     )
 
-    if args.evidence_out is not None:
-        record = {
-            "schema": "qf-verify-evidence/1",
-            "patch": patch_meta,
-            "test_run": test_run,
-            "ast_guard": ast_results,
-            "human_reviewed": bool(args.human_reviewed),
-        }
-        args.evidence_out.write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.evidence_out is not None and evidence_bytes is not None:
+        args.evidence_out.write_bytes(evidence_bytes)
 
     if test_run is not None and test_run["status"] != STATUS_PASS:
         print(f"[FAIL-CLOSED] test run status {test_run['status']}: {test_run['reason']}", file=sys.stderr)

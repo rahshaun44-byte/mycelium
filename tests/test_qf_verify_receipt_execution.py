@@ -237,3 +237,132 @@ def test_evidence_record_has_commit_command_hashes_and_versions(
     receipt = tmp_path / "receipt.md"
     receipt.write_text(out, encoding="utf-8")
     assert qv.main(["--repo", str(repo), "--verify-receipt", str(receipt)]) == 0
+
+
+# ── Step 5: evidence can be re-checked by someone else ────────────────────────
+import hashlib  # noqa: E402
+
+OK_TEST = "from calc import add\n\ndef test_a():\n    assert add(1, 2) == 3\n"
+OK_CMD = f"{PYTEST} test_ok.py"
+
+
+def _mint(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], cmd: str = OK_CMD) -> tuple[int, Path, Path]:
+    evidence = tmp_path / "evidence.json"
+    rc, out, _ = _run(repo, capsys, "--test-cmd", cmd, "--evidence-out", str(evidence))
+    receipt = tmp_path / "receipt.md"
+    receipt.write_text(out, encoding="utf-8")
+    return rc, evidence, receipt
+
+
+def _verify(repo: Path, capsys: pytest.CaptureFixture[str], evidence: Path, *extra: str) -> tuple[int, str]:
+    rc = qv.main(["--repo", str(repo), "--verify-evidence", str(evidence), *extra])
+    out = capsys.readouterr()
+    return rc, out.out + out.err
+
+
+def test_receipt_lists_separate_claims_and_names_evidence(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    rc, evidence, receipt = _mint(repo, tmp_path, capsys)
+    assert rc == 0
+    text = receipt.read_text(encoding="utf-8")
+    file_sha = hashlib.sha256(evidence.read_bytes()).hexdigest()
+    assert f"`evidence-sha256:{file_sha}`" in text
+    for claim in ("Source revision: `BOUND`", "Test execution: `PASS`", "Evidence integrity:",
+                  "Independent verification: `NOT_DONE`", "Human review: `PENDING`"):
+        assert claim in text
+
+
+def test_evidence_round_trip_verifies(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, receipt = _mint(repo, tmp_path, capsys)
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 0, out
+    assert "EVIDENCE VERIFIED (not re-run)" in out
+    assert "[FAIL]" not in out
+
+
+def test_rerun_requires_verifier_to_name_the_same_command(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    rc, out = _verify(repo, capsys, evidence, "--rerun")
+    assert rc == 1 and "verifier's own --test-cmd equals the recorded command" in out
+    rc, out = _verify(repo, capsys, evidence, "--rerun", "--test-cmd", f"{PY} -c pass")
+    assert rc == 1
+    rc, out = _verify(repo, capsys, evidence, "--rerun", "--test-cmd", OK_CMD)
+    assert rc == 0, out
+    assert "EVIDENCE VERIFIED (re-run matched)" in out
+
+
+def test_tampered_output_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    rec = json.loads(evidence.read_text(encoding="utf-8"))
+    rec["test_run"]["stdout"] += "\nextra line\n"
+    evidence.write_text(json.dumps(rec), encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 1
+    assert "[FAIL] stdout hash recomputes" in out
+
+
+def test_failing_run_evidence_does_not_verify(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_bad.py", "def test_x():\n    assert 1 == 2\n")
+    rc, evidence, _ = _mint(repo, tmp_path, capsys, cmd=f"{PYTEST} test_bad.py")
+    assert rc == 1
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 1
+    assert "[FAIL] re-derived test status is PASS" in out
+
+
+def _forge_pass(evidence: Path) -> None:
+    """Rewrite a FAIL record into an internally consistent PASS: every hash, count and
+    status recomputed. Internal consistency alone can't catch this."""
+    rec = json.loads(evidence.read_text(encoding="utf-8"))
+    run = rec["test_run"]
+    run["stdout"] = "=== 1 passed in 0.01s ===\n"
+    run["stderr"] = ""
+    run["stdout_sha256"] = hashlib.sha256(run["stdout"].encode()).hexdigest()
+    run["stderr_sha256"] = hashlib.sha256(b"").hexdigest()
+    run["exit_code"] = 0
+    run["counts"] = qv.parse_test_counts(run["stdout"] + "\n")
+    run["status"], run["reason"] = qv.classify_test_run(0, run["counts"])
+    evidence.write_text(json.dumps(rec), encoding="utf-8")
+
+
+def test_fully_forged_record_is_caught_by_receipt_and_by_rerun(
+    repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _write(repo, "test_bad.py", "def test_x():\n    assert 1 == 2\n")
+    cmd = f"{PYTEST} test_bad.py"
+    _, evidence, receipt = _mint(repo, tmp_path, capsys, cmd=cmd)
+    _forge_pass(evidence)
+    # Unsigned evidence on its own is only self-consistent — this is the documented limit.
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 0
+    # The receipt published at mint time no longer names this file …
+    rc, out = _verify(repo, capsys, evidence, "--verify-receipt", str(receipt))
+    assert rc == 1 and "[FAIL] receipt names this evidence file" in out
+    # … and an independent re-run shows the real result.
+    rc, out = _verify(repo, capsys, evidence, "--rerun", "--test-cmd", cmd)
+    assert rc == 1 and "[FAIL] re-run on this machine: FAIL" in out
+
+
+def test_source_change_after_minting_fails(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    _write(repo, "test_ok.py", OK_TEST)
+    _, evidence, _ = _mint(repo, tmp_path, capsys)
+    (repo / "calc.py").write_text("def add(a, b):\n    return a + b + 0\n", encoding="utf-8")
+    rc, out = _verify(repo, capsys, evidence)
+    assert rc == 1
+    assert "[FAIL] source revision: working-tree diff matches recorded patch digest" in out
+
+
+def test_garbage_and_old_schema_rejected(repo: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    bad = tmp_path / "bad.json"
+    bad.write_text("not json", encoding="utf-8")
+    assert _verify(repo, capsys, bad)[0] == 1
+    bad.write_text(json.dumps({"schema": "qf-verify-evidence/1"}), encoding="utf-8")
+    rc, out = _verify(repo, capsys, bad)
+    assert rc == 1 and "[FAIL] schema is qf-verify-evidence/2" in out
