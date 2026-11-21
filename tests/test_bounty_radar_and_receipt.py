@@ -483,10 +483,18 @@ def test_qf_verify_receipt_sha256_and_ast_guard_fail_closed(
     good_test.write_text("from widget import Widget\n\ndef test_val():\n    assert Widget().value() == 2\n", encoding="utf-8")
     # The digest binds the diff AND every untracked, non-ignored file (path + content hash),
     # since new test files are usually untracked.
-    payload = f"upstream-commit:{head_sha}\n".encode("utf-8") + expected_diff.encode("utf-8")
-    for name in sorted(["test_bad.py", "test_good.py"]):
-        payload += f"untracked:{name}\nsha256:{hashlib.sha256((repo / name).read_bytes()).hexdigest()}\n".encode()
-    expected_sha = hashlib.sha256(payload).hexdigest()
+    # The snapshot is the worktree (tracked change + untracked files). Its content digest is
+    # recomputed here independently; the handle binds upstream commit + git tree + that digest.
+    lines = "".join(
+        f"file 644 {hashlib.sha256((repo / name).read_bytes()).hexdigest()} \"{name}\"\n"
+        for name in sorted(["test_bad.py", "test_good.py", "widget.py"])
+    )
+    expected_snapshot = hashlib.sha256(b"qf-verify-snapshot/1\n" + lines.encode()).hexdigest()
+    meta = qf_verify_receipt.compute_patch_sha256(repo)
+    assert meta["snapshot_sha256"] == expected_snapshot
+    assert meta["upstream_commit"] == head_sha
+    assert expected_diff  # the tracked change is part of the snapshot
+    expected_sha = qf_verify_receipt.binding_digest(head_sha, str(meta["tree"]), expected_snapshot)
     rc_good = qf_verify_receipt.main(
         [
             "--repo",
