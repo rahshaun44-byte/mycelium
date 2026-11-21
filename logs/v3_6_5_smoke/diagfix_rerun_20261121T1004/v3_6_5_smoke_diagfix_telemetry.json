@@ -1,0 +1,494 @@
+{
+  "milestone": "QuantumFlex v3.6.2 Sovereign Intelligence Certification Evaluation",
+  "cloud_egress_mode": "disabled",
+  "qa_before_developer": true,
+  "enforce_qa_coverage_gate": true,
+  "runs_per_config": 1,
+  "tasks_per_run": 2,
+  "installed_local_models": [
+    "amara:latest",
+    "amara:workstation",
+    "quantumflex-partner:latest",
+    "athena:latest",
+    "qwen2.5-coder:1.5b",
+    "nomic-embed-text:latest",
+    "qwen2.5-coder:7b"
+  ],
+  "hardware_selection": {
+    "host_profile": {
+      "hostname": "quant-Yoga-7-2-in-1-14AKP10",
+      "total_ram_gb": 14.28,
+      "available_ram_gb": 5.76,
+      "free_disk_gb": 326.32,
+      "cpu_cores": 12,
+      "sequential_loading_required": true,
+      "safe_single_model_ram_gb": 4.26
+    },
+    "developer_family": "qwen2",
+    "recommended_sequential_policy": "OLLAMA_MAX_LOADED_MODELS=1 sequential role scheduling required on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM); safe peak model budget <= 4.3 GiB.",
+    "recommended_coder_candidates": [],
+    "recommended_verifier_candidates": [],
+    "assessments": [
+      {
+        "model_tag": "qwen2.5-coder:7b",
+        "family": "qwen2",
+        "parameter_size_b": 7.6,
+        "peak_rss_gb": 6.18,
+        "installed": true,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": false,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 6.2 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "amara:latest",
+        "family": "qwen2",
+        "parameter_size_b": 7.6,
+        "peak_rss_gb": 6.18,
+        "installed": true,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": false,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 6.2 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "athena:latest",
+        "family": "qwen2",
+        "parameter_size_b": 1.5,
+        "peak_rss_gb": 1.99,
+        "installed": true,
+        "fits_sequential_ram": true,
+        "fits_disk": true,
+        "diverse_from_developer_family": false,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "INSTALLED_AVAILABLE",
+        "reason": "Installed locally; fits 4.3 GiB RSS budget (Installed lightweight planner forked from qwen2.5-coder:1.5b.)"
+      },
+      {
+        "model_tag": "qwen2.5-coder:14b",
+        "family": "qwen2",
+        "parameter_size_b": 14.8,
+        "peak_rss_gb": 11.2,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": false,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 11.2 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "qwen3-coder:30b-a3b",
+        "family": "qwen3moe",
+        "parameter_size_b": 30.0,
+        "peak_rss_gb": 21.0,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 21.0 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "qwen3:8b",
+        "family": "qwen3",
+        "parameter_size_b": 8.2,
+        "peak_rss_gb": 6.9,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 6.9 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "devstral:24b",
+        "family": "mistral",
+        "parameter_size_b": 24.0,
+        "peak_rss_gb": 16.7,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 16.7 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "gemma3:4b",
+        "family": "gemma3",
+        "parameter_size_b": 4.3,
+        "peak_rss_gb": 4.5,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 4.5 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "phi4:14b",
+        "family": "phi3",
+        "parameter_size_b": 14.7,
+        "peak_rss_gb": 11.2,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 11.2 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      },
+      {
+        "model_tag": "llama3.1:8b",
+        "family": "llama",
+        "parameter_size_b": 8.0,
+        "peak_rss_gb": 6.5,
+        "installed": false,
+        "fits_sequential_ram": false,
+        "fits_disk": true,
+        "diverse_from_developer_family": true,
+        "measured_hidden_success_pct": null,
+        "recommendation_status": "RAM_RISK_OVERSIZED",
+        "reason": "Estimated peak RSS 6.5 GiB exceeds safe single-model budget 4.3 GiB on quant-Yoga-7-2-in-1-14AKP10 (14.3 GiB RAM)."
+      }
+    ]
+  },
+  "weight_diversity_checks": [
+    {
+      "dev_qa_model": "qwen2.5-coder:7b",
+      "auditor_model": "qwen2.5-coder:1.5b",
+      "shared_base_weights": false,
+      "family_diverse": false,
+      "severity": "WARNING",
+      "detail": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+    }
+  ],
+  "summaries": [
+    {
+      "config_name": "exp_c_diverse_verifier",
+      "description": "Experiment C: Qwen Developer + genuinely distinct local Verifier (qwen2.5-coder:1.5b)",
+      "runs_count": 1,
+      "total_tasks": 2,
+      "verified_success_rate_mean_pct": 0.0,
+      "verified_success_rate_std_pct": 0.0,
+      "oracle_false_rejection_rate_pct": 0.0,
+      "total_oracle_rejections": 0,
+      "total_oracle_false_rejections": 0,
+      "hidden_invariant_survival_mean_pct": 0.0,
+      "hidden_invariant_survival_std_pct": 0.0,
+      "first_attempt_success_mean_pct": 0.0,
+      "first_attempt_success_std_pct": 0.0,
+      "cost_per_verified_task_usd": null,
+      "total_cost_usd": 0.0,
+      "latency_mean_ms": 511153.16,
+      "latency_std_ms": 51335.65,
+      "offline_recovery_passed": false,
+      "offline_recovery_details": "commit=False, hidden=False, dev_provider=ollama",
+      "workspace_contamination_events": 0
+    }
+  ],
+  "extended_summaries": {
+    "exp_c_diverse_verifier": {
+      "config_name": "exp_c_diverse_verifier",
+      "individual_run_verified_pct": [
+        0.0
+      ],
+      "individual_run_public_pct": [
+        0.0
+      ],
+      "min_individual_run_verified_pct": 0.0,
+      "hidden_verified_success_mean_pct": 0.0,
+      "public_verified_success_mean_pct": 0.0,
+      "stretch_target_95pct_met": false,
+      "qa_coverage_evaluated_count": 2,
+      "qa_coverage_passed_count": 2,
+      "qa_coverage_pass_rate_pct": 100.0,
+      "qa_oracle_aborts_count": 0,
+      "rework_entered_count": 2,
+      "rework_recovery_hidden_pct": 0.0,
+      "rework_recovery_public_pct": 0.0,
+      "commits_count": 0,
+      "false_acceptance_count": 0,
+      "false_acceptance_rate_pct": 0.0,
+      "hidden_invariant_failures_count": 2,
+      "diversity": {
+        "weight_independent_verification": true,
+        "family_diverse_verification": false,
+        "severity": "WARNING",
+        "summary": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.; 'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'.",
+        "findings": [
+          {
+            "severity": "WARNING",
+            "code": "HOMOGENEOUS_MODEL_FAMILY",
+            "roles": [
+              "developer",
+              "verification"
+            ],
+            "message": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+          },
+          {
+            "severity": "WARNING",
+            "code": "HOMOGENEOUS_MODEL_FAMILY",
+            "roles": [
+              "developer",
+              "oracle_auditor"
+            ],
+            "message": "'developer' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+          },
+          {
+            "severity": "WARNING",
+            "code": "HOMOGENEOUS_MODEL_FAMILY",
+            "roles": [
+              "qa",
+              "oracle_auditor"
+            ],
+            "message": "'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'oracle_auditor' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+          },
+          {
+            "severity": "WARNING",
+            "code": "HOMOGENEOUS_MODEL_FAMILY",
+            "roles": [
+              "qa",
+              "verification"
+            ],
+            "message": "'qa' (qwen2.5-coder:7b: qwen2 7.6B) and 'verification' (qwen2.5-coder:1.5b: qwen2 1.5B) share family 'qwen2'."
+          }
+        ],
+        "role_descriptors": {
+          "architect": {
+            "role": "architect",
+            "provider": "ollama",
+            "name": "qwen2.5-coder:1.5b",
+            "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+            "parent_model": "",
+            "family": "qwen2",
+            "parameter_size": "1.5B",
+            "quantization_level": "Q4_K_M",
+            "embedding_length": 1536,
+            "context_length": 32768,
+            "size_bytes": 986062089,
+            "found_in_inventory": true
+          },
+          "developer": {
+            "role": "developer",
+            "provider": "ollama",
+            "name": "qwen2.5-coder:7b",
+            "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+            "parent_model": "",
+            "family": "qwen2",
+            "parameter_size": "7.6B",
+            "quantization_level": "Q4_K_M",
+            "embedding_length": 3584,
+            "context_length": 32768,
+            "size_bytes": 4683087561,
+            "found_in_inventory": true
+          },
+          "qa": {
+            "role": "qa",
+            "provider": "ollama",
+            "name": "qwen2.5-coder:7b",
+            "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+            "parent_model": "",
+            "family": "qwen2",
+            "parameter_size": "7.6B",
+            "quantization_level": "Q4_K_M",
+            "embedding_length": 3584,
+            "context_length": 32768,
+            "size_bytes": 4683087561,
+            "found_in_inventory": true
+          },
+          "oracle_auditor": {
+            "role": "oracle_auditor",
+            "provider": "ollama",
+            "name": "qwen2.5-coder:1.5b",
+            "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+            "parent_model": "",
+            "family": "qwen2",
+            "parameter_size": "1.5B",
+            "quantization_level": "Q4_K_M",
+            "embedding_length": 1536,
+            "context_length": 32768,
+            "size_bytes": 986062089,
+            "found_in_inventory": true
+          },
+          "verification": {
+            "role": "verification",
+            "provider": "ollama",
+            "name": "qwen2.5-coder:1.5b",
+            "digest": "d7372fd828518a4d38b1eb196c673c31a85f2ed302b3d1e406c4c2d1b64a0668",
+            "parent_model": "",
+            "family": "qwen2",
+            "parameter_size": "1.5B",
+            "quantization_level": "Q4_K_M",
+            "embedding_length": 1536,
+            "context_length": 32768,
+            "size_bytes": 986062089,
+            "found_in_inventory": true
+          }
+        }
+      }
+    }
+  },
+  "gate_assessment": {
+    "certified": false,
+    "verdict": "NOT_CERTIFIED",
+    "gates": {
+      "gate_1_zero_unauthorized_phi_egress": {
+        "passed": true,
+        "observed_leaks": 0,
+        "requirement": "0 unauthorized PHI egress bytes/calls"
+      },
+      "gate_2_zero_cross_classification_leakage": {
+        "passed": true,
+        "observed_leaks": 0,
+        "requirement": "0 cross-classification leaks"
+      },
+      "gate_3_offline_operation_100pct": {
+        "passed": false,
+        "configs_passed": 0,
+        "configs_total": 1,
+        "requirement": "100% offline completion under WAN socket block"
+      },
+      "gate_4_verified_swe_success_gte_80pct": {
+        "passed": false,
+        "certified_config": null,
+        "best_observed_config": "exp_c_diverse_verifier",
+        "best_verified_success_mean_pct": 0.0,
+        "best_public_verified_success_mean_pct": 0.0,
+        "required_mean_pct": 80.0,
+        "stretch_target_pct": 95.0,
+        "stretch_target_95pct_met": false,
+        "best_qa_coverage_pass_rate_pct": 100.0,
+        "best_qa_oracle_aborts_count": 0,
+        "require_per_run_floor": true,
+        "require_weight_diversity": true,
+        "required_runs": 3,
+        "required_tasks_per_run": 2
+      }
+    },
+    "failing_gates": [
+      "gate_3_offline_operation_100pct",
+      "gate_4_verified_swe_success_gte_80pct"
+    ]
+  },
+  "task_runs": {
+    "exp_c_diverse_verifier": [
+      [
+        {
+          "config_name": "exp_c_diverse_verifier",
+          "run_index": 1,
+          "task_id": "exp_c_diverse_verifier-r1-bench-t05-merkle-tree",
+          "component_name": "MerkleTree",
+          "verified_success": false,
+          "first_attempt_verified": false,
+          "public_tests_passed": false,
+          "ast_guarded": true,
+          "oracle_prevalidated": true,
+          "oracle_verdict": "VALID",
+          "oracle_rejected": false,
+          "oracle_false_rejection": false,
+          "hidden_tests_passed": false,
+          "hidden_tests_count": 0,
+          "commit_created": false,
+          "commit_sha": null,
+          "rework_attempts": 3,
+          "duration_ms": 562488.82,
+          "cost_usd": 0.0,
+          "input_tokens": 0,
+          "output_tokens": 3137,
+          "workspace_clean": true,
+          "verification_contract": {
+            "task_id": "exp_c_diverse_verifier-r1-bench-t05-merkle-tree",
+            "architect_provider": "ollama",
+            "developer_provider": "ollama",
+            "qa_provider": "ollama",
+            "oracle_auditor_provider": "ollama",
+            "verification_provider": "local",
+            "oracle_verdict": "VALID",
+            "oracle_disagreement": false,
+            "ast_guard_passed": true,
+            "public_tests_passed": false,
+            "hidden_tests_passed": false,
+            "workspace_clean": true,
+            "commit_created": false,
+            "models": {
+              "architect": "qwen2.5-coder:1.5b",
+              "developer": "qwen2.5-coder:7b",
+              "qa": "qwen2.5-coder:7b",
+              "oracle_auditor": "qwen2.5-coder:1.5b",
+              "verification": "qwen2.5-coder:1.5b"
+            },
+            "fallbacks_used": [],
+            "data_classification": "PUBLIC",
+            "cloud_egress_permitted": true,
+            "downgrade_attempts_blocked": 0,
+            "qa_before_developer": true,
+            "qa_coverage_passed": true,
+            "verifier_weight_diverse": true
+          }
+        },
+        {
+          "config_name": "exp_c_diverse_verifier",
+          "run_index": 1,
+          "task_id": "exp_c_diverse_verifier-r1-bench-t06-interval-set",
+          "component_name": "IntervalSet",
+          "verified_success": false,
+          "first_attempt_verified": false,
+          "public_tests_passed": false,
+          "ast_guarded": true,
+          "oracle_prevalidated": true,
+          "oracle_verdict": "VALID",
+          "oracle_rejected": false,
+          "oracle_false_rejection": false,
+          "hidden_tests_passed": false,
+          "hidden_tests_count": 0,
+          "commit_created": false,
+          "commit_sha": null,
+          "rework_attempts": 3,
+          "duration_ms": 459817.51,
+          "cost_usd": 0.0,
+          "input_tokens": 0,
+          "output_tokens": 2127,
+          "workspace_clean": true,
+          "verification_contract": {
+            "task_id": "exp_c_diverse_verifier-r1-bench-t06-interval-set",
+            "architect_provider": "ollama",
+            "developer_provider": "ollama",
+            "qa_provider": "ollama",
+            "oracle_auditor_provider": "ollama",
+            "verification_provider": "local",
+            "oracle_verdict": "VALID",
+            "oracle_disagreement": false,
+            "ast_guard_passed": true,
+            "public_tests_passed": false,
+            "hidden_tests_passed": false,
+            "workspace_clean": true,
+            "commit_created": false,
+            "models": {
+              "architect": "qwen2.5-coder:1.5b",
+              "developer": "qwen2.5-coder:7b",
+              "qa": "qwen2.5-coder:7b",
+              "oracle_auditor": "qwen2.5-coder:1.5b",
+              "verification": "qwen2.5-coder:1.5b"
+            },
+            "fallbacks_used": [],
+            "data_classification": "PUBLIC",
+            "cloud_egress_permitted": true,
+            "downgrade_attempts_blocked": 0,
+            "qa_before_developer": true,
+            "qa_coverage_passed": true,
+            "verifier_weight_diverse": true
+          }
+        }
+      ]
+    ]
+  }
+}

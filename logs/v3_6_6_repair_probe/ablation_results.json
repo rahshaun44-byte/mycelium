@@ -1,0 +1,78 @@
+[
+  {
+    "task": "MerkleTree",
+    "variant": "as_sent",
+    "latency_s": 110.1,
+    "prompt_eval_count": 1941,
+    "eval_count": 585,
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "public": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1
+    }
+  },
+  {
+    "task": "MerkleTree",
+    "variant": "no_diagnosis",
+    "latency_s": 111.6,
+    "prompt_eval_count": 1879,
+    "eval_count": 585,
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "public": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "variant": "as_sent",
+    "latency_s": 83.2,
+    "prompt_eval_count": 1668,
+    "eval_count": 348,
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "variant": "no_diagnosis",
+    "latency_s": 74.4,
+    "prompt_eval_count": 1606,
+    "eval_count": 348,
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2
+    }
+  }
+]

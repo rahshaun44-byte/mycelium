@@ -1,0 +1,46 @@
+[
+  {
+    "task": "MerkleTree",
+    "num_ctx_sent": null,
+    "options": {
+      "temperature": 0.4,
+      "seed": 1043
+    },
+    "latency_s": 124.8,
+    "prompt_chars": 6733,
+    "prompt_eval_count": 1941,
+    "eval_count": 585,
+    "fenced_blocks": 1,
+    "block_equals_attempt0": [
+      true
+    ],
+    "parsed_equals_attempt0": true,
+    "parsed_equals_saved_attempt1": true,
+    "saved_attempt1_equals_attempt0": true,
+    "parsed_sha256": "bddf7ac08a5a",
+    "attempt0_sha256": "bddf7ac08a5a",
+    "reply_prefix": "```python\nimport hashlib\n\nclass MerkleTree:\n    def __init__(self, leaves: list[str] = None):\n        if leaves is None:\n            leaves = []\n        self.leaves = [hashlib.sha256(leaf.encode()).hexdigest() for leaf in leaves]\n        if len(self.leaves) % 2 != 0 and len(self.leaves) > 1:\n       "
+  },
+  {
+    "task": "IntervalSet",
+    "num_ctx_sent": null,
+    "options": {
+      "temperature": 0.4,
+      "seed": 1043
+    },
+    "latency_s": 86.1,
+    "prompt_chars": 6215,
+    "prompt_eval_count": 1668,
+    "eval_count": 348,
+    "fenced_blocks": 1,
+    "block_equals_attempt0": [
+      true
+    ],
+    "parsed_equals_attempt0": true,
+    "parsed_equals_saved_attempt1": true,
+    "saved_attempt1_equals_attempt0": true,
+    "parsed_sha256": "b4b3f106f763",
+    "attempt0_sha256": "b4b3f106f763",
+    "reply_prefix": "```python\nclass IntervalSet:\n    def __init__(self):\n        self.intervals = []\n\n    def add_interval(self, start: float, end: float) -> None:\n        if start >= end:\n            return\n\n        new_interval = (start, end)\n        merged = False\n\n        for i, (s, e) in enumerate(self.intervals):"
+  }
+]

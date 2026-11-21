@@ -1,0 +1,12 @@
+```python
+def verify_proof(leaf: str, proof: list[tuple[str, str]], root_hash: str) -> bool:
+    leaf_hash = hashlib.sha256(leaf.encode()).hexdigest()
+    current_hash = leaf_hash
+    for sibling_hash, parent_hash in proof:
+        if current_hash < sibling_hash:
+            combined_hash = hashlib.sha256((current_hash + sibling_hash).encode()).hexdigest()
+        else:
+            combined_hash = hashlib.sha256((sibling_hash + current_hash).encode()).hexdigest()
+        current_hash = combined_hash
+    return current_hash == root_hash
+```

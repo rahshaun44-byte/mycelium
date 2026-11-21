@@ -1,0 +1,8 @@
+git HEAD: 252e5c6 (+ uncommitted v3.6.5 changes below)
+QF_OLLAMA_SEED=42 (same base as v3.6.4; judges use 42, Developer uses 42 + 1000*run + attempt)
+8ed24640634827308ad0a81259664e2db0b88ea2de4976a972350c476b74c66b  mcp_layer/mesh_router.py
+fd11268a4c50d30385b137829922d92b7eb4e27a3ae0f0b7a8469f14becc6fc8  mcp_layer/autonomous_swe_pipeline.py
+c4e074d1cb4a68c9aa53f31df9afd4f561f8501e27b604881acd74274822e071  mcp_layer/providers/sampling_policy.py
+8c10029e1e5810ae1f9c2a7448a0574d603621d2cef31ef636b327e5850ffd8c  mcp_layer/providers/ollama_provider.py
+dea5503d8d18dad66f05ccc2e109d4d4739b672d239c738780f5be3d27cd5966  mcp_layer/providers/provider_registry.py
+6b65b816940f274f20b29b48f00c1d80f0916b3c246c57fd0f4ecceac5ff21de  scripts/benchmark_v3_6_3_empirical_validation.py

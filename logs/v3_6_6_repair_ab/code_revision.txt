@@ -1,0 +1,6 @@
+git HEAD: 252e5c6 (+ uncommitted v3.6.5/v3.6.6 changes)
+ec1c59a70ce3d3a41555eaaa9253b1c724e32e0c5db1e1027cf3da6813d16e59  mcp_layer/providers/autonomous_failure_recovery.py
+d64827ac6bae1cb8a244bbe155aea8366379a240392d9c6015ba5bfc6f3aff79  mcp_layer/autonomous_swe_pipeline.py
+e2fd37de23a9cf48a13dc78d175589e50d3cc9b22a7b30c7b68032b030aa6af6  logs/v3_6_6_repair_ab/repair_ab.py
+d9bce9403378e1ae6581340d5e0edb6fc7f889b1523293ba0ac25211325ef871  logs/v3_6_6_repair_ab/repair_ab.py
+(second repair_ab.py hash = Arm B rerun with extract_block_keep_indent)

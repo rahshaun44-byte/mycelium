@@ -1,0 +1,4 @@
+```python
+    def get_root_hash(self) -> str:
+        return self.tree[0] if self.tree else None
+```

@@ -1,0 +1,180 @@
+You are fixing `IntervalSet` during Autonomous Failure Recovery (Attempt 1).
+Do NOT introduce stubs, hacks, or partial implementations. Satisfy ALL specification contracts cleanly.
+
+ENGINEERING SPECIFICATION:
+Implement a disjoint interval set class `IntervalSet()` in `interval_set.py`. Stores disjoint, non-overlapping closed intervals [start, end] where start < end. Methods: `add_interval(start: float, end: float) -> None` (merges overlapping or adjacent intervals), `remove_interval(start: float, end: float) -> None` (punches hole or removes portions overlapping range), `contains(point: float) -> bool`, `get_intervals() -> list[tuple[float, float]]` (returns sorted list of disjoint intervals), `total_length() -> float`.
+
+SPECIFICATION CONTRACT:
+- Component: `IntervalSet` (module `interval_set`)
+- Constructor: `IntervalSet()`
+- Required public methods:
+  - `add_interval(start: float, end: float) -> None`
+  - `remove_interval(start: float, end: float) -> None`
+  - `contains(point: float) -> bool`
+  - `get_intervals() -> list[tuple[float, float]]`
+  - `total_length() -> float`
+
+FAILURE DIAGNOSIS (public_test):
+- [BEHAVIORAL_DEFECT]
+
+REQUIRED REMEDIATION ACTIONS:
+- The failing assertion shows a wrong value, not a wrong type. Trace the failing test's method calls through the implementation in order and fix the logic that produces the actual value so it matches the expected value.
+
+FAILURE OUTPUT EXCERPT:
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/quant/mycelium/.worktrees/qf-agent-exp_c_diverse_verifier-r1-bench-t06-interval-set
+configfile: pytest.ini
+plugins: anyio-4.15.1, platformdirs-4.12.3
+collected 4 items
+
+tests/test_interval_set.py .FF.                                          [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_normal_operations ____________________________
+
+    def test_normal_operations():
+        iset = IntervalSet()
+        iset.add_interval(1.0, 3.0)
+        assert iset.get_intervals() == [(1.0, 3.0)]
+        assert iset.total_length() == 2.0
+        iset.add_interval(2.0, 4.0)
+>       assert iset.get_intervals() == [(1.0, 4.0)]
+E       assert [] == [(1.0, 4.0)]
+E         
+E         Right contains one more item: (1.0, 4.0)
+E         Use -v to get more diff
+
+tests/test_interval_set.py:19: AssertionError
+__________________________ test_multi_step_invariants __________________________
+
+    def test_multi_step_invariants():
+        iset = IntervalSet()
+        iset.add_interval(1.0, 5.0)
+        iset.add_interval(3.0, 7.0)
+>       assert iset.get_intervals() == [(1.0, 7.0)]
+E       assert [] == [(1.0, 7.0)]
+E         
+E         Right contains one more item: (1.0, 7.0)
+E         Use -v to get more diff
+
+tests/test_interval_set.py:30: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_interval_set.py::test_normal_operations - assert [] == [(1....
+FAILED tests/test_interval_set.py::test_multi_step_invariants - assert [] == ...
+========================= 2 failed, 2 passed in 0.04s ==========================
+
+CURRENT IMPLEMENTATION TO REPAIR:
+```python
+class IntervalSet:
+    def __init__(self):
+        self.intervals = []
+
+    def add_interval(self, start: float, end: float) -> None:
+        if start >= end:
+            return
+
+        new_interval = (start, end)
+        merged = False
+
+        for i, (s, e) in enumerate(self.intervals):
+            if e < start:
+                continue
+            if end < s:
+                break
+            start = min(start, s)
+            end = max(end, e)
+            merged = True
+            del self.intervals[i]
+            break
+
+        if not merged:
+            self.intervals.append(new_interval)
+        self.intervals.sort()
+
+    def remove_interval(self, start: float, end: float) -> None:
+        if start >= end:
+            return
+
+        new_intervals = []
+        for s, e in self.intervals:
+            if e < start or s > end:
+                new_intervals.append((s, e))
+            elif s < start < e:
+                new_intervals.append((e, e))
+            elif s < end < e:
+                new_intervals.append((s, s))
+            elif start <= s and e <= end:
+                continue
+
+        self.intervals = new_intervals
+        self.intervals.sort()
+
+    def contains(self, point: float) -> bool:
+        for s, e in self.intervals:
+            if s <= point <= e:
+                return True
+        return False
+
+    def get_intervals(self) -> list[tuple[float, float]]:
+        return self.intervals
+
+    def total_length(self) -> float:
+        return sum(e - s for s, e in self.intervals)
+```
+
+Output ONLY the complete corrected Python module for `interval_set.py` wrapped in a single ```python ... ``` fence.
+
+DIAGNOSIS OF THE DEFECT (from a separate review step; apply it):
+```json
+{
+  "failing_test": "test_normal_operations",
+  "method": "add_interval",
+  "root_cause": "The method does not handle the case where the new interval is completely contained within an existing interval correctly. It should merge the new interval with the existing one instead of appending it.",
+  "fix_plan": "In the `add_interval` method, when the new interval is completely contained within an existing interval, update the existing interval's end time to the new interval's end time instead of appending a new interval."
+}
+```
+
+PUBLIC TESTS THAT MUST PASS:
+```python
+import sys
+from pathlib import Path
+_src_dir = str((Path(__file__).parent.parent / 'src').resolve())
+if _src_dir not in sys.path:
+    sys.path.insert(0, _src_dir)
+from interval_set import *
+
+def test_initialization_and_boundaries():
+    iset = IntervalSet()
+    assert iset.get_intervals() == []
+    assert iset.total_length() == 0.0
+
+def test_normal_operations():
+    iset = IntervalSet()
+    iset.add_interval(1.0, 3.0)
+    assert iset.get_intervals() == [(1.0, 3.0)]
+    assert iset.total_length() == 2.0
+    iset.add_interval(2.0, 4.0)
+    assert iset.get_intervals() == [(1.0, 4.0)]
+    assert iset.total_length() == 3.0
+    iset.remove_interval(1.5, 2.5)
+    assert iset.get_intervals() == [(1.0, 1.5), (2.5, 4.0)]
+    assert iset.total_length() == 2.0
+    assert iset.contains(1.2) == True
+
+def test_multi_step_invariants():
+    iset = IntervalSet()
+    iset.add_interval(1.0, 5.0)
+    iset.add_interval(3.0, 7.0)
+    assert iset.get_intervals() == [(1.0, 7.0)]
+    assert iset.total_length() == 6.0
+    iset.remove_interval(2.0, 6.0)
+    assert iset.get_intervals() == [(1.0, 2.0), (6.0, 7.0)]
+    assert iset.total_length() == 2.0
+    iset.add_interval(0.0, 1.0)
+    iset.add_interval(6.0, 8.0)
+
+def test_contract_negative_path_contains():
+    obj = IntervalSet()
+    assert obj.contains(999999) is False
+```

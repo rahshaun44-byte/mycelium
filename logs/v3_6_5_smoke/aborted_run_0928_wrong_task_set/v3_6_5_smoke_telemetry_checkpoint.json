@@ -1,0 +1,59 @@
+{
+  "completed_count": 1,
+  "expected_total": 10,
+  "records": {
+    "exp_c_diverse_verifier-r1-bench-t01-lru-cache": {
+      "config_name": "exp_c_diverse_verifier",
+      "run_index": 1,
+      "task_id": "exp_c_diverse_verifier-r1-bench-t01-lru-cache",
+      "component_name": "LRUCache",
+      "verified_success": true,
+      "first_attempt_verified": true,
+      "public_tests_passed": true,
+      "ast_guarded": true,
+      "oracle_prevalidated": true,
+      "oracle_verdict": "VALID",
+      "oracle_rejected": false,
+      "oracle_false_rejection": false,
+      "hidden_tests_passed": true,
+      "hidden_tests_count": 5,
+      "commit_created": true,
+      "commit_sha": "746a7e9bfde9d1285bc37810b2cad1a5144998c0",
+      "rework_attempts": 0,
+      "duration_ms": 156924.26,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 857,
+      "workspace_clean": true,
+      "verification_contract": {
+        "task_id": "exp_c_diverse_verifier-r1-bench-t01-lru-cache",
+        "architect_provider": "ollama",
+        "developer_provider": "ollama",
+        "qa_provider": "ollama",
+        "oracle_auditor_provider": "ollama",
+        "verification_provider": "local",
+        "oracle_verdict": "VALID",
+        "oracle_disagreement": false,
+        "ast_guard_passed": true,
+        "public_tests_passed": true,
+        "hidden_tests_passed": true,
+        "workspace_clean": true,
+        "commit_created": true,
+        "models": {
+          "architect": "qwen2.5-coder:1.5b",
+          "developer": "qwen2.5-coder:7b",
+          "qa": "qwen2.5-coder:7b",
+          "oracle_auditor": "qwen2.5-coder:1.5b",
+          "verification": "qwen2.5-coder:1.5b"
+        },
+        "fallbacks_used": [],
+        "data_classification": "PUBLIC",
+        "cloud_egress_permitted": true,
+        "downgrade_attempts_blocked": 0,
+        "qa_before_developer": true,
+        "qa_coverage_passed": true,
+        "verifier_weight_diverse": true
+      }
+    }
+  }
+}

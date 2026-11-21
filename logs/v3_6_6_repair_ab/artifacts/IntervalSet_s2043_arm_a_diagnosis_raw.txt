@@ -1,0 +1,8 @@
+```json
+{
+  "failing_test": "test_normal_operations",
+  "method": "add_interval",
+  "root_cause": "The method does not handle the case where the new interval is completely within an existing interval. When this happens, the existing interval should be split into two parts, and the new interval should be added in between.",
+  "fix_plan": "Modify the `add_interval` method to handle the case where the new interval is completely within an existing interval. When this happens, split the existing interval into two parts and insert the new interval in between."
+}
+```

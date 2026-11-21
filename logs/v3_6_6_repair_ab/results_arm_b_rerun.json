@@ -1,0 +1,458 @@
+[
+  {
+    "task": "MerkleTree",
+    "arm": "baseline_attempt0",
+    "seed": null,
+    "sha256": "bddf7ac08a5a",
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "ast_sim_attempt0": 1.0,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_merkle_tree.py::test_multi_step_invariants",
+          "AssertionErro"
+        ],
+        [
+          "test_public_merkle_tree.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t05_merkle_tree.py::test_hidden_merkle_proof_verification",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "MerkleTree",
+    "arm": "arm_b",
+    "seed": 1043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_leaf",
+      "get_proof",
+      "verify_proof",
+      "get_root_hash"
+    ],
+    "methods_returned": [
+      "verify_proof"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 29.3,
+        "prompt_eval_count": 1201,
+        "eval_count": 129,
+        "context_full": false
+      }
+    ],
+    "sha256": "37df46ea8510",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 0.971,
+    "ast_sim_attempt0": 0.998,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 0,
+      "failed": 3,
+      "signature": [
+        [
+          "test_public_merkle_tree.py::test_contract_negative_path_verify_proof",
+          ""
+        ],
+        [
+          "test_public_merkle_tree.py::test_multi_step_invariants",
+          "TypeError"
+        ],
+        [
+          "test_public_merkle_tree.py::test_normal_operations",
+          "TypeError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t05_merkle_tree.py::test_hidden_merkle_proof_verification",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "MerkleTree",
+    "arm": "arm_b",
+    "seed": 2043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_leaf",
+      "get_proof",
+      "verify_proof",
+      "get_root_hash"
+    ],
+    "methods_returned": [
+      "verify_proof"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 31.2,
+        "prompt_eval_count": 1201,
+        "eval_count": 129,
+        "context_full": false
+      }
+    ],
+    "sha256": "36a4b6f59743",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 0.99,
+    "ast_sim_attempt0": 0.998,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 0,
+      "failed": 3,
+      "signature": [
+        [
+          "test_public_merkle_tree.py::test_contract_negative_path_verify_proof",
+          ""
+        ],
+        [
+          "test_public_merkle_tree.py::test_multi_step_invariants",
+          "TypeError"
+        ],
+        [
+          "test_public_merkle_tree.py::test_normal_operations",
+          "TypeError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t05_merkle_tree.py::test_hidden_merkle_proof_verification",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "MerkleTree",
+    "arm": "arm_b",
+    "seed": 3043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_leaf",
+      "get_proof",
+      "verify_proof",
+      "get_root_hash"
+    ],
+    "methods_returned": [
+      "get_root_hash"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 6.6,
+        "prompt_eval_count": 1201,
+        "eval_count": 28,
+        "context_full": false
+      }
+    ],
+    "sha256": "52f4700acc12",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 0.981,
+    "ast_sim_attempt0": 1.0,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_merkle_tree.py::test_multi_step_invariants",
+          "AssertionErro"
+        ],
+        [
+          "test_public_merkle_tree.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 1,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t05_merkle_tree.py::test_hidden_merkle_proof_verification",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "arm": "baseline_attempt0",
+    "seed": null,
+    "sha256": "b4b3f106f763",
+    "changed_vs_attempt0": false,
+    "text_sim_attempt0": 1.0,
+    "ast_sim_attempt0": 1.0,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_interval_set.py::test_multi_step_invariants",
+          "AssertionErr"
+        ],
+        [
+          "test_public_interval_set.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_overlapping_merge",
+          ""
+        ],
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_split_by_removal",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "arm": "arm_b",
+    "seed": 1043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_interval",
+      "remove_interval",
+      "get_intervals",
+      "total_length",
+      "contains"
+    ],
+    "methods_returned": [
+      "add_interval",
+      "remove_interval"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 59.5,
+        "prompt_eval_count": 1224,
+        "eval_count": 249,
+        "context_full": false
+      }
+    ],
+    "sha256": "25107c2938ce",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 0.956,
+    "ast_sim_attempt0": 1.0,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_interval_set.py::test_multi_step_invariants",
+          "AssertionErr"
+        ],
+        [
+          "test_public_interval_set.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_overlapping_merge",
+          ""
+        ],
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_split_by_removal",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "arm": "arm_b",
+    "seed": 2043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_interval",
+      "remove_interval",
+      "get_intervals",
+      "total_length",
+      "contains"
+    ],
+    "methods_returned": [
+      "add_interval",
+      "remove_interval"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 55.2,
+        "prompt_eval_count": 1224,
+        "eval_count": 249,
+        "context_full": false
+      }
+    ],
+    "sha256": "2ea6e40a20b3",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 1.0,
+    "ast_sim_attempt0": 1.0,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_interval_set.py::test_multi_step_invariants",
+          "AssertionErr"
+        ],
+        [
+          "test_public_interval_set.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_overlapping_merge",
+          ""
+        ],
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_split_by_removal",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "task": "IntervalSet",
+    "arm": "arm_b",
+    "seed": 3043,
+    "failing_tests": [
+      "test_multi_step_invariants",
+      "test_normal_operations"
+    ],
+    "methods_shown": [
+      "__init__",
+      "add_interval",
+      "remove_interval",
+      "get_intervals",
+      "total_length",
+      "contains"
+    ],
+    "methods_returned": [
+      "add_interval",
+      "remove_interval"
+    ],
+    "splice_error": null,
+    "calls": [
+      {
+        "latency_s": 60.3,
+        "prompt_eval_count": 1224,
+        "eval_count": 267,
+        "context_full": false
+      }
+    ],
+    "sha256": "965c8dd4174f",
+    "changed_vs_attempt0": true,
+    "text_sim_attempt0": 0.957,
+    "ast_sim_attempt0": 0.967,
+    "parses": true,
+    "public": {
+      "all_passed": false,
+      "passed": 2,
+      "failed": 2,
+      "signature": [
+        [
+          "test_public_interval_set.py::test_multi_step_invariants",
+          "AssertionErr"
+        ],
+        [
+          "test_public_interval_set.py::test_normal_operations",
+          "AssertionError"
+        ]
+      ]
+    },
+    "hidden": {
+      "all_passed": false,
+      "passed": 1,
+      "failed": 2,
+      "signature": [
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_overlapping_merge",
+          ""
+        ],
+        [
+          "../../home/quant/mycelium/benchmarks/v3_2_hidden_tests/test_hidden_t06_interval_set.py::test_hidden_interval_split_by_removal",
+          ""
+        ]
+      ]
+    }
+  }
+]

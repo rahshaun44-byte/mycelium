@@ -1,0 +1,10 @@
+git HEAD: 252e5c6 (+ uncommitted v3.6.5 changes, incl. diagnoser fix, signature-keyed clean-slate, draft recorder, per-call sampling log)
+QF_OLLAMA_SEED=42 (judges 42; Developer 42 + 1000*run + attempt)
+QF_SWE_DRAFT_DIR=/home/quant/mycelium/logs/v3_6_5_smoke_diagfix/drafts (set by wrapper)
+full suite before launch: 1520 passed, 2 skipped
+8ed24640634827308ad0a81259664e2db0b88ea2de4976a972350c476b74c66b  mcp_layer/mesh_router.py
+823962224c528d630f5f6639e7fb84bb957a47f63428b63507135bdc9e6f47ee  mcp_layer/autonomous_swe_pipeline.py
+69672580c09735a28ec7e5e0952a9aa08a992fdbddbd6453d0603e0a55fa78da  mcp_layer/providers/sampling_policy.py
+f5f76b2eee7e75e2f6169068d4de55804c095bb7d2ecaf5b731a4b395d0301c5  mcp_layer/providers/ollama_provider.py
+dea5503d8d18dad66f05ccc2e109d4d4739b672d239c738780f5be3d27cd5966  mcp_layer/providers/provider_registry.py
+6b65b816940f274f20b29b48f00c1d80f0916b3c246c57fd0f4ecceac5ff21de  scripts/benchmark_v3_6_3_empirical_validation.py
