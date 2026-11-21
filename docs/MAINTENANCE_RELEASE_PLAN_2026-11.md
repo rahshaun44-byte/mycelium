@@ -145,12 +145,17 @@ device authenticated for an operation.
 
 ## 7. Android signing credentials
 
-The release keystore passwords are in plain text in `quantumflex-mobile-sentinel/app/build.gradle`
-(since 2026-11-07) and were pushed to `origin` on `feature/sentinel-hardware-ai-v0.4.0` and
-`settler-hardening-01`. The keystore file itself is not tracked.
+The old release keystore passwords are in plain text in `quantumflex-mobile-sentinel/app/build.gradle`
+on older branches (since 2026-11-07), pushed to `origin` on `feature/sentinel-hardware-ai-v0.4.0` and
+`settler-hardening-01`. They no longer work: both passwords were rotated on 2026-11-20 (commit
+`033306e`), now live only in `~/.gradle/gradle.properties` (0600), and `build.gradle` reads them via
+`secret()`. Verified 2026-11-21: the leaked password is rejected; the signing certificate is unchanged
+(SHA-256 `5E:4A:51:8C…92:FB`, the one the installed production app carries).
 
-- [ ] Move `storePassword` / `keyPassword` out of tracked files (`local.properties` or environment)
-- [ ] Rotate both passwords (`keytool -storepasswd`, `keytool -keypasswd`); the signing key itself
-      can stay, since the keystore file never left the host
-- [ ] Decide whether to rewrite history on the affected branches, and review who has repo access
+- [x] Move `storePassword` / `keyPassword` out of tracked files
+- [x] Rotate both passwords
+- [ ] Back up `quantumflex-release.keystore` and the passwords off-host. There is exactly one copy of
+      the keystore; losing it means no further updates to the installed app without an uninstall,
+      which destroys the operator key
+- [ ] Optional: rewrite history on the affected branches to drop the dead passwords
 - [ ] Keep signing credentials out of every evidence bundle
