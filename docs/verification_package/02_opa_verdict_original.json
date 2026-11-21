@@ -1,0 +1,111 @@
+{
+  "deny_reasons": [],
+  "evaluated_at": "2026-11-17T10:51:23Z",
+  "findings": [
+    {
+      "algorithm": "AES-256-GCM",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ECDSA-P256",
+      "reason": "Unknown/deprecated algorithm",
+      "status": "TOXIC"
+    },
+    {
+      "algorithm": "Ed25519",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "FrodoKEM-1344-AES",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "FrodoKEM-640-AES",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "FrodoKEM-976-AES",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "HQC",
+      "reason": "Unknown/deprecated algorithm",
+      "status": "TOXIC"
+    },
+    {
+      "algorithm": "ML-DSA-44",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ML-DSA-65",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ML-DSA-87",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ML-KEM-1024",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ML-KEM-512",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "ML-KEM-768",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "RSA-2048",
+      "reason": "Unknown/deprecated algorithm",
+      "status": "TOXIC"
+    },
+    {
+      "algorithm": "RSA-4096",
+      "reason": "Unknown/deprecated algorithm",
+      "status": "TOXIC"
+    },
+    {
+      "algorithm": "SHA-256",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "SHA-384",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "SHA-512",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "SLH-DSA-SHA2-128f",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    },
+    {
+      "algorithm": "X25519",
+      "reason": "Approved by algorithm policy; module validation not assessed",
+      "status": "COMPLIANT"
+    }
+  ],
+  "node_status": "TOXIC",
+  "recommended_fallback": "NONE",
+  "total_components": 20,
+  "toxic_count": 4,
+  "verification_state": "VERIFIED"
+}

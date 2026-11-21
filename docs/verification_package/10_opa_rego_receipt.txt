@@ -1,0 +1,18 @@
+sentinel/policies/membrane_health_test.rego:
+data.membrane.health_test.test_healthy_ml_kem: PASS (1.369898ms)
+data.membrane.health_test.test_compromised_ml_kem: PASS (1.147551ms)
+data.membrane.health_test.test_full_reversion: PASS (1.476408ms)
+data.membrane.health_test.test_missing_profile_fails_closed: PASS (1.080987ms)
+data.membrane.health_test.test_unknown_profile_fails_closed: PASS (1.107446ms)
+data.membrane.health_test.test_missing_threat_feed_unverified: PASS (1.179772ms)
+data.membrane.health_test.test_empty_components_denied: PASS (1.740223ms)
+data.membrane.health_test.test_missing_components_marked_missing: PASS (410.289µs)
+data.membrane.health_test.test_fips_strict_compliant: PASS (940.483µs)
+data.membrane.health_test.test_fips_strict_rejects_non_fips: PASS (1.380368ms)
+data.membrane.health_test.test_iso_strict_compliant: PASS (1.110482ms)
+data.membrane.health_test.test_iso_strict_rejects_frodokem640: PASS (822.102µs)
+data.membrane.health_test.test_compromised_frodokem: PASS (654.077µs)
+data.membrane.health_test.test_unverified_frodokem_threat_feed: PASS (1.232922ms)
+data.membrane.health_test.test_non_crypto_components_denied: PASS (560.771µs)
+--------------------------------------------------------------------------------
+PASS: 15/15

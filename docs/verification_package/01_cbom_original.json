@@ -1,0 +1,744 @@
+{
+  "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:b49c9806-99c4-4ad9-b2d0-f1fe30773e3a",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-17T10:51:23Z",
+    "tools": [
+      {
+        "vendor": "Rahshaun Chambers",
+        "name": "qf-audit",
+        "version": "1.0.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "mycelium",
+      "description": "Target boundary audited by QuantumFlex qf-audit."
+    }
+  },
+  "components": [
+    {
+      "type": "crypto-asset",
+      "name": "ML-KEM-512",
+      "version": "NIST FIPS 203",
+      "description": "Discovered cryptographic primitive across 8 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-KEM-512",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 1
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "quantumflex/tests/test_known_answer_vectors.cpp",
+            "line": 1
+          },
+          {
+            "location": "tools/live_fire_immune_test.py",
+            "line": 5
+          },
+          {
+            "location": "tools/run_pqc_flight_tests.py",
+            "line": 1
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 6
+          },
+          {
+            "location": "tests/test_pqc_policy_http.py",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ML-KEM-768",
+      "version": "NIST FIPS 203",
+      "description": "Discovered cryptographic primitive across 81 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-KEM-768",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 192,
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "compile_commands.json",
+            "line": 6
+          },
+          {
+            "location": "commit_truth_log.py",
+            "line": 1
+          },
+          {
+            "location": "qflex.py",
+            "line": 3
+          },
+          {
+            "location": "quantumflex/tests/test_known_answer_vectors.cpp",
+            "line": 1
+          },
+          {
+            "location": "quantumflex/tests/test_wire_fuzz_negative.cpp",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ML-KEM-1024",
+      "version": "NIST FIPS 203",
+      "description": "Discovered cryptographic primitive across 15 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-KEM-1024",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "quantumflex/tests/test_known_answer_vectors.cpp",
+            "line": 1
+          },
+          {
+            "location": "docs/SYSTEM_BRIEFING_DECK.html",
+            "line": 1
+          },
+          {
+            "location": "tools/run_pqc_flight_tests.py",
+            "line": 1
+          },
+          {
+            "location": "sentinel/policies/qf_ghost_admission.rego",
+            "line": 1
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 6
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "FrodoKEM-640-AES",
+      "version": "Experimental / Non-ISO (draft-longa-cfrg)",
+      "description": "Discovered cryptographic primitive across 6 file(s). Status: isolated.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "FrodoKEM-640-AES",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "tools/live_fire_immune_test.py",
+            "line": 5
+          },
+          {
+            "location": "tools/run_pqc_flight_tests.py",
+            "line": 2
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 9
+          },
+          {
+            "location": "tests/test_strict_pqc.py",
+            "line": 1
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 9
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "FrodoKEM-976-AES",
+      "version": "ISO/IEC 18033-2:2006/Amd 2:2026",
+      "description": "Discovered cryptographic primitive across 28 file(s). Status: FALLBACK_APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "FrodoKEM-976-AES",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 192,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "commit_truth_log.py",
+            "line": 1
+          },
+          {
+            "location": "quantumflex/tests/test_hybrid_kem.cpp",
+            "line": 1
+          },
+          {
+            "location": "quantumflex/tests/test_known_answer_vectors.cpp",
+            "line": 2
+          },
+          {
+            "location": "quantumflex/include/quantum-flex/wire_framing.hpp",
+            "line": 3
+          },
+          {
+            "location": "quantumflex/src/crypto/hybrid_kem.cpp",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "FrodoKEM-1344-AES",
+      "version": "ISO/IEC 18033-2:2006/Amd 2:2026",
+      "description": "Discovered cryptographic primitive across 6 file(s). Status: FALLBACK_APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "FrodoKEM-1344-AES",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 1
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "tools/run_pqc_flight_tests.py",
+            "line": 2
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 7
+          },
+          {
+            "location": "qfx-provenance-seal/policy/provenance_seal.rego",
+            "line": 1
+          },
+          {
+            "location": "qfx-provenance-seal/schema/seal.schema.json",
+            "line": 1
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 7
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "HQC",
+      "version": "Round 4 Candidate",
+      "description": "Discovered cryptographic primitive across 1 file(s). Status: MONITORED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "HQC",
+          "primitive": "PQC_KEM",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "lib/openzeppelin-contracts/package-lock.json",
+            "line": 3
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ML-DSA-44",
+      "version": "NIST FIPS 204",
+      "description": "Discovered cryptographic primitive across 3 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-DSA-44",
+          "primitive": "PQC_SIG",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 1
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "quantumflex-admission/admission_test.go",
+            "line": 2
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 1
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ML-DSA-65",
+      "version": "NIST FIPS 204",
+      "description": "Discovered cryptographic primitive across 42 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-DSA-65",
+          "primitive": "PQC_SIG",
+          "classicalSecurityLevel": 192,
+          "nistQuantumSecurityLevel": 3
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "commit_truth_log.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/verify_directive_evidence.py",
+            "line": 4
+          },
+          {
+            "location": "scripts/generate_research_dossier.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/benchmark_500page_dossier.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/generate_cbom.py",
+            "line": 3
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ML-DSA-87",
+      "version": "NIST FIPS 204",
+      "description": "Discovered cryptographic primitive across 3 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ML-DSA-87",
+          "primitive": "PQC_SIG",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "quantumflex-admission/admission_test.go",
+            "line": 2
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 1
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "SLH-DSA-SHA2-128f",
+      "version": "NIST FIPS 205",
+      "description": "Discovered cryptographic primitive across 10 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "SLH-DSA-SHA2-128f",
+          "primitive": "PQC_SIG",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "scripts/generate_cbom.py",
+            "line": 3
+          },
+          {
+            "location": "scripts/cedrus_artifact_gate.py",
+            "line": 1
+          },
+          {
+            "location": "docs/cbom_alpha_node_template.json",
+            "line": 3
+          },
+          {
+            "location": "docs/truth_log_cedrus.yaml",
+            "line": 3
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "RSA-2048",
+      "version": "NIST SP 800-56B",
+      "description": "Discovered cryptographic primitive across 3 file(s). Status: DEPRECATED_OMB_M26_15.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "RSA-2048",
+          "primitive": "CLASSICAL_ASYMMETRIC",
+          "classicalSecurityLevel": 112,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "scripts/generate_research_dossier.py",
+            "line": 1
+          },
+          {
+            "location": "sentinel/policies/qf_ghost_admission.rego",
+            "line": 1
+          },
+          {
+            "location": "sentinel/intelligence/ghost_evidence_engine.py",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "RSA-4096",
+      "version": "NIST SP 800-56B",
+      "description": "Discovered cryptographic primitive across 2 file(s). Status: DEPRECATED_OMB_M26_15.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "RSA-4096",
+          "primitive": "CLASSICAL_ASYMMETRIC",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/hardware_attestation_verifier.py",
+            "line": 2
+          },
+          {
+            "location": "src/hardware_root_authenticity.py",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "ECDSA-P256",
+      "version": "FIPS 186-4",
+      "description": "Discovered cryptographic primitive across 25 file(s). Status: DEPRECATED_OMB_M26_15.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "ECDSA-P256",
+          "primitive": "CLASSICAL_ASYMMETRIC",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "scripts/verify_directive_evidence.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/run_ollama_sustained_workload.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/audit/verify_cross_device_trust.py",
+            "line": 2
+          },
+          {
+            "location": "api_node/main.py",
+            "line": 2
+          },
+          {
+            "location": "sentinel/policies/qf_ghost_admission.rego",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "X25519",
+      "version": "RFC 7748",
+      "description": "Discovered cryptographic primitive across 28 file(s). Status: TRANSITIONAL_HYBRID_ONLY.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "X25519",
+          "primitive": "CLASSICAL_ASYMMETRIC",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "qflex.py",
+            "line": 1
+          },
+          {
+            "location": "quantumflex/tests/test_hybrid_kem.cpp",
+            "line": 3
+          },
+          {
+            "location": "quantumflex/tests/test_known_answer_vectors.cpp",
+            "line": 2
+          },
+          {
+            "location": "quantumflex/src/crypto/hybrid_kem.cpp",
+            "line": 4
+          },
+          {
+            "location": "scripts/test_wycheproof_x25519.py",
+            "line": 6
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "Ed25519",
+      "version": "RFC 8032",
+      "description": "Discovered cryptographic primitive across 129 file(s). Status: TRANSITIONAL_HYBRID_ONLY.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "Ed25519",
+          "primitive": "CLASSICAL_ASYMMETRIC",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "quantum_flex_master_audit.py",
+            "line": 7
+          },
+          {
+            "location": "forge_pki.py",
+            "line": 9
+          },
+          {
+            "location": "commit_truth_log.py",
+            "line": 1
+          },
+          {
+            "location": "Forge-PKI.ps1",
+            "line": 2
+          },
+          {
+            "location": "test_unauth_probe.py",
+            "line": 2
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "AES-256-GCM",
+      "version": "NIST SP 800-38D",
+      "description": "Discovered cryptographic primitive across 3 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "AES-256-GCM",
+          "primitive": "SYMMETRIC",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 1
+          },
+          {
+            "location": "mcp_layer/sss_relay.py",
+            "line": 1
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "SHA-256",
+      "version": "NIST FIPS 180-4",
+      "description": "Discovered cryptographic primitive across 273 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "SHA-256",
+          "primitive": "HASH",
+          "classicalSecurityLevel": 128,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "skills-lock.json",
+            "line": 11
+          },
+          {
+            "location": "quantum_flex_master_audit.py",
+            "line": 1
+          },
+          {
+            "location": "append_audit_entry.py",
+            "line": 3
+          },
+          {
+            "location": "verify_amara_ledger.py",
+            "line": 4
+          },
+          {
+            "location": "commit_truth_log.py",
+            "line": 4
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "SHA-384",
+      "version": "NIST FIPS 180-4",
+      "description": "Discovered cryptographic primitive across 11 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "SHA-384",
+          "primitive": "HASH",
+          "classicalSecurityLevel": 192,
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "scripts/verify_directive_evidence.py",
+            "line": 1
+          },
+          {
+            "location": "scripts/audit/audit_hardware_trust.py",
+            "line": 1
+          },
+          {
+            "location": "quantum-flex-audit/directive_evidence_report.json",
+            "line": 1
+          },
+          {
+            "location": "docs/assurance/HARDWARE_TRUST_DISCOVERY_P2_1.json",
+            "line": 1
+          },
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 1
+          }
+        ]
+      }
+    },
+    {
+      "type": "crypto-asset",
+      "name": "SHA-512",
+      "version": "NIST FIPS 180-4",
+      "description": "Discovered cryptographic primitive across 5 file(s). Status: APPROVED.",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "algorithm": "SHA-512",
+          "primitive": "HASH",
+          "classicalSecurityLevel": 256,
+          "nistQuantumSecurityLevel": 1
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "sentinel/policies/membrane_health.rego",
+            "line": 1
+          },
+          {
+            "location": "lib/openzeppelin-contracts/package-lock.json",
+            "line": 929
+          },
+          {
+            "location": "lib/openzeppelin-contracts/test/utils/cryptography/SigVer15_186-3.rsp",
+            "line": 91
+          },
+          {
+            "location": "mcp_layer/qf_bot/mobile_apk/package-lock.json",
+            "line": 98
+          },
+          {
+            "location": "pqc-immune-daemon/membrane_health.rego",
+            "line": 1
+          }
+        ]
+      }
+    }
+  ]
+}
