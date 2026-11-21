@@ -1,0 +1,23 @@
+{
+  "version": "QF-SAN-01-v1",
+  "decommissioned_artifacts": [
+    {
+      "quarantined_at": "2026-11-15T15:17:28.039771+00:00",
+      "original_path": "/home/quant/mycelium/build_check/quantum_flex_engine",
+      "quarantine_filename": "quantum_flex_engine.tamper-92930ed9",
+      "sha256": "92930ed9813c29fef1658d0f76e360e7b64220d4457392e4b6a9f3b45d5dcfd7",
+      "size_bytes": 1704800,
+      "decommission_reason": "Tampered C++ engine binary isolated in toxic dump",
+      "extracted_lesson": "Fail-closed provenance verification rejects unsigned/tampered engine binaries before execution.",
+      "mode": "QUARANTINED_IN_PLACE",
+      "purged_at": "2026-11-19T12:59:09.880741+00:00",
+      "disposition": "BINARY_PURGED_FORENSIC_HASH_RETAINED",
+      "forensic_entry_sha256": "d9a3bae97f851a02c2dcf2e7cac22bea8911a8ed9a3aa5c4679b2b8a3cb3134f",
+      "signature": {
+        "algorithm": "Ed25519",
+        "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
+        "signature_hex": "09f3c07a4ed0e202f2467cfca05fa0c22014ea9e79f2db2110563e024fc658fa7eeb2432fa24890bca029d461cd6a9e344b679673768d76e561eb23e74919904"
+      }
+    }
+  ]
+}

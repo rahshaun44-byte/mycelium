@@ -189,7 +189,7 @@ def compute_stripe_signature(payload_bytes: bytes, secret: str, timestamp: int) 
 
 
 def test_webhook_ingress_commercial_event_processing(tmp_path: Path):
-    secret = "whsec_commercial_test_secret_12345"
+    secret = "whsec_test_fixture_1_not_a_real_secret"
     now = int(time.time())
 
     comm_engine = CommercialEngine(tmp_path / "commercial.db")

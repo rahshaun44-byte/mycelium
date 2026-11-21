@@ -163,10 +163,31 @@ def main():
     out.write_bytes(chain[0].public_key().public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     os.chmod(out, 0o600)
+
+    import hashlib
+    from datetime import datetime, timezone
+
+    receipt_path = keys_dir / f"{args.device_id}.attestation.json"
+    receipt = {
+        "device_id": args.device_id,
+        "package": package,
+        "enrolled_at_utc": datetime.now(timezone.utc).isoformat(),
+        "attestation_version": desc["attestation_version"],
+        "attestation_security_level": desc["attestation_security_level"],
+        "keymint_security_level": desc["keymint_security_level"],
+        "strongbox_verified": True,
+        "chain_length": len(chain),
+        "leaf_spki_sha256": hashlib.sha256(spki(chain[0])).hexdigest(),
+        "root_spki_sha256": hashlib.sha256(spki(chain[-1])).hexdigest(),
+        "attestation_chain_b64": raw["attestationChain"],
+    }
+    receipt_path.write_text(json.dumps(receipt, indent=2), encoding="utf-8")
+    os.chmod(receipt_path, 0o600)
+
     adb(args.serial, "shell", "run-as", package, "rm", "-f", "files/qf_enroll.json")
 
     print(f"Enrolled {args.device_id} ({package}): StrongBox key, attestation v{desc['attestation_version']}, "
-          f"chain of {len(chain)} to Google root -> {out}")
+          f"chain of {len(chain)} to Google root -> {out} (receipt -> {receipt_path})")
 
 
 if __name__ == "__main__":

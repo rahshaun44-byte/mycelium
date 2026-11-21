@@ -108,6 +108,95 @@ def verify_quarantine_integrity() -> bool:
     return all_ok
 
 
+FORENSIC_LEDGER_PATH = ROOT_DIR / "docs" / "evidence" / "QF-SAN-01_FORENSIC_DECOMMISSION_LEDGER.json"
+DEFAULT_SIGNING_KEY = Path(os.path.expanduser("~/.config/quantumflex/keys/qf_release_ed25519.pem"))
+
+
+def sign_forensic_record(record: Dict[str, Any], key_path: Path = DEFAULT_SIGNING_KEY) -> Dict[str, Any]:
+    payload = {k: v for k, v in record.items() if k != "signature"}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    entry_hash = hashlib.sha256(canonical).hexdigest()
+    payload["forensic_entry_sha256"] = entry_hash
+    canonical_with_hash = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+    if key_path.exists():
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ed25519
+        priv = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+        if isinstance(priv, ed25519.Ed25519PrivateKey):
+            pub_hex = priv.public_key().public_bytes(
+                serialization.Encoding.Raw, serialization.PublicFormat.Raw
+            ).hex()
+            sig_hex = priv.sign(canonical_with_hash).hex()
+            payload["signature"] = {
+                "algorithm": "Ed25519",
+                "public_key_hex": pub_hex,
+                "signature_hex": sig_hex,
+            }
+    return payload
+
+
+def verify_forensic_ledger() -> bool:
+    if not FORENSIC_LEDGER_PATH.exists():
+        print(f"[!] Forensic ledger not found: {FORENSIC_LEDGER_PATH}")
+        return False
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+    ledger = json.loads(FORENSIC_LEDGER_PATH.read_text(encoding="utf-8"))
+    entries = ledger.get("decommissioned_artifacts", [])
+    all_ok = True
+    for entry in entries:
+        sig_block = entry.get("signature", {})
+        pub_hex = sig_block.get("public_key_hex", "")
+        sig_hex = sig_block.get("signature_hex", "")
+        unsigned = {k: v for k, v in entry.items() if k != "signature"}
+        canonical = json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        try:
+            pub = ed25519.Ed25519PublicKey.from_public_bytes(bytes.fromhex(pub_hex))
+            pub.verify(bytes.fromhex(sig_hex), canonical)
+            print(f"  [PASS] Forensic signature verified: {entry['quarantine_filename']} ({entry['sha256'][:16]}...)")
+        except Exception as exc:
+            print(f"  [FAIL] Forensic signature invalid for {entry.get('quarantine_filename')}: {exc}")
+            all_ok = False
+    return all_ok
+
+
+def purge_quarantine() -> int:
+    ensure_quarantine_dir()
+    records = list_quarantine()
+    removed = 0
+    FORENSIC_LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    existing_ledger = {"version": "QF-SAN-01-v1", "decommissioned_artifacts": []}
+    if FORENSIC_LEDGER_PATH.exists():
+        try:
+            existing_ledger = json.loads(FORENSIC_LEDGER_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    known_shas = {e.get("sha256") for e in existing_ledger.get("decommissioned_artifacts", [])}
+
+    for r in records:
+        fpath = QUARANTINE_DIR / r["quarantine_filename"]
+        if fpath.exists() and fpath.is_file():
+            fpath.unlink()
+            removed += 1
+        if r.get("sha256") not in known_shas:
+            decomm_rec = dict(r)
+            decomm_rec["purged_at"] = datetime.now(timezone.utc).isoformat()
+            decomm_rec["disposition"] = "BINARY_PURGED_FORENSIC_HASH_RETAINED"
+            signed_rec = sign_forensic_record(decomm_rec)
+            existing_ledger.setdefault("decommissioned_artifacts", []).append(signed_rec)
+            known_shas.add(r.get("sha256"))
+
+    for extra in QUARANTINE_DIR.iterdir():
+        if extra.is_file() and extra != MANIFEST_PATH:
+            extra.unlink()
+            removed += 1
+
+    FORENSIC_LEDGER_PATH.write_text(json.dumps(existing_ledger, indent=2) + "\n", encoding="utf-8")
+    MANIFEST_PATH.write_text("", encoding="utf-8")
+    os.chmod(MANIFEST_PATH, 0o600)
+    return removed
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="QuantumFlex Information Toxic Dump & Quarantine Engine")
@@ -121,6 +210,8 @@ def main():
 
     sub.add_parser("list", help="List all quarantined artifacts in the toxic dump")
     sub.add_parser("verify", help="Cryptographically verify SHA-256 digests of all quarantined items")
+    sub.add_parser("purge", help="Purge all quarantined toxic artifacts and preserve signed forensic ledger")
+    sub.add_parser("verify-forensics", help="Verify Ed25519 signatures of preserved forensic decommission records")
 
     args = parser.parse_args()
 
@@ -149,6 +240,15 @@ def main():
             print("\n[ALL QUARANTINED ARTIFACTS VERIFIED TAMPER-FREE]")
         else:
             print("\n[!] INTEGRITY BREACH DETECTED IN TOXIC DUMP")
+            sys.exit(1)
+
+    elif args.command == "purge":
+        removed = purge_quarantine()
+        print(f"[+] Purged {removed} toxic artifact(s) from {QUARANTINE_DIR} (Forensic ledger signed at {FORENSIC_LEDGER_PATH})")
+
+    elif args.command == "verify-forensics":
+        ok = verify_forensic_ledger()
+        if not ok:
             sys.exit(1)
 
 

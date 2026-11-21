@@ -19,7 +19,7 @@ import argparse
 import subprocess
 from pathlib import Path
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Set
+from typing import Dict, Any, List, Set, Tuple
 
 # Safe terminal encoding
 if sys.platform == "win32":
@@ -243,6 +243,8 @@ def scan_target(target_path: Path) -> Dict[str, Any]:
                 ext = Path(f).suffix.lower()
                 if ext not in IGNORE_EXTS:
                     file_path = Path(root) / f
+                    if not file_path.is_file():
+                        continue
                     # Skip scanner itself, its toxic-pattern test vectors, and test policy files containing mock test vectors
                     if f in {"qf_audit.py", "test_qf_audit_toxic.py"} or f.endswith("_test.rego"):
                         continue

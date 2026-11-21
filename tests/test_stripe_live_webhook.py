@@ -95,7 +95,7 @@ def test_signature_verifier_success_and_failures(test_setup):
 
     # 3. Wrong secret
     with pytest.raises(InvalidSignatureError):
-        StripeWebhookVerifier.verify_signature(body, sig_header, "whsec_wrong_secret", current_time=now)
+        StripeWebhookVerifier.verify_signature(body, sig_header, "whsec_test_fixture_2_not_a_real_secret", current_time=now)
 
     # 4. Expired timestamp (>300s old)
     old_ts = now - 301
@@ -251,7 +251,7 @@ def test_main_app_mounted_stripe_webhook_route(monkeypatch, tmp_path):
     loss_db = tmp_path / "loss.db"
     wh_db = tmp_path / "wh.db"
 
-    secret = "whsec_mounted_test_secret"
+    secret = "whsec_test_fixture_3_not_a_real_secret"
     ingress = StripeLiveWebhookIngress(
         db_path=wh_db,
         observer=EmpiricalFinancialObserver(obs_db),
@@ -302,7 +302,7 @@ def test_main_app_mounted_stripe_webhook_route(monkeypatch, tmp_path):
 def test_isolated_ingress_app_surface_area(tmp_path: Path):
     from scripts.stripe_webhook_ingress_server import create_isolated_ingress_app
 
-    secret = "whsec_isolated_test_secret"
+    secret = "whsec_test_fixture_4_not_a_real_secret"
     app = create_isolated_ingress_app(
         db_dir=tmp_path,
         webhook_secret=secret,

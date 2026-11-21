@@ -296,8 +296,10 @@ def test_qfx_pixel_alias_verifies_against_pixel_11_pro_key(tmp_path, monkeypatch
     assert device_auth.verify(method, path, headers, b"") == "qfx-pixel"
 
 
-def test_device_role_and_chat_authenticated_via_tailscale_peer_ip(monkeypatch):
-    """Verifies that an unsigned request from Pixel 11 Pro Tailscale IP is recognized as CHIEF_ARCHITECT."""
+def test_tailscale_peer_ip_grants_no_identity(monkeypatch):
+    """A transport address is not an identity (it is spoofable behind tailscale serve):
+    an unsigned request from the Pixel's Tailscale IP is an observer on the role endpoint
+    and cannot perform an operation."""
     monkeypatch.setattr(bot_server.device_auth, "verify", lambda *_args: None)
     monkeypatch.setattr(
         "src.edge_verification.extract_trusted_transport_ip",
@@ -331,13 +333,12 @@ def test_device_role_and_chat_authenticated_via_tailscale_peer_ip(monkeypatch):
     role_res = client.get("/api/device/role")
     assert role_res.status_code == 200
     role_data = role_res.json()
-    assert role_data["can_mutate"] is True
-    assert role_data["role"] == "CHIEF_ARCHITECT"
-    assert role_data["node_id"] == "qfx-pixel"
-    assert "WireGuard" in role_data["authority"]
+    assert role_data["can_mutate"] is False
+    assert role_data["authenticated_by"] == "none"
+    assert role_data["role"] != "CHIEF_ARCHITECT"
 
-    # 2. Chat endpoint check
+    # 2. Chat endpoint: an operation, so an unsigned transport identity is refused
     chat_res = client.post("/api/chat", json={"message": "status"})
-    assert chat_res.status_code == 200
-    assert chat_res.json()["response"] == "Echo: status"
+    assert chat_res.status_code == 401
+    assert "signed device request" in chat_res.json()["detail"]
 
