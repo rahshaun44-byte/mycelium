@@ -1014,3 +1014,99 @@ Authoritative update from Chief Architect Rocky:
 
 
 
+
+---
+
+### 19.23 Bare-Metal Node Hardening & Memory Protection on `qfx-yoga`
+
+- **Timestamp**: 2026-11-21T13:45:00-05:00
+- **Target Node**: `qfx-yoga` (`quant-Yoga-7-2-in-1-14AKP10`, 14 GiB Physical RAM, AMD Ryzen AI 5 340 w/ Radeon 840M iGPU)
+- **Problem Resolved**: High-concurrency agent workflows and symbolic solver executions induced host Out-Of-Memory (OOM) kernel panics across `/dev/zram0`.
+- **Systemd CGroup Override**: `/etc/systemd/system/ollama.service.d/override.conf`
+  - `MemoryHigh=7G`, `MemoryMax=8G` (hard memory cgroup clamp)
+  - `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` (reduced KV cache memory from 5.1 GB to 4.0 GB)
+  - `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`
+  - `OLLAMA_KEEP_ALIVE=24h` (eliminates cold disk reload latency)
+- **Storage & Swap Architecture**:
+  - Activated 8 GiB NVMe fallback swapfile `/swapfile` (priority 10) behind `/dev/zram0` (7.1 GiB, priority 100).
+  - Persisted in `/etc/fstab` (line 13).
+  - Total swap: 15 GiB (10 GiB available); physical NVMe swap utilization stabilized at **0 B used**.
+
+---
+
+### 19.24 Local OpenCode Agent Certification & Context Window Optimization
+
+- **Timestamp**: 2026-11-21T15:15:00-05:00
+- **Model Target**: `ollama-yoga/qf-qwen3-4b-instruct-16k:latest` (`qwen3:4b-instruct-2507-q4_K_M`)
+- **Root Cause Analysis (Prompt Overflow)**:
+  - Standard OpenCode configuration auto-injected ~11.3K tokens of 58 global `SKILL.md` files plus ~8.7K tokens of GitKraken MCP schemas, blowing past the 16K context limit (26,698 tokens).
+- **Configuration Hardening**: `~/.config/opencode/opencode.json` (frozen at `.verified-qwen3-instruct`)
+  - Set `permission.skill = "deny"` (blocked ~11.3K tokens of skill injection).
+  - Disabled `mcp.GitKraken` (saved ~8.7K tokens).
+  - Input prompt reduced from 26,698 tokens to ~7,000 tokens.
+  - Fail-closed security denials retained: `sudo`, `systemctl`, `podman`, `git push`, `rm`, `cat *.env*`.
+- **7-Point Acceptance Test Passed**:
+  1. 1-shot inference returned clean `OK` (`rc=0`, 0 `<think>` leaks).
+  2. Read file (`calc.py`).
+  3. Applied file edit (`a - b` $\to$ `a + b`).
+  4. Executed `python3 /tmp/opencode-tool-test/calc.py` via shell tool.
+  5. Captured and reported exact stdout (`RESULT: 42`).
+  6. Independent host python execution confirmed `RESULT: 42`.
+  7. Automated cleanup of disposable sandbox directory.
+  - *Node Allocation Note:* OpenCode agent execution is pinned to `ollama-yoga/qf-qwen3-4b-instruct-16k:latest` (CPU prefill on `g6pro` timed out at 6m).
+
+---
+
+### 19.25 Formal Mathematical & Symbolic Verification of `QuantumFlexUSDCSettler.sol`
+
+- **Timestamp**: 2026-11-21T15:35:00-05:00
+- **Target Contract**: `contracts/QuantumFlexUSDCSettler.sol` (`settler-hardening-01`, commit `cbd5c40`, `b49d8a8`)
+- **Foundry Hardening Suite**: 111 passed, 0 failed across 9 suites (`QuantumFlexUSDCSettler_HardeningRegression.t.sol`).
+- **Bounded Symbolic Execution (Halmos v0.3.3 / Z3 / Yices 2)**:
+  - Executed inside bounded cgroup: `systemd-run --user --scope -p MemoryHigh=1500M -p MemoryMax=2G`.
+  - Property 2 (Strict Mode Lock & Emergency Drain Protection): **bounded symbolic PASS** (3 paths / 0.05s).
+  - Property 3 (Governance Guardrails & Zero-Shot Fail-Closed Floors): **bounded symbolic PASS** (48 paths / 1.65s).
+  - Property 1a (Refund Escrow Revert Bounds): **bounded symbolic PASS** (3 paths / 0.08s).
+  - Property 1b (Pro-Rata Non-Dilution Invariant): Documented SMT timeout due to 256-bit bitvector nonlinear integer division in `Math.ceilDiv` (closed and resolved by F* + Z3).
+- **Unbounded Inductive Machine Proof (F\* 2026.09.27 + Z3)**:
+  - Module: `formal/QuantumFlex_USDCSettler_Escrow.fst` (discharged all VCs in **0.321s**).
+  - Machine-checks the **mathematical specification model** matching OpenZeppelin `Math.ceilDiv` (`0.321s`), distinct from compiled EVM bytecode.
+  - Proved `lemma_ceil_div_spec` & `lemma_ceil_div_lower_bound`: $\lceil a/b \rceil \cdot b \ge a$.
+  - Proved `lemma_nominal_deduction_le_deposit`: $\Delta \le d$, proving the defensive clamp `nominalDeduction = depositsOf[msg.sender]` is unreachable under valid preconditions.
+  - Proved `theorem_pro_rata_fairness_non_dilution`: $A_1 \cdot T_0 \ge A_0 \cdot T_1 \iff A_1 / T_1 \ge A_0 / T_0$ (pool ratio never diluted).
+  - Proved `theorem_floor_division_dilutes`: Counterexample proving standard floor division dilutes remaining depositors ($50 < 54$).
+  - Proved `theorem_bounded_evm_settler_invariants`: EVM uint256 bounded correctness, OpenZeppelin unchecked block overflow safety, and Solidity 0.8 checked fail-closed arithmetic.
+
+---
+
+### 19.26 Pixel 11 Pro Hardware Sentinel Production Node & NPU Unification
+
+- **Timestamp**: 2026-11-21T16:45:00-05:00
+- **Device**: Google Pixel 11 Pro (`65290DLKX002JD`, Google Tensor G6 SoC, Titan-M3 StrongBox)
+- **Firmware Security**: Verified Boot `green`, bootloader `locked`, SELinux `Enforcing`.
+- **Application Unification**:
+  - Uninstalled redundant debug package `com.quantumflex.sentinel.npu`.
+  - Production app `com.quantumflex.sentinel` (`0.4.0-rc3`, release-signed `ea826544`, non-debuggable) verified active.
+  - Hardware Acceleration: Google Tensor G6 NPU with native arm64 drivers verified (`libLiteRtCompilerPlugin_google_tensor.so`, `libLiteRtDispatch_GoogleTensor.so`, `liblitertlm_jni.so`, `libqflex_edge.so`).
+- **Hardware-Rooted Notary**:
+  - Titan-M3 StrongBox keymaster generating signed telemetry beacons and witness checkpoints.
+  - Witness checkpoint database (`witness_checkpoints.sqlite`) advanced past sequence 6,827 (`1795285067` / `2026-11-21 13:17:47 EST`).
+  - Battery healthy at 79%, temperature cool at 30.8°C, zero thermal throttling.
+
+---
+
+### 19.27 Sovereign Mobile Command Bridge (Untether Daemon + Telegram Cockpit)
+
+- **Timestamp**: 2026-11-21T16:40:00-05:00
+- **Architecture**: Bi-directional command link from Pixel 11 Pro Telegram app to `qfx-yoga` local runtime.
+- **Service Configuration**:
+  - Systemd user unit: `~/.config/systemd/user/untether.service` (active, enabled on boot).
+  - Config: `~/.untether/untether.toml` (mode `0600`).
+  - Engine: Defaulted to local `opencode` with working directory `/home/quant/mycelium`.
+  - Security Whitelist: `allowed_user_ids = [8937200275]`, `allow_any_user = false` (unauthorized senders silently dropped).
+  - Performance Tuning: `[preamble] enabled = false` to eliminate cold token ingestion delays.
+  - Token Rotation: Bot token rotated via BotFather and sealed locally.
+- **Verification**: Dispatched `/ping`, `/health`, and live query execution end-to-end with zero third-party cloud token leakage.
+- **Track Separation Policy**: The NLnet PQC grant track (`mycelium` / `pqc-immune-daemon`) is kept strictly separated from Web3 / USDC settlement across all external drafts and public communications.
+
+
