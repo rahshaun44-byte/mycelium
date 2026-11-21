@@ -117,6 +117,14 @@ quantumflex-ghost-sink/target/
 
 # Browser CSP violation reports (sentinel.browser_guard)
 logs/csp_violations.jsonl
+# Live runtime ledgers/checkpoints (appended by running services and tests; not evidence).
+# Frozen per-version certification telemetry under logs/v3_* stays tracked.
+logs/*_ledger.jsonl
+logs/phi_security_audit.jsonl
+logs/phi_security_audit.jsonl.anchor.json
+logs/checkpoints/
+logs/*_checkpoint.json
+.coverage
 
 # Private Track 0 Household Financial Worksheets (never commit raw household dollar figures)
 household_private/
@@ -133,6 +141,8 @@ household_private/
 # ...except the private QF bot (sovereign plane; removed from git in f913aa0).
 # Enforced by scripts/check_private_paths_untracked.sh in CI.
 /mcp_layer/qf_bot/
+# Frozen source snapshots embed mcp_layer/qf_bot (4100 files in the v3.4 tarball); keep only SHA256SUMS.
+docs/evidence/v3_4_frozen/*.tar.gz
 /modelfiles/
 /models/
 /n8n_workflows/
