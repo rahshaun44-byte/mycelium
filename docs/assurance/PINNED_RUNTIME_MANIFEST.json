@@ -4,7 +4,7 @@
     "/home/quant/mycelium/scripts/assurance/qf_a7_live_mutation_guard.py": "2037240c2916ece1a2c56ee4cd43921f25054c6ea12a23272b0c44f854401d2e",
     "/home/quant/mycelium/quantumflex/governance/DEVICE_OWNERSHIP_REGISTER.md": "c05671ce40b4ebb8accd39086a4c4e3abdbb7300a25bff97c6b3806e42152221",
     "/home/quant/mycelium/quantumflex/governance/SOFTWARE_PROVENANCE_POLICY.md": "0985b1252595cb8f2ba4c819a018cd72a5610b09be40b60efbf8b0b4f92f9eba",
-    "/home/quant/mycelium/docs/tailscale_acl_policy.hujson": "21d5415ce6e47d13ef7bbda2a1170dd18bbc85fdc273a10c814ff2859d63bf0d",
+    "/home/quant/mycelium/docs/tailscale_acl_policy.hujson": "bce745aa4fec33b49fa697262428add47a5aa4dcac867a4fbe5c6570189f2015",
 
     "/home/quant/mycelium/sentinel/hardware/tpm_anchor.py": "8cc6cb7fde66c14549040238fbc78eb916e5cfbb84dcb8aad6fa3a754971c3e2",
     "/home/quant/mycelium/sentinel/learning/ledger_checkpoint.py": "bd1e2d018ecbbc9fa6283023c965a671c0e059585335a2aa8744822b8775b0b5",

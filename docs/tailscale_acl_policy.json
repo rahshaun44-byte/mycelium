@@ -82,8 +82,10 @@
       "dst": [
         "g6pro:22",
         "g6pro:9092",
+        "g6pro:11434",
         "tag:g6pro:22",
-        "tag:g6pro:9092"
+        "tag:g6pro:9092",
+        "tag:g6pro:11434"
       ]
     },
     {
@@ -148,7 +150,8 @@
         "pixel:5555",
         "pavilion:22",
         "g6pro:22",
-        "g6pro:9092"
+        "g6pro:9092",
+        "g6pro:11434"
       ],
       "deny": [
         "pixel:22",

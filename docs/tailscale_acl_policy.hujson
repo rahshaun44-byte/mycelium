@@ -79,7 +79,7 @@
 			],
 		},
 
-		// Yoga 7 -> g6pro: Dedicated Kafka KRaft Telemetry Broker & SSH
+		// Yoga 7 -> g6pro: Dedicated Kafka KRaft Telemetry Broker, Ollama, & SSH
 		{
 			"action": "accept",
 			"src": [
@@ -89,8 +89,10 @@
 			"dst": [
 				"g6pro:22",
 				"g6pro:9092",
+				"g6pro:11434",
 				"tag:g6pro:22",
 				"tag:g6pro:9092",
+				"tag:g6pro:11434",
 			],
 		},
 
@@ -163,6 +165,7 @@
 				"pavilion:22",
 				"g6pro:22",
 				"g6pro:9092",
+				"g6pro:11434",
 			],
 			"deny": [
 				"pixel:22",
