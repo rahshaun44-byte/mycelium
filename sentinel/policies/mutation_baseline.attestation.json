@@ -2,12 +2,13 @@
   "$schema": "https://quantumflex.org/schemas/mutation-baseline-attestation-v2.json",
   "attestation_version": "2.0.0",
   "baseline_file": "mutation_baseline.json",
-  "baseline_sha256": "9bbc25aced4c1edeaad147cfa11c83518e72a67d69bbf0330b7faa1cc8003957",
+  "baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
   "engine_file": "scripts/ast_mutation_engine.py",
   "engine_sha256": "b6ee1d71bc11e818cfcc521dae366208b858dc04b860edbbe4543cb37564f6cf",
   "opa_pinned_sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
-  "total_policies": 8,
+  "total_policies": 9,
   "policies": {
+    "antigravity_gate.rego": 7,
     "bootgate.rego": 0,
     "epistemic_admission.rego": 0,
     "gatekeeper_attestation.rego": 0,
@@ -18,15 +19,15 @@
     "reserve_invariant.rego": 39
   },
   "change_record": {
-    "previous_baseline_sha256": "73fe22c313badde2231cca09e5fb63c3e93d6cc6fdf046e23351f0973117b164",
-    "new_baseline_sha256": "9bbc25aced4c1edeaad147cfa11c83518e72a67d69bbf0330b7faa1cc8003957",
-    "reason": "Include qf_ghost_admission.rego (0 survivors, 74/74 killed) and pin both OPA v0.68.0 and v1.2.0 SHA-256 digests",
+    "previous_baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
+    "new_baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
+    "reason": "Add antigravity_gate.rego baseline (7 surviving mutants)",
     "authorized_by": "Rahshaun Chambers (Rocky)",
-    "authorization_timestamp": "2026-11-16T01:03:29.856753+00:00"
+    "authorization_timestamp": "2026-11-19T16:01:23.903798+00:00"
   },
   "signature": {
     "algorithm": "Ed25519",
     "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
-    "signature_hex": "040909cf10d8e26adf7075d5cace7c0c0537c73acc334d4a0964a788f59fa77d62398b25fa53dfe7a8b82548b397f269ac8ebc9b5a207c90c626a2079b990106"
+    "signature_hex": "bd3cebaa65ef0aca4d6295bfc0fa600144ae0e276e68ea9a1c621332678fe26570c8ec2e5f2eb2943f7a4917664a94b760d76ca816c282a2531a2268c597db07"
   }
 }

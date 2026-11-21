@@ -97,10 +97,47 @@ resolved_target := input.target_resource if {
 	is_string(input.arguments.path)
 } else := ""
 
+resolved_jsonrpc_method := input.jsonrpc_method if {
+	is_string(input.jsonrpc_method)
+	trim_space(input.jsonrpc_method) != ""
+} else := "tools/call"
+
+mcp_method_parity_ok if {
+	not is_string(input.mcp_method_header)
+}
+
+mcp_method_parity_ok if {
+	is_string(input.mcp_method_header)
+	trim_space(input.mcp_method_header) == trim_space(resolved_jsonrpc_method)
+}
+
+mcp_name_parity_ok if {
+	not is_string(input.mcp_name_header)
+}
+
+mcp_name_parity_ok if {
+	is_string(input.mcp_name_header)
+	trim_space(input.mcp_name_header) == trim_space(input.tool_name)
+}
+
+tool_hash_parity_ok if {
+	not is_string(input.expected_tool_description_hash)
+}
+
+tool_hash_parity_ok if {
+	is_string(input.expected_tool_description_hash)
+	is_string(input.tool_description_hash)
+	lower(trim_space(input.tool_description_hash)) == lower(trim_space(input.expected_tool_description_hash))
+}
+
 allow if {
 	is_string(input.agent_id)
 	trim_space(input.agent_id) != ""
 	not input.tool_name in forbidden_db_tools
+	mcp_method_parity_ok
+	mcp_name_parity_ok
+	tool_hash_parity_ok
 	zone_allows_tool(input.zone, input.tool_name)
 	resource_allowed(input.zone, input.tool_name, resolved_target)
 }
+
