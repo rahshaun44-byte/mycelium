@@ -2,8 +2,8 @@
   "system": "QuantumFlex",
   "ceremony": "QF-PRODUCTION-01",
   "environment": "production",
-  "timestamp_utc": "2026-11-20T23:26:09.966004+00:00",
-  "git_commit": "033306e8bfb5377df6ffb8e98c3c7501d31aa6e1",
+  "timestamp_utc": "2026-11-21T23:40:20.564261+00:00",
+  "git_commit": "0092a623f7909da6cfa1ee96782b0ef7f53874b1",
   "identity_layer": "VERIFIED",
   "epistemic_layer": "VERIFIED",
   "constitutional_gate": "VERIFIED",
@@ -13,7 +13,7 @@
   "financial_authorization": "SEPARATELY_AUTHORIZED",
   "track_0_reserve_gate": "CLOSED_VERIFIED_LIQUID_RESERVES",
   "emergency_shutdown_active": false,
-  "production_signature": "ANyOvBJFKDTNCape24kM8IpGQZura42/xIjdhjsRilCjC5fCwYDMUKguaynDyhH8cx/JRAxojxcZm0o73vFIAg==",
+  "production_signature": "galwIbwrrwBSQXje89jwCLoJEuA6cgkVpZnHswx/N/mpTpZoibZpeEkKwAqdzUjYCzD87UX8fzuc8eCh3C0/CQ==",
   "sealed": true,
   "gate_dispositions": [
     {
@@ -77,7 +77,7 @@
       "phase": 3,
       "disposition": "UNSIGNED_XFF_FALLBACK_ELIMINATED",
       "verified": true,
-      "evidence": "resolve_request_device_id() has no transport fallback; tests/test_qf_bot_operation_requires_signature.py: 35 passed in 0.33s (bot_server.py sha256=bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3)"
+      "evidence": "resolve_request_device_id() has no transport fallback; tests/test_qf_bot_operation_requires_signature.py: 35 passed in 0.24s (bot_server.py sha256=bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3)"
     },
     {
       "gate_id": "OPA_WASM_POLICIES",
@@ -124,6 +124,6 @@
       "artifacts/qf_admission_receipt_v1.json": "95dbd695df77a0908ff807b26c95f8a8d197207725c267b8b166e53eefd88cc7"
     }
   },
-  "sealed_at_utc": "2026-11-20T23:26:09.969580+00:00",
+  "sealed_at_utc": "2026-11-21T23:40:20.566343+00:00",
   "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
 }
