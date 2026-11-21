@@ -1,7 +1,7 @@
 {
   "$schema": "https://quantumflex.io/schemas/rfc6962-proof-v1.json",
   "proof_version": "qf-rfc6962-proof-v1",
-  "created_at_utc": "2026-11-15T20:46:20.518169+00:00",
+  "created_at_utc": "2026-11-20T23:26:09.966004+00:00",
   "target_artifact": {
     "relative_path": "artifacts/qf_admission_receipt_v1.json",
     "byte_length": 2189,
@@ -12,7 +12,7 @@
   "merkle_verification": {
     "tree_size": 23,
     "leaf_index": 22,
-    "merkle_root": "f8a6f8adc192038239302d3531d9364ce7ea5ee36d82eb638c6ee193c50627d9",
+    "merkle_root": "349f4c554841a07ad9b0f83dadc741b1b0273239753054d14633e6740477b903",
     "domain_separation": {
       "leaf_prefix": "0x00",
       "node_prefix": "0x01",
@@ -29,15 +29,15 @@
       },
       {
         "position": "left",
-        "hash": "a14c5d542eb88ccf96373188a22649ee2fd64c49db5e6bc1b9bb7b6b6857a841"
+        "hash": "3ef790e12a370b4d89445e46d9bfa71e853451314faef869a403732b2834a7da"
       },
       {
         "position": "right",
-        "hash": "09ff483a18ab82db8f34ed4395c5c8a33c84e29ac3268e4d8dbea16a41d145ab"
+        "hash": "9765931fee24b61dce74d2d0c6dcfb19a82732dfd26fca30ce2d91351ceb6c61"
       },
       {
         "position": "left",
-        "hash": "330a6ba8d861b00f12572689944fe74afbd4181b9e6f76f391c7ded47e0c6743"
+        "hash": "6109d33cdfb1af62fe330d1b9c44d698bf2dc2eec1bed88f26017121f63383af"
       }
     ]
   },
@@ -45,9 +45,9 @@
     "system": "QuantumFlex",
     "ceremony": "QF-PRODUCTION-01",
     "environment": "production",
-    "git_commit": "3f639012021d2168d6f9561ceb0c5793aa2ead6a",
+    "git_commit": "033306e8bfb5377df6ffb8e98c3c7501d31aa6e1",
     "sealed": true,
-    "production_signature": "05j/KY35aJ5upRc9u0zNH0RJTSDE69IxvGuBSI0EiTisIOWRLmaJBVukCVUYWCNKalilVQ7b+/Z/E/PxwQv/Dg==",
+    "production_signature": "ANyOvBJFKDTNCape24kM8IpGQZura42/xIjdhjsRilCjC5fCwYDMUKguaynDyhH8cx/JRAxojxcZm0o73vFIAg==",
     "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
   },
   "zero_dependency_verification_cli": "tools/standalone_merkle_verifier.sh artifacts/qf_admission_receipt_v1.json artifacts/qf_admission_receipt_v1.json.qfproof.json"

@@ -2,8 +2,8 @@
   "system": "QuantumFlex",
   "ceremony": "QF-PRODUCTION-01",
   "environment": "production",
-  "timestamp_utc": "2026-11-15T20:46:20.518169+00:00",
-  "git_commit": "3f639012021d2168d6f9561ceb0c5793aa2ead6a",
+  "timestamp_utc": "2026-11-20T23:26:09.966004+00:00",
+  "git_commit": "033306e8bfb5377df6ffb8e98c3c7501d31aa6e1",
   "identity_layer": "VERIFIED",
   "epistemic_layer": "VERIFIED",
   "constitutional_gate": "VERIFIED",
@@ -13,7 +13,7 @@
   "financial_authorization": "SEPARATELY_AUTHORIZED",
   "track_0_reserve_gate": "CLOSED_VERIFIED_LIQUID_RESERVES",
   "emergency_shutdown_active": false,
-  "production_signature": "05j/KY35aJ5upRc9u0zNH0RJTSDE69IxvGuBSI0EiTisIOWRLmaJBVukCVUYWCNKalilVQ7b+/Z/E/PxwQv/Dg==",
+  "production_signature": "ANyOvBJFKDTNCape24kM8IpGQZura42/xIjdhjsRilCjC5fCwYDMUKguaynDyhH8cx/JRAxojxcZm0o73vFIAg==",
   "sealed": true,
   "gate_dispositions": [
     {
@@ -63,7 +63,7 @@
       "phase": 3,
       "disposition": "VERIFIED_ENROLLED_HARDWARE_ROOT",
       "verified": true,
-      "evidence": "pixel-11-pro.pem sha256=730c9697ee02b8bc..."
+      "evidence": "pixel-11-pro.pem sha256=b3a2f18f97344b35..."
     },
     {
       "gate_id": "OFFLINE_PRIVACY",
@@ -77,7 +77,7 @@
       "phase": 3,
       "disposition": "UNSIGNED_XFF_FALLBACK_ELIMINATED",
       "verified": true,
-      "evidence": "bot_server.get_request_authority(require_signature=True) rejects unsigned X-Forwarded-For/IP claims with HTTP 403."
+      "evidence": "resolve_request_device_id() has no transport fallback; tests/test_qf_bot_operation_requires_signature.py: 35 passed in 0.33s (bot_server.py sha256=bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3)"
     },
     {
       "gate_id": "OPA_WASM_POLICIES",
@@ -97,7 +97,7 @@
   "artifact_inventory": {
     "artifact_count": 23,
     "expected_count": 23,
-    "merkle_root_sha256": "f8a6f8adc192038239302d3531d9364ce7ea5ee36d82eb638c6ee193c50627d9",
+    "merkle_root_sha256": "349f4c554841a07ad9b0f83dadc741b1b0273239753054d14633e6740477b903",
     "artifacts": {
       "modelfiles/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
       "models/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
@@ -114,16 +114,16 @@
       "sentinel/policies/gatekeeper_attestation.rego": "9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48",
       "sentinel/policies/legal_governance.rego": "705c56f6c076968f066c625cc5e16e145d1fcdc4fdd61f62cb83c96cc23973d6",
       "sentinel/policies/membrane_health.rego": "e2e45401b3937bf63a195343ca792f4f4550684c53f78e6aff0f8b367d79d4fe",
-      "mcp_layer/qf_bot/bot_server.py": "20ca7aea121d457686f5417af9465016fdff639cbdd33c067e0f6ad4d4e9eac8",
-      "mcp_layer/qf_bot/device_auth.py": "35d39f83123c762e62f5a2594af2d48bb0472251683580f5cbdc5672b7b6d808",
+      "mcp_layer/qf_bot/bot_server.py": "bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3",
+      "mcp_layer/qf_bot/device_auth.py": "84a2e7af2593bec6c74fe3d75e184298bf6b4a3d9701feb77aed163cc875aa77",
       "mobile/qflex_cli.py": "f94e51e32840b0720d5d96a478d183d79609b24f9232730e9a8f2c58207de9f8",
-      "api_node/main.py": "198f435cc26eb10fcb8f5909933530e1e9b126184f0cfb2732c693d91d6fdace",
+      "api_node/main.py": "77976d7a3bb9af0a4acf7605be01e66b7fef4ee1fec6df2fb772ab5e9805a38a",
       "scripts/reconcile_track0_reserves.py": "97105d7dbe8006071d2430514df5c620b7891fb21bf409fa6a3474850c8fd5ad",
       "scripts/prepare_qf_a5_ceremony.py": "fe74c67e1f2e7672ab11059d45105d9cf89e0ae975e8d2ef302d4951c435c637",
       "scripts/quantumflex_production_gate.py": "0eee4d94fc79b19f51db0914dbc0b0bae9b4e7ebec1d5cbf89ce46df84c38b35",
       "artifacts/qf_admission_receipt_v1.json": "95dbd695df77a0908ff807b26c95f8a8d197207725c267b8b166e53eefd88cc7"
     }
   },
-  "sealed_at_utc": "2026-11-15T20:46:20.521343+00:00",
+  "sealed_at_utc": "2026-11-20T23:26:09.969580+00:00",
   "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
 }
