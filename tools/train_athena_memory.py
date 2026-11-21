@@ -114,10 +114,44 @@ def train_and_index_knowledge():
     print("  INGESTING MANDATED SCIENTIFIC KNOWLEDGE DOMAINS...")
     print("=" * 68)
 
-    from sentinel.intelligence.scientific_engine import AthenaScientificEngine
+    from sentinel.intelligence.scientific_engine import (
+        AthenaScientificEngine,
+        DOMAINS_DIR,
+        MANDATED_DOMAINS,
+        chunk_markdown_document,
+    )
+    import hashlib
     sci_engine = AthenaScientificEngine(store)
     sci_summary = sci_engine.ingest_scientific_domains(force_refresh=False)
-    print(f"  [+] Scientific Ingestion Complete: {sci_summary['total_chunks_ingested']} chunks across {sci_summary['domains_processed']} domains.")
+    mandated_files = {meta["file"] for meta in MANDATED_DOMAINS.values()}
+    extra_domains = 0
+    extra_chunks = 0
+    for dom_file in sorted(DOMAINS_DIR.glob("*.md")):
+        if dom_file.name in mandated_files:
+            continue
+        source_tag = f"scientific_domains/{dom_file.name}"
+        store.delete_by_source(source_tag)
+        content = dom_file.read_text(encoding="utf-8", errors="ignore")
+        chunks = chunk_markdown_document(content)
+        doc_sha = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        for idx, chunk in enumerate(chunks):
+            chunk_sha = hashlib.sha256(chunk.encode("utf-8")).hexdigest()
+            if store.add_document(
+                content=chunk,
+                source=source_tag,
+                metadata={
+                    "domain": dom_file.stem,
+                    "file_name": dom_file.name,
+                    "chunk_index": idx,
+                    "chunk_sha256": chunk_sha,
+                    "doc_sha256": doc_sha,
+                    "access_role": "scientific_unrestricted",
+                    "ingested_at": datetime.now().isoformat(),
+                },
+            ):
+                extra_chunks += 1
+        extra_domains += 1
+    print(f"  [+] Scientific Ingestion Complete: {sci_summary['total_chunks_ingested'] + extra_chunks} chunks across {sci_summary['domains_processed'] + extra_domains} domains.")
 
     total_all = store.count()
     print("\n" + "=" * 68)

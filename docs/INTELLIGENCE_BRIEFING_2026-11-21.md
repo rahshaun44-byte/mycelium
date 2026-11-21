@@ -101,7 +101,7 @@ All primary engineering milestones were achieved ahead of the projected November
 
 ### 3.5 Mobile Command Bridge (Untether)
 - **Daemon:** Systemd user unit `untether.service` active and persistent on `qfx-yoga`.
-- **Security:** Locked to Telegram User ID `8937200275` (`allow_any_user = false`).
+- **Security:** Locked to single operator Telegram User ID (`allowed_user_ids = [<OPERATOR_UID>]`, `allow_any_user = false`).
 - **Token Security:** Bot token rotated via BotFather, sealed with mode `0600` in `~/.untether/untether.toml`.
 - **Performance:** `[preamble] enabled = false` applied to strip mobile instruction overhead.
 - **Verification:** Successfully executed `/ping`, `/health`, and live query execution end-to-end to Telegram.

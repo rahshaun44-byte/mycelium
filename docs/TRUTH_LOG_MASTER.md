@@ -1103,7 +1103,7 @@ Authoritative update from Chief Architect Rocky:
   - Systemd user unit: `~/.config/systemd/user/untether.service` (active, enabled on boot).
   - Config: `~/.untether/untether.toml` (mode `0600`).
   - Engine: Defaulted to local `opencode` with working directory `/home/quant/mycelium`.
-  - Security Whitelist: `allowed_user_ids = [8937200275]`, `allow_any_user = false` (unauthorized senders silently dropped).
+  - Security Whitelist: `allowed_user_ids = [<OPERATOR_UID>]`, `allow_any_user = false` (unauthorized senders silently dropped).
   - Performance Tuning: `[preamble] enabled = false` to eliminate cold token ingestion delays.
   - Token Rotation: Bot token rotated via BotFather and sealed locally.
 - **Verification**: Dispatched `/ping`, `/health`, and live query execution end-to-end with zero third-party cloud token leakage.
