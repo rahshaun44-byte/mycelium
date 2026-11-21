@@ -125,3 +125,32 @@ table. 39 batches out of 660 rows since 2026-11-01, including 22:15 UTC on 2026-
 - [ ] qf-bot takes 90 s to stop (open `/api/stream`). Shut the stream down gracefully or lower `TimeoutStopSec`.
 - [ ] `src/legal_governance.py:175` treats an unparseable `expires_at` as not expired. Treat it as expired instead.
 - [ ] `qfx-pavilion` is AUTHORIZED with no expiry and is online. Revocation awaits an operator decision.
+
+## 6. Offline-verifiable signed requests (QF-ALIGN-01 Stage 3)
+
+QF-ALIGN-01 linked Stages 1, 2 and 4 by one digest (branch `exp/qf-align-01`, bundle
+`docs/evidence/qf_align_01/`). Stage 3 is pending because qf-bot verifies the Pixel's StrongBox
+signature and then discards the material that proves it: `qf_governance_audit` records only that a
+device authenticated for an operation.
+
+- [ ] For each verified signed request, persist the device id, method, path and query, timestamp,
+      nonce, body SHA-256 and the base64 DER signature, append-only, next to the audit row
+- [ ] Never persist request bodies wholesale; the body hash is enough
+- [ ] Add an offline verifier that rebuilds `canonical_message()` from the stored fields and checks
+      the signature against the pinned `<device_id>.pem`, with no running service
+- [ ] Add one side-effect-free signed route (for example `POST /api/v1/attest` storing only the above)
+      so the cockpit can sign a digest without mutating anything
+- [ ] Then rerun QF-ALIGN-01 Stage 3: the cockpit signs a body carrying D, and the verifier checks the
+      stored signature and that sha256(body) covers D
+
+## 7. Android signing credentials
+
+The release keystore passwords are in plain text in `quantumflex-mobile-sentinel/app/build.gradle`
+(since 2026-11-07) and were pushed to `origin` on `feature/sentinel-hardware-ai-v0.4.0` and
+`settler-hardening-01`. The keystore file itself is not tracked.
+
+- [ ] Move `storePassword` / `keyPassword` out of tracked files (`local.properties` or environment)
+- [ ] Rotate both passwords (`keytool -storepasswd`, `keytool -keypasswd`); the signing key itself
+      can stay, since the keystore file never left the host
+- [ ] Decide whether to rewrite history on the affected branches, and review who has repo access
+- [ ] Keep signing credentials out of every evidence bundle
