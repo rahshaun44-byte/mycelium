@@ -63,8 +63,56 @@ except ValueError as e:
     logger.warning("Invalid QF_TELEMETRY_INTERVAL (%s). Defaulting to 15s.", e)
     POLL_INTERVAL = 15
 
+COMPRESSION_ENV = os.getenv("QF_KAFKA_COMPRESSION", "none").strip().lower()
+try:
+    LINGER_MS = max(0, int(os.getenv("QF_KAFKA_LINGER_MS", "50")))
+except ValueError:
+    LINGER_MS = 50
+try:
+    BATCH_SIZE = max(1024, int(os.getenv("QF_KAFKA_BATCH_SIZE", "16384")))
+except ValueError:
+    BATCH_SIZE = 16384
+
 # Unique session identifier across process lifecycles
 PRODUCER_SESSION_ID = str(uuid.uuid4())
+
+
+def _resolve_compression_type(requested: str) -> str | None:
+    """Validate and resolve Kafka producer compression_type with codec availability check."""
+    norm = (requested or "none").strip().lower()
+    if norm in ("", "none", "null"):
+        return None
+    allowed = {"gzip", "snappy", "lz4", "zstd"}
+    if norm not in allowed:
+        logger.warning("Unsupported QF_KAFKA_COMPRESSION=%r; defaulting to uncompressed.", requested)
+        return None
+    codec_modules = {"lz4": "lz4.frame", "zstd": "zstandard", "snappy": "snappy"}
+    mod_name = codec_modules.get(norm)
+    if mod_name:
+        try:
+            __import__(mod_name)
+        except ImportError:
+            logger.warning(
+                "Compression codec '%s' (%s) not installed; falling back to uncompressed.",
+                norm,
+                mod_name,
+            )
+            return None
+    return norm
+
+
+def _build_producer() -> "KafkaProducer":
+    """Construct a KafkaProducer with configured compression and batching."""
+    compression_type = _resolve_compression_type(COMPRESSION_ENV)
+    return KafkaProducer(
+        bootstrap_servers=[BROKER_HOST],
+        value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+        compression_type=compression_type,
+        linger_ms=LINGER_MS,
+        batch_size=BATCH_SIZE,
+        request_timeout_ms=1500,
+        retries=1,
+    )
 
 def get_system_vitals():
     vitals = {
@@ -130,8 +178,65 @@ def _spool_locally(payload: dict):
         SPOOL_DIR.mkdir(parents=True, exist_ok=True)
         with open(SPOOL_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(payload) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
     except Exception as err:
         logger.error("Failed to write to local spool file: %s", err)
+
+
+def replay_spool(
+    producer,
+    topic: str = TOPIC_NAME,
+    spool_file: Path = SPOOL_FILE,
+    seen_event_ids: set[str] | None = None,
+) -> tuple[int, int]:
+    """
+    Replay spooled JSONL telemetry events to Kafka in order, deduplicating by event_id.
+    Returns (replayed_count, duplicate_skipped_count). Preserves unsent lines on failure.
+    """
+    if producer is None or not spool_file.exists():
+        return (0, 0)
+
+    lines = spool_file.read_text(encoding="utf-8").splitlines()
+    if not lines:
+        return (0, 0)
+
+    seen = seen_event_ids if seen_event_ids is not None else set()
+    replayed = 0
+    duplicates = 0
+    remaining: list[str] = []
+
+    for idx, raw in enumerate(lines):
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        try:
+            payload = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        event_id = str(payload.get("event_id", ""))
+        if event_id and event_id in seen:
+            duplicates += 1
+            continue
+        try:
+            fut = producer.send(topic, payload)
+            fut.get(timeout=3)
+            if event_id:
+                seen.add(event_id)
+            replayed += 1
+        except Exception as exc:
+            logger.warning("Spool replay interrupted at index %d (%s); preserving remaining %d events.", idx, exc, len(lines) - idx)
+            remaining = lines[idx:]
+            break
+
+    tmp_path = spool_file.with_suffix(".tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        if remaining:
+            f.write("\n".join(remaining) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, spool_file)
+    return (replayed, duplicates)
 
 def main():
     if not KAFKA_AVAILABLE:
@@ -139,17 +244,23 @@ def main():
         sys.exit(1)
 
     logger.info("Starting Quantum Flex Telemetry Forwarder (Session: %s)...", PRODUCER_SESSION_ID)
-    logger.info("Configured Broker: %s | Topic: %s | Interval: %ds", BROKER_HOST, TOPIC_NAME, POLL_INTERVAL)
+    logger.info(
+        "Configured Broker: %s | Topic: %s | Interval: %ds | Compression: %s (linger=%dms)",
+        BROKER_HOST,
+        TOPIC_NAME,
+        POLL_INTERVAL,
+        _resolve_compression_type(COMPRESSION_ENV) or "none",
+        LINGER_MS,
+    )
 
     producer = None
+    seen_event_ids: set[str] = set()
     try:
-        producer = KafkaProducer(
-            bootstrap_servers=[BROKER_HOST],
-            value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-            request_timeout_ms=1500,
-            retries=1
-        )
+        producer = _build_producer()
         logger.info("Successfully connected to Kafka broker %s", BROKER_HOST)
+        replayed, dupes = replay_spool(producer, TOPIC_NAME, SPOOL_FILE, seen_event_ids)
+        if replayed or dupes:
+            logger.info("Replayed %d spooled events (%d duplicates skipped).", replayed, dupes)
     except Exception as e:
         logger.warning(
             "Kafka broker (%s) unreachable (%s). Initializing local Yoga spooling -> %s",
@@ -215,12 +326,7 @@ def main():
                 # Periodically probe broker every 20 pulses (~5m) to see if Kafka was started
                 if sequence_id % 20 == 0:
                     try:
-                        producer = KafkaProducer(
-                            bootstrap_servers=[BROKER_HOST],
-                            value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-                            request_timeout_ms=1500,
-                            retries=1
-                        )
+                        producer = _build_producer()
                         logger.info("Kafka broker %s reconnected. Resuming live stream.", BROKER_HOST)
                     except Exception:
                         pass
