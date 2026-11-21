@@ -62,7 +62,7 @@ async def test_swe_pipeline_happy_path(tmp_path, mock_tx_manager):
 
     mock_router = MagicMock()
 
-    async def mock_dispatch(agent_id, prompt, priority, requested_model, system_prompt=None, timeout_sec=None):
+    async def mock_dispatch(agent_id, prompt, priority, requested_model, system_prompt=None, timeout_sec=None, options=None):
         if "planner" in agent_id:
             resp = "Specification: Create a fast token bucket limiter."
         elif "qwen_test" in agent_id:
@@ -131,7 +131,7 @@ async def test_swe_pipeline_rework_loop_recovers(tmp_path, mock_tx_manager):
 
     mock_router = MagicMock()
 
-    async def mock_dispatch(agent_id, prompt, priority, requested_model, system_prompt=None, timeout_sec=None):
+    async def mock_dispatch(agent_id, prompt, priority, requested_model, system_prompt=None, timeout_sec=None, options=None):
         resp = (
             "def test_token_bucket(): assert True"
             if "qwen_test" in agent_id

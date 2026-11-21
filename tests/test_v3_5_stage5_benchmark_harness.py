@@ -181,7 +181,7 @@ class FakeRouter:
     async def _noop(self) -> None:
         return None
 
-    async def dispatch_inference(self, agent_id, prompt, priority=None, requested_model=None, system_prompt=None, timeout_sec=None):
+    async def dispatch_inference(self, agent_id, prompt, priority=None, requested_model=None, system_prompt=None, timeout_sec=None, options=None):
         model = requested_model or "qwen2.5-coder:7b"
         return InferenceResult(
             status="OK",

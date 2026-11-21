@@ -43,6 +43,7 @@ from mcp_layer.providers.base import GenerationResult, ProviderConfigError, Prov
 from mcp_layer.providers.independent_verifier import IndependentVerificationAgent
 from mcp_layer.providers.ollama_provider import OllamaProvider
 from mcp_layer.providers.oracle_auditor import OracleAuditor, OracleAuditResult, OracleVerdict
+from mcp_layer.providers import sampling_policy
 from mcp_layer.providers.provider_registry import ProviderRegistry
 from mcp_layer.providers.qa_test_architect import QATestArchitect
 from mcp_layer.reference_oracle import ReferenceOracle, reference_oracle
@@ -127,6 +128,13 @@ class SWEPipelineReport:
     independent_verification: Optional[Dict[str, Any]] = None
     recovery_diagnostics: List[Dict[str, Any]] = field(default_factory=list)
     qa_before_developer: bool = True
+    # v3.6.6: rework attempts whose repair returned the prior draft byte for byte.
+    duplicate_repair_attempts: List[int] = field(default_factory=list)
+
+    @property
+    def distinct_rework_attempts(self) -> int:
+        """Rework attempts that actually produced a new draft (duplicates use budget, add nothing)."""
+        return max(0, self.rework_attempts - len(self.duplicate_repair_attempts))
 
     @property
     def fully_certified(self) -> bool:
@@ -381,10 +389,14 @@ class AutonomousSWEPipeline:
         )
 
         if has_impl_traceback or has_assertion_fail or has_runtime_exc:
+            # v3.6.5: the deepest frame in the implementation file itself. The old unanchored
+            # search for "merkle_tree.py:N:" matched inside "tests/test_merkle_tree.py:N:" (pytest
+            # prints the test frame first), so every diagnosed "implementation" line before
+            # v3.6.5 was the failing test's line.
             line_num = None
-            m_line = re.search(rf"{re.escape(target_file_name)}:(\d+):", combined)
-            if m_line:
-                line_num = int(m_line.group(1))
+            impl_frames = re.findall(rf"(?<![\w.\-]){re.escape(target_file_name)}:(\d+):", combined)
+            if impl_frames:
+                line_num = int(impl_frames[-1])
 
             evidence = "Assertion failure or exception encountered during test execution"
             if has_impl_traceback:
@@ -633,6 +645,8 @@ class AutonomousSWEPipeline:
             tracker.record_stage("ingress", directive, actor="user")
         if redaction_state is None:
             redaction_state = {"count": 0}
+        # v3.6.5: the Developer's seed is unique per (run, attempt); judges keep the fixed seed.
+        sampling_run_index = sampling_policy.run_index_from_task_id(clean_task_id)
 
         # Step 0: Enforce Provider Fabric invariants (I1 local verification, I2 independent auditor)
         self.provider_registry.assert_valid()
@@ -658,7 +672,54 @@ class AutonomousSWEPipeline:
                 tel_state["fallbacks_used"].append(
                     {"role": role.value, "model": res.model, "reason": res.fallback_reason}
                 )
-            tel_state["role_calls"].append(res.telemetry())
+            call = res.telemetry()
+            if (res.details or {}).get("sampling_options"):
+                call["sampling_options"] = res.details["sampling_options"]
+            tel_state["role_calls"].append(call)
+
+        # v3.6.5 draft recorder (opt-in via QF_SWE_DRAFT_DIR; never for PHI): every Developer
+        # draft and every public-test result, so rework diversity can be measured afterwards.
+        draft_root = os.environ.get("QF_SWE_DRAFT_DIR", "").strip()
+        draft_dir: Optional[Path] = Path(draft_root) / clean_task_id if draft_root else None
+        saved_test_digest: Dict[str, Optional[str]] = {"sha": None}
+
+        def _drafts_enabled() -> bool:
+            return draft_dir is not None and tracker.classification != DataClassification.PHI
+
+        def _draft_event(event: Dict[str, Any]) -> None:
+            draft_dir.mkdir(parents=True, exist_ok=True)
+            with open(draft_dir / "attempts.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"ts": time.time(), **event}, sort_keys=True) + "\n")
+
+        def _save_draft(attempt: int, kind: str, code: str, res: GenerationResult) -> None:
+            if not _drafts_enabled():
+                return
+            name = f"attempt_{attempt}_{kind}.py"
+            draft_dir.mkdir(parents=True, exist_ok=True)
+            (draft_dir / name).write_text(code, encoding="utf-8")
+            _draft_event({
+                "event": "draft", "attempt": attempt, "kind": kind, "file": name,
+                "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                "model": res.model, "node": res.target_node, "latency_ms": res.latency_ms,
+                "output_tokens": res.output_tokens,
+                "sampling_options": (res.details or {}).get("sampling_options"),
+            })
+
+        def _save_test_result(attempt: int, test_code: str, run: Dict[str, Any]) -> None:
+            if not _drafts_enabled():
+                return
+            sha = hashlib.sha256(test_code.encode("utf-8")).hexdigest()
+            if sha != saved_test_digest["sha"]:
+                draft_dir.mkdir(parents=True, exist_ok=True)
+                (draft_dir / f"public_tests_at_attempt_{attempt}.py").write_text(test_code, encoding="utf-8")
+                saved_test_digest["sha"] = sha
+            out = f"{run.get('stdout', '')}\n{run.get('stderr', '')}"
+            _draft_event({
+                "event": "public_tests", "attempt": attempt, "status": run.get("status"),
+                "exit_code": run.get("exit_code"), "tests_sha256": sha,
+                "failure_signature": [list(x) for x in sampling_policy.failure_signature(out)],
+                "output_tail": out[-3000:],
+            })
 
         # Step 0.5: Resolve component name if not explicitly provided
         module_name = Path(target_file_rel).stem
@@ -752,8 +813,11 @@ class AutonomousSWEPipeline:
                 return import_stmt + "\n".join(lines).strip()
             return cleaned
 
-        async def _run_developer_phase() -> Tuple[str, str, str]:
-            logger.info("[SWE-PIPELINE] Developer generating initial implementation for %s...", component_name)
+        async def _run_developer_phase(attempt: int = 0, extra_guidance: str = "") -> Tuple[str, str, str]:
+            if attempt == 0:
+                logger.info("[SWE-PIPELINE] Developer generating initial implementation for %s...", component_name)
+            else:
+                logger.info("[SWE-PIPELINE] Developer regenerating %s from scratch (attempt %d)...", component_name, attempt)
             methods_summary = "\n".join(
                 f"- `{m.signature}`" + (f" ({m.notes})" if m.notes else "")
                 for m in spec_contract.methods
@@ -780,17 +844,22 @@ class AutonomousSWEPipeline:
                 f"- Do NOT include tests in this file.\n"
                 f"- Output ONLY Python code within a ```python block."
             )
+            if extra_guidance:
+                code_prompt = f"{extra_guidance}\n\n{code_prompt}"
             code_res = await self.provider_registry.generate_for_role(
                 ProviderRole.DEVELOPER,
                 prompt=code_prompt,
+                temperature=sampling_policy.developer_temperature(attempt),
+                seed=sampling_policy.developer_seed(sampling_run_index, attempt),
                 timeout_sec=self.default_timeout_sec,
                 task_id=clean_task_id,
-                agent_id=f"{clean_task_id}::qwen_dev",
+                agent_id=f"{clean_task_id}::qwen_dev" if attempt == 0 else f"{clean_task_id}::clean_slate_{attempt}",
                 classification_context=tracker,
             )
             _track(ProviderRole.DEVELOPER, code_res)
             code_out = self._clean_code_snippet(code_res.text)
             tracker.record_stage("generated_code", code_out, actor="developer")
+            _save_draft(attempt, "initial" if attempt == 0 else "clean_slate", code_out, code_res)
             return code_out, code_res.model, (code_res.target_node or code_res.provider)
 
         async def _run_qa_and_gate_a_phase(
@@ -805,6 +874,8 @@ class AutonomousSWEPipeline:
                 )
             test_res = await self.provider_registry.generate_for_role(
                 ProviderRole.QA_GENERATOR,
+                temperature=sampling_policy.JUDGE_TEMPERATURE,
+                seed=sampling_policy.judge_seed(),
                 prompt=base_test_prompt,
                 timeout_sec=self.default_timeout_sec,
                 task_id=clean_task_id,
@@ -853,6 +924,8 @@ class AutonomousSWEPipeline:
                 )
                 regen_res = await self.provider_registry.generate_for_role(
                     ProviderRole.QA_GENERATOR,
+                    temperature=sampling_policy.JUDGE_TEMPERATURE,
+                    seed=sampling_policy.judge_seed(),
                     prompt=regen_prompt,
                     timeout_sec=self.default_timeout_sec,
                     task_id=clean_task_id,
@@ -1002,6 +1075,8 @@ class AutonomousSWEPipeline:
                 )
                 oracle_repair_res = await self.provider_registry.generate_for_role(
                     ProviderRole.QA_GENERATOR,
+                    temperature=sampling_policy.JUDGE_TEMPERATURE,
+                    seed=sampling_policy.judge_seed(),
                     prompt=oracle_prompt,
                     timeout_sec=self.default_timeout_sec,
                     task_id=clean_task_id,
@@ -1142,6 +1217,9 @@ class AutonomousSWEPipeline:
         tests_passed = False
         rework_count = 0
         last_test_output = ""
+        prev_fail_sig: Optional[Tuple[Tuple[str, str], ...]] = None
+        clean_slate_attempts: List[int] = []
+        duplicate_repairs: List[int] = []
 
         default_cmd = [
             "/home/quant/mycelium/venv/bin/python3", "-m", "pytest", str(test_file_path.relative_to(wt_path))
@@ -1155,6 +1233,7 @@ class AutonomousSWEPipeline:
             test_run = self.tx_manager.run_isolated_tests(task_id=clean_task_id, test_command=cmd, timeout_sec=20)
             t_test_dt = round((time.monotonic() - t_test_0) * 1000.0, 2)
             last_test_output = f"{test_run.get('stdout', '')}\n{test_run.get('stderr', '')}".strip()
+            _save_test_result(rework_count, current_test, test_run)
             if tracker.classification == DataClassification.PHI:
                 self.retention_controller.cleanup_worktree_caches(wt_path)
 
@@ -1196,7 +1275,11 @@ class AutonomousSWEPipeline:
                 diag.failing_file, diag.failing_line
             )
 
+            # Stuck-draft signal: the same public tests failing with the same exception types.
+            # A code line number moves with every edit, so it cannot detect a repeat on its own.
+            cur_fail_sig = sampling_policy.failure_signature(last_test_output)
             if diag.classification in (FailureClassification.TEST_DEFECT, FailureClassification.DEPENDENCY_ERROR):
+                prev_fail_sig = None
                 repair_prompt = (
                     f"You are a QA automation engineer fixing a pytest unit test file that failed.\n"
                     f"Diagnostic Classification: {diag.classification.value}\n"
@@ -1215,6 +1298,8 @@ class AutonomousSWEPipeline:
                 )
                 repair_res = await self.provider_registry.generate_for_role(
                     ProviderRole.QA_GENERATOR,
+                    temperature=sampling_policy.JUDGE_TEMPERATURE,
+                    seed=sampling_policy.judge_seed(),
                     prompt=repair_prompt,
                     timeout_sec=180.0,
                     task_id=clean_task_id,
@@ -1229,7 +1314,43 @@ class AutonomousSWEPipeline:
                     current_test = candidate_test
                     tracker.record_stage("test_fixture", current_test, actor="qa_generator")
                 test_file_path.write_text(current_test, encoding="utf-8")
+            elif sampling_policy.is_repeated_failure(prev_fail_sig, cur_fail_sig):
+                # v3.6.5 clean-slate rework: the draft is stuck (the same tests failed the same
+                # way twice in a row), so patching it again would reproduce it. Drop it and
+                # regenerate from the directive alone, told to take a different approach.
+                repeated = sampling_policy.describe_signature(cur_fail_sig)
+                logger.info(
+                    "[SWE-PIPELINE] Rework %d: CLEAN-SLATE regeneration (repeated failure: %s; last raise at %s:%s)",
+                    rework_count, repeated, diag.failing_file, diag.failing_line,
+                )
+                clean_slate_attempts.append(rework_count)
+                recovery_diagnostics.append({
+                    "attempt": rework_count,
+                    "strategy": "CLEAN_SLATE",
+                    "repeated_failure": repeated,
+                    "last_raise_location": f"{diag.failing_file}:{diag.failing_line}",
+                })
+                safe_pub_tests, r_pub = self._sanitize_if_phi(current_test, tracker.classification)
+                safe_tb, r_tb = self._sanitize_if_phi(
+                    (diag.traceback_snippet or last_test_output or diag.evidence or "")[:1500],
+                    tracker.classification,
+                )
+                redaction_state["count"] += r_pub + r_tb
+                repair_prompt = (
+                    f"CLEAN-SLATE REWRITE: earlier drafts of {component_name} kept failing the same way "
+                    f"({repeated}) and patching them did not help. Discard that "
+                    f"approach entirely. Write a NEW implementation from scratch, using a different internal "
+                    f"data structure or algorithm, that satisfies the directive and these public tests.\n"
+                    f"Last failure (excerpt):\n{safe_tb}\n\n"
+                    f"PUBLIC TESTS THAT MUST PASS:\n```python\n{safe_pub_tests}\n```"
+                )
+                current_code, dev_model, dev_node = await _run_developer_phase(
+                    attempt=rework_count, extra_guidance=repair_prompt
+                )
+                target_file_path.write_text(current_code, encoding="utf-8")
+                prev_fail_sig = None  # a fresh draft starts a fresh comparison
             else:
+                prev_fail_sig = cur_fail_sig
                 timeout_note = ""
                 if diag.classification == FailureClassification.TIMEOUT_OR_HANG:
                     timeout_note = "CRITICAL: The previous implementation caused an infinite loop, unbounded recursion, or hang. Ensure all loops have terminating conditions!\n"
@@ -1254,6 +1375,8 @@ class AutonomousSWEPipeline:
                 repair_res = await self.provider_registry.generate_for_role(
                     ProviderRole.DEVELOPER,
                     prompt=repair_prompt,
+                    temperature=sampling_policy.developer_temperature(rework_count),
+                    seed=sampling_policy.developer_seed(sampling_run_index, rework_count),
                     timeout_sec=180.0,
                     task_id=clean_task_id,
                     agent_id=f"{clean_task_id}::code_repair_{rework_count}",
@@ -1262,8 +1385,25 @@ class AutonomousSWEPipeline:
                 _track(ProviderRole.DEVELOPER, repair_res)
                 dev_model = repair_res.model
                 dev_node = repair_res.target_node or repair_res.provider
+                prior_sha = hashlib.sha256(current_code.encode("utf-8")).hexdigest()
                 current_code = self._clean_code_snippet(repair_res.text)
+                new_sha = hashlib.sha256(current_code.encode("utf-8")).hexdigest()
                 tracker.record_stage("generated_code", current_code, actor="developer")
+                if new_sha == prior_sha:
+                    # v3.6.6: the repair handed back the draft it was given. It used one attempt of
+                    # budget but is not a distinct recovery attempt.
+                    logger.warning(
+                        "[SWE-PIPELINE] Rework %d: DUPLICATE_REPAIR (repair returned the prior draft byte "
+                        "for byte, sha256 %s); not counted as a distinct recovery attempt",
+                        rework_count, new_sha[:12],
+                    )
+                    duplicate_repairs.append(rework_count)
+                    recovery_diagnostics.append({
+                        "attempt": rework_count, "strategy": "REPAIR", "outcome": "DUPLICATE_REPAIR",
+                        "sha256": new_sha,
+                    })
+                _save_draft(rework_count, "repair_duplicate" if new_sha == prior_sha else "repair",
+                            current_code, repair_res)
                 target_file_path.write_text(current_code, encoding="utf-8")
 
             safe_stdout, r1 = self._sanitize_if_phi(test_run.get("stdout", "")[:500], tracker.classification)
@@ -1429,6 +1569,7 @@ class AutonomousSWEPipeline:
             independent_verification=indep_dict,
             recovery_diagnostics=rec_diag_list,
             qa_before_developer=self.qa_before_developer,
+            duplicate_repair_attempts=list(duplicate_repairs),
         )
 
         # Step 8: Cryptographic Engineering Audit Ledger (backup/audit hygiene checked)
@@ -1439,6 +1580,9 @@ class AutonomousSWEPipeline:
             "branch": branch_name,
             "tests_passed": tests_passed,
             "rework_attempts": rework_count,
+            "clean_slate_attempts": clean_slate_attempts,
+            "duplicate_repair_attempts": duplicate_repairs,
+            "distinct_rework_attempts": max(0, rework_count - len(duplicate_repairs)),
             "commit_hash": commit_hash,
             "verdict": verdict.to_dict(),
             "verification_contract": report.to_verification_contract(),

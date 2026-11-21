@@ -197,6 +197,7 @@ class ProviderRegistry:
         max_tokens: int,
         timeout_sec: Optional[float],
         agent_id: Optional[str],
+        seed: Optional[int] = None,
     ) -> GenerationResult:
         kwargs: Dict[str, Any] = {
             "model": model,
@@ -208,6 +209,14 @@ class ProviderRegistry:
                 params = inspect.signature(provider.generate).parameters
                 if "agent_id" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
                     kwargs["agent_id"] = agent_id
+            except (TypeError, ValueError):
+                pass
+        if seed is not None:
+            # v3.6.5: an explicit per-call seed, only for providers that accept one.
+            try:
+                params = inspect.signature(provider.generate).parameters
+                if "seed" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+                    kwargs["seed"] = seed
             except (TypeError, ValueError):
                 pass
         return await provider.generate(prompt, system, temperature, **kwargs)
@@ -274,6 +283,7 @@ class ProviderRegistry:
         agent_id: Optional[str] = None,
         classification_context: Optional[LifecycleClassificationTracker] = None,
         declared_classification: Optional[Any] = None,
+        seed: Optional[int] = None,
     ) -> GenerationResult:
         cfg = self.role_configs[role]
 
@@ -338,6 +348,7 @@ class ProviderRegistry:
                 max_tokens=max_tokens,
                 timeout_sec=timeout_sec,
                 agent_id=agent_id,
+                seed=seed,
             )
             res_ep = str(result.details.get("endpoint", "") or primary_ep)
             if result.is_local:
@@ -420,6 +431,7 @@ class ProviderRegistry:
             max_tokens=max_tokens,
             timeout_sec=timeout_sec,
             agent_id=agent_id,
+            seed=seed,
         )
         fb_res_ep = str(result.details.get("endpoint", "") or fb_ep)
         self.egress_enforcer.evaluate(

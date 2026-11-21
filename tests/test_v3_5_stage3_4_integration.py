@@ -164,6 +164,7 @@ class FakeMeshRouter:
         requested_model: Optional[str] = None,
         system_prompt: Optional[str] = None,
         timeout_sec: Optional[float] = None,
+        options: Optional[Dict[str, Any]] = None,
     ) -> InferenceResult:
         model = requested_model or "qwen2.5-coder:7b"
         self.calls.append({"agent_id": agent_id, "priority": priority, "model": model, "prompt": prompt})

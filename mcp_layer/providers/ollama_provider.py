@@ -10,6 +10,8 @@ wire; it only normalises the result into `GenerationResult`.
 
 from __future__ import annotations
 
+import json
+import logging
 import os
 import time
 from typing import Any, Dict, Optional
@@ -28,6 +30,8 @@ from mcp_layer.providers.base import (
     SleepFn,
     run_with_retries,
 )
+
+_log = logging.getLogger("qflex.providers.ollama")
 
 
 def _is_heavy_model(model: str) -> bool:
@@ -84,10 +88,11 @@ class OllamaProvider:
         max_tokens: int = 4096,
         timeout_sec: Optional[float] = None,
         agent_id: str = "provider_fabric",
+        seed: Optional[int] = None,
     ) -> GenerationResult:
         resolved_model = model or self.default_model
         router = self._get_router()
-        options = self.sampling_options(temperature)
+        options = self.sampling_options(temperature, seed=seed)
         priority = self._priority_for(resolved_model)
         t0 = time.monotonic()
 
@@ -116,6 +121,12 @@ class OllamaProvider:
 
         retry_kwargs = {"sleep": self._sleep} if self._sleep else {}
         res, attempts = await run_with_retries(_call, self.retry_policy, provider=self.name, **retry_kwargs)
+        # v3.6.5: one auditable line per call, so every role's sampling can be checked afterwards.
+        _log.info(
+            "[PROVIDER:ollama] call agent=%s model=%s node=%s options=%s latency_ms=%.0f tokens_out=%s",
+            agent_id, res.model, res.target_node, json.dumps(options, sort_keys=True),
+            (time.monotonic() - t0) * 1000.0, int(res.tokens_evaluated or 0),
+        )
 
         return GenerationResult(
             text=res.response_text,
@@ -136,12 +147,16 @@ class OllamaProvider:
         )
 
     @staticmethod
-    def sampling_options(temperature: float) -> Dict[str, Any]:
-        """Ollama `options` for one call: the requested temperature, plus a fixed seed when
-        QF_OLLAMA_SEED is set (reproducible benchmark runs). Before v3.6.4 neither reached
-        Ollama, so every role, including the 0.0 auditor and verifier, sampled at Ollama's
-        default temperature."""
+    def sampling_options(temperature: float, seed: Optional[int] = None) -> Dict[str, Any]:
+        """Ollama `options` for one call: the requested temperature, plus a seed.
+
+        An explicit `seed` (v3.6.5: the Developer's per-(run, attempt) seed) wins; otherwise
+        the fixed QF_OLLAMA_SEED is used when set (reproducible judges). Before v3.6.4 neither
+        reached Ollama, so every role sampled at Ollama's default temperature."""
         options: Dict[str, Any] = {"temperature": float(temperature)}
+        if seed is not None:
+            options["seed"] = int(seed)
+            return options
         seed = os.environ.get("QF_OLLAMA_SEED", "").strip()
         if seed:
             try:

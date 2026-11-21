@@ -29,6 +29,38 @@ from mcp_layer.security.data_classification_guard import (
 _NAME_ERROR_RE = re.compile(r"NameError:\s+name\s+'([^']+)'\s+is not defined")
 _DID_NOT_RAISE_RE = re.compile(r"DID NOT RAISE\s+<class '([^']+)'>|Failed:\s+DID NOT RAISE\s+(\S+)", re.IGNORECASE)
 _ATTR_ERROR_RE = re.compile(r"AttributeError:\s+'([^']+)'\s+object has no attribute\s+'([^']+)'")
+# The failing comparison as pytest reports it: "E   assert X == Y" or "AssertionError: assert X == Y".
+_FAILED_COMPARISON_RE = re.compile(r"(?:^E\s+|AssertionError:\s*)assert (.+?) (?:==|!=) (.+?)\s*$", re.MULTILINE)
+_DIFF_OPEN_TUPLE_RE = re.compile(r"^E\s+[-+]\s*\($", re.MULTILINE)
+_DIFF_OPEN_LIST_RE = re.compile(r"^E\s+[-+]\s*\[$", re.MULTILINE)
+_CONTAINER_TYPE_ERROR_RE = re.compile(
+    r"TypeError:.*\b(?:list|tuple)\b|isinstance\(.*\b(?:tuple|list)\b", re.IGNORECASE)
+
+
+def _bracket_shape(expr: str) -> str:
+    return re.sub(r"[^\[\]()]", "", expr)
+
+
+def container_type_evidence(failure_output: str) -> bool:
+    """v3.6.6: True only when the failure itself shows a list/tuple container mismatch.
+
+    Evidence is one of:
+    - a failed comparison whose two sides have the same nesting but different brackets,
+      e.g. `[[1.0, 5.0]] == [(1.0, 5.0)]` or `[0.0, 3.0] == (0.0, 3.0)`;
+    - pytest's diff opening one side with `(` and the other with `[`;
+    - a list/tuple TypeError or a failed isinstance check on tuple/list.
+    A wrong value such as `[] == [(1.0, 4.0)]` is not evidence. Before v3.6.6, any AssertionError
+    on a component whose spec returns tuples was labelled a container mismatch.
+    """
+    text = failure_output or ""
+    for left, right in _FAILED_COMPARISON_RE.findall(text):
+        ls, rs = _bracket_shape(left), _bracket_shape(right)
+        as_lists = lambda shape: shape.replace("(", "[").replace(")", "]")  # noqa: E731
+        if ls and rs and ls != rs and as_lists(ls) == as_lists(rs):
+            return True
+    if _DIFF_OPEN_TUPLE_RE.search(text) and _DIFF_OPEN_LIST_RE.search(text):
+        return True
+    return bool(_CONTAINER_TYPE_ERROR_RE.search(text))
 
 
 @dataclass
@@ -84,7 +116,6 @@ def diagnose_failure(
     """
     clean_output, _ = sanitize_phi_text(failure_output or "")
     out_lower = clean_output.lower()
-    code_lower = (code_text or "").lower()
 
     root_codes: List[str] = []
     instructions: List[str] = []
@@ -138,16 +169,9 @@ def diagnose_failure(
                 "against the specification contract."
             )
 
-    # 4. Return container / type mismatch (e.g. list vs tuple in interval/pair APIs)
-    type_mismatch_hints = (
-        ("list" in out_lower and "tuple" in out_lower)
-        or ("!= [(" in clean_output and "[" in code_lower)
-        or ("isinstance" in out_lower and "tuple" in out_lower)
-    )
-    if contract is not None and any("tuple" in (m.return_type or "").lower() for m in contract.methods):
-        if "assertionerror" in out_lower or type_mismatch_hints:
-            type_mismatch_hints = True
-    if type_mismatch_hints:
+    # 4. Return container / type mismatch (e.g. list vs tuple in interval/pair APIs), only on
+    #    evidence in the failure itself; the spec's return types alone prove nothing (v3.6.6).
+    if container_type_evidence(clean_output):
         root_codes.append("TYPE_MISMATCH_RETURN_CONTAINER")
         instructions.append(
             "Verify exact return container types against the specification (for example return "
@@ -203,11 +227,19 @@ def diagnose_failure(
         if "syntaxerror" in out_lower:
             root_codes.append("SYNTAX_ERROR")
             instructions.append("Fix Python syntax errors so the module compiles and imports cleanly.")
-        else:
-            root_codes.append("IMPLEMENTATION_ASSERTION_FAILURE")
+        elif "assertionerror" in out_lower or _FAILED_COMPARISON_RE.search(clean_output):
+            # v3.6.6: a value assertion with no type evidence is a logic defect.
+            root_codes.append("BEHAVIORAL_DEFECT")
             instructions.append(
-                "Reconcile every method implementation step-by-step against the specification contract "
-                "and boundary invariants."
+                "The failing assertion shows a wrong value, not a wrong type. Trace the failing test's "
+                "method calls through the implementation in order and fix the logic that produces the "
+                "actual value so it matches the expected value."
+            )
+        else:
+            root_codes.append("UNKNOWN_FAILURE")
+            instructions.append(
+                "The failure did not match a known pattern. Read the failure output and reconcile each "
+                "method against the specification contract."
             )
 
     # Redact abstract summary safely (for hidden failures, avoid copying raw hidden assertion expressions)

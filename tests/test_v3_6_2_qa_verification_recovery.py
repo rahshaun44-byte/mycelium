@@ -96,6 +96,7 @@ class FakeMeshRouter:
         requested_model: str = "",
         system_prompt: str = "",
         timeout_sec: float = 30.0,
+        options: Optional[Dict[str, Any]] = None,
     ) -> InferenceResult:
         self.calls.append(
             {
