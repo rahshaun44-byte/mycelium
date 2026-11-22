@@ -1,0 +1,93 @@
+{
+  "drill": "QF-SANDBOX-RECOVERY-001",
+  "run": "20261122T012129Z",
+  "chain_id": 5042002,
+  "start_block": 73449238,
+  "source": "0x57eb04f61f768fc604a028c14eda56346a3356bc",
+  "recipient": "0x2d7318a69b61bf914b300faedbee1bc8f0f5765a",
+  "scenarios": {
+    "A_drop_before_send": {
+      "after_drop": {
+        "status": "RECONCILIATION_REQUIRED",
+        "reason": "simulated: connection dropped before send"
+      },
+      "state_after_drop": "RECONCILIATION_REQUIRED",
+      "recover": {
+        "status": "PENDING",
+        "gateway_tx_id": "5ce6e75f-6b31-59bd-87da-d391285c80ee",
+        "gateway_state": "INITIATED"
+      },
+      "final": {
+        "status": "CONFIRMED",
+        "tx_hash": "0xf3f95bd43d0c32545f687735e1b389b8b58800c0d22e67ac88da46eddb237dc2"
+      }
+    },
+    "B_response_lost_after_accept": {
+      "circle_actually_returned": {
+        "status": 201,
+        "tx_id": "dd1ca0bb-7648-538c-8665-94f69afc2383"
+      },
+      "after_drop": {
+        "status": "RECONCILIATION_REQUIRED",
+        "reason": "simulated: response lost after Circle accepted"
+      },
+      "state_after_drop": "RECONCILIATION_REQUIRED",
+      "recover": {
+        "status": "PENDING",
+        "gateway_tx_id": "dd1ca0bb-7648-538c-8665-94f69afc2383",
+        "gateway_state": "CLEARED"
+      },
+      "recover_returned_original_tx": true,
+      "final": {
+        "status": "CONFIRMED"
+      }
+    },
+    "C_duplicate_recovery": {
+      "second_recover": "refused: intent 'drill::20261122T012129Z::B' already has gateway transaction; use poll()"
+    },
+    "D_poll_right_after_accept": {
+      "poll": {
+        "status": "CONFIRMED",
+        "tx_hash": "0x275ebe12303ae256aea15feed3c78981a0aa5809f84dc7d237b29cc5b47e89d1"
+      }
+    },
+    "E_circle_failure": {
+      "dispatch": {
+        "status": "FAILED",
+        "reason": "the asset amount owned by the wallet is insufficient for the transaction."
+      },
+      "final": {
+        "status": "FAILED",
+        "reason": "the asset amount owned by the wallet is insufficient for the transaction."
+      },
+      "stored": {
+        "status": "FAILED",
+        "failure_reason": "gateway rejected: the asset amount owned by the wallet is insufficient for the transaction."
+      }
+    }
+  },
+  "onchain": {
+    "A_transfers_onchain": [
+      "0xf3f95bd43d0c32545f687735e1b389b8b58800c0d22e67ac88da46eddb237dc2"
+    ],
+    "B_transfers_onchain": [
+      "0x275ebe12303ae256aea15feed3c78981a0aa5809f84dc7d237b29cc5b47e89d1"
+    ],
+    "E_transfers_onchain": []
+  },
+  "checks": {
+    "A: dropped-before-send landed in RECONCILIATION_REQUIRED": true,
+    "A: exactly one transfer on chain": true,
+    "A: confirmed": true,
+    "B: Circle really accepted (2xx)": true,
+    "B: lost response landed in RECONCILIATION_REQUIRED": true,
+    "B: recover returned the ORIGINAL Circle tx": true,
+    "B: exactly one transfer on chain": true,
+    "B: confirmed": true,
+    "C: duplicate recovery refused": true,
+    "D: immediate poll did not confirm early": "0x275ebe12303ae256aea15feed3c78981a0aa5809f84dc7d237b29cc5b47e89d1",
+    "E: failure recorded as FAILED": true,
+    "E: no transfer on chain": true
+  },
+  "verdict": "PASS"
+}
