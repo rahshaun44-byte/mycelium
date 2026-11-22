@@ -28,8 +28,10 @@ import json
 import os
 import re
 import stat
+import time
 import urllib.error
 import urllib.request
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Protocol, Tuple
 
@@ -53,6 +55,7 @@ ARC_TESTNET_CHAIN_ID = 5042002
 _PENDING_STATES = frozenset({"INITIATED", "CLEARED", "QUEUED", "SENT", "STUCK", "CONFIRMED"})
 _FAILED_STATES = frozenset({"FAILED", "DENIED", "CANCELLED"})
 _TX_ID_RE = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+_EVM_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 
 # (method, url, headers, body_or_None, timeout) -> (status_code, parsed_json_or_None)
 HttpFn = Callable[[str, str, Dict[str, str], Optional[str], float], Tuple[int, Optional[Dict[str, Any]]]]
@@ -184,6 +187,8 @@ class CircleSandboxClient:
         blockchain: Optional[str] = None,
         fee_level: str = "MEDIUM",
     ) -> Tuple[int, Optional[Dict[str, Any]]]:
+        if not _EVM_ADDRESS_RE.match(destination_address or ""):
+            raise ValueError(f"invalid destination address {destination_address!r}")
         if token_id and (token_address or blockchain):
             raise ValueError("tokenId is mutually exclusive with tokenAddress/blockchain")
         if not token_id:
@@ -208,6 +213,63 @@ class CircleSandboxClient:
             body["tokenAddress"] = token_address
             body["blockchain"] = blockchain
         return self._request("POST", "/v1/w3s/developer/transactions/transfer", body)
+
+    def create_wallets(
+        self,
+        wallet_set_id: str,
+        blockchain: str,
+        idempotency_key: str,
+        *,
+        count: int = 1,
+        name: Optional[str] = None,
+    ) -> list:
+        """Creates EOA wallets on a sandbox chain. Reusing idempotency_key returns the same wallets."""
+        if blockchain not in SANDBOX_CHAINS:
+            raise SandboxOnlyError(f"blockchain {blockchain!r} is not a sandbox chain")
+        if not 1 <= count <= 20:
+            raise ValueError("count must be 1..20")
+        body: Dict[str, Any] = {
+            "idempotencyKey": idempotency_key,
+            "entitySecretCiphertext": self.entity_secret_ciphertext(),
+            "walletSetId": wallet_set_id,
+            "blockchains": [blockchain],
+            "count": count,
+            "accountType": "EOA",
+        }
+        if name:
+            body["metadata"] = [{"name": name}]
+        status, data = self._request("POST", "/v1/w3s/developer/wallets", body)
+        wallets = ((data or {}).get("data") or {}).get("wallets") if status in (200, 201) else None
+        if not isinstance(wallets, list):
+            raise CircleTransportError(f"create wallets failed (HTTP {status}): {(data or {}).get('message')}")
+        return wallets
+
+    def list_wallets(self, wallet_set_id: Optional[str] = None) -> list:
+        path = "/v1/w3s/wallets?pageSize=50" + (f"&walletSetId={wallet_set_id}" if wallet_set_id else "")
+        status, data = self._request("GET", path)
+        if status != 200:
+            raise CircleTransportError(f"list wallets failed (HTTP {status})")
+        return ((data or {}).get("data") or {}).get("wallets") or []
+
+    def get_balances(self, wallet_id: str) -> Dict[str, Dict[str, Any]]:
+        """tokenId -> {symbol, decimals, amount (Circle's string), base_units (exact int)}."""
+        if not _TX_ID_RE.match(wallet_id or ""):
+            raise ValueError(f"invalid wallet id {wallet_id!r}")
+        status, data = self._request("GET", f"/v1/w3s/wallets/{wallet_id}/balances")
+        if status != 200:
+            raise CircleTransportError(f"get balances failed (HTTP {status})")
+        out: Dict[str, Dict[str, Any]] = {}
+        for b in ((data or {}).get("data") or {}).get("tokenBalances") or []:
+            tok = b.get("token") or {}
+            dec = int(tok.get("decimals", 0))
+            amt = str(b.get("amount", "0"))
+            out[tok.get("id")] = {
+                "symbol": tok.get("symbol"),
+                "decimals": dec,
+                "amount": amt,
+                "base_units": int(Decimal(amt).scaleb(dec)),
+            }
+        return out
 
     def get_transaction(self, tx_id: str) -> Dict[str, Any]:
         if not _TX_ID_RE.match(tx_id or ""):
@@ -243,7 +305,9 @@ class SandboxSettlementDispatcher:
         wallet_id: str,
         token_id: str,
         chain_id: int = ARC_TESTNET_CHAIN_ID,
+        source_address: Optional[str] = None,
     ) -> None:
+        self.source_address = source_address.lower() if source_address else None
         self.store = store
         self.client = client
         self.wallet_id = wallet_id
@@ -307,6 +371,8 @@ class SandboxSettlementDispatcher:
         intent = self._intent(intent_key)
         if self._status(intent_key) is not SettlementIntentState.INTENT_PERSISTED:
             raise RuntimeError(f"intent {intent_key!r} is {intent['status']}; use poll() or recover()")
+        if self.source_address and intent["recipient"].lower() == self.source_address:
+            raise RuntimeError(f"intent {intent_key!r} is a self-transfer; refusing to dispatch")
         self.store.transition_state(intent_key, SettlementIntentState.INTENT_PERSISTED, SettlementIntentState.REQUEST_SUBMITTED)
         return self._submit(intent_key, intent)
 
@@ -363,3 +429,26 @@ class SandboxSettlementDispatcher:
             return {"status": "PENDING", "gateway_state": gstate}
         self._move(intent_key, SettlementIntentState.RECONCILIATION_REQUIRED, failure_reason=f"unknown gateway state {gstate!r}")
         return {"status": "RECONCILIATION_REQUIRED", "reason": f"unknown state {gstate!r}"}
+
+    def wait(
+        self,
+        intent_key: str,
+        *,
+        timeout_s: float = 120.0,
+        initial_interval_s: float = 1.0,
+        max_interval_s: float = 15.0,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> Dict[str, Any]:
+        """Polls with exponential backoff until CONFIRMED/FAILED/RECONCILIATION_REQUIRED or timeout.
+        A timeout changes nothing in the store; the intent stays PENDING for a later poll()."""
+        deadline = clock() + timeout_s
+        interval = initial_interval_s
+        while True:
+            result = self.poll(intent_key)
+            if result["status"] in {"CONFIRMED", "FAILED", "RECONCILIATION_REQUIRED"}:
+                return result
+            if clock() + interval > deadline:
+                return {**result, "timed_out": True}
+            sleep(interval)
+            interval = min(interval * 2, max_interval_s)

@@ -255,3 +255,63 @@ def test_recover_refuses_intent_that_has_gateway_id(tmp_path):
     store, key, http, d, _ = _accepted(tmp_path, [])
     with pytest.raises(RuntimeError):
         d.recover("blk::0")
+
+
+# --- wallet / balance API (replaces raw _request use in ops scripts) ---------
+def test_create_wallets_shape_and_sandbox_guard():
+    http = FakeHttp([(201, {"data": {"wallets": [{"id": "w2", "address": "0x" + "cd" * 20, "blockchain": "ARC-TESTNET"}]}})])
+    c = _client(http)
+    with pytest.raises(SandboxOnlyError):
+        c.create_wallets("set-1", "ARC", "44444444-4444-4444-8444-444444444444")
+    wallets = c.create_wallets("set-1", "ARC-TESTNET", "44444444-4444-4444-8444-444444444444", name="qfx-arc-recipient")
+    assert wallets[0]["id"] == "w2"
+    body = json.loads(http.posts()[0]["body"])
+    assert http.posts()[0]["url"].endswith("/v1/w3s/developer/wallets")
+    assert body["walletSetId"] == "set-1" and body["blockchains"] == ["ARC-TESTNET"]
+    assert body["count"] == 1 and body["accountType"] == "EOA"
+    assert body["metadata"] == [{"name": "qfx-arc-recipient"}]
+    assert _decrypt(body["entitySecretCiphertext"]) == SECRET
+
+
+def test_get_balances_returns_micro_usdc_for_6dp_token():
+    http = FakeHttp([(200, {"data": {"tokenBalances": [
+        {"amount": "19.998672", "token": {"id": "tok-erc20", "symbol": "USDC", "decimals": 6}},
+        {"amount": "19.998672987113037078", "token": {"id": "tok-native", "symbol": "USDC", "decimals": 18, "isNative": True}},
+    ]}})])
+    bal = _client(http).get_balances("w1")
+    assert bal["tok-erc20"] == {"symbol": "USDC", "decimals": 6, "amount": "19.998672", "base_units": 19_998_672}
+    assert bal["tok-native"]["base_units"] == 19_998_672_987_113_037_078
+
+
+# --- input validation ---------------------------------------------------------
+@pytest.mark.parametrize("addr", ["0x123", "57eb04f61f768fc604a028c14eda56346a3356bc", "0x" + "zz" * 20, ""])
+def test_create_transfer_rejects_malformed_destination(addr):
+    with pytest.raises(ValueError, match="destination"):
+        _client(FakeHttp([])).create_transfer("33333333-3333-4333-8333-333333333333", WALLET, addr, "1", token_id=TOKEN)
+
+
+def test_dispatch_rejects_self_transfer_when_source_address_known(tmp_path):
+    store = DurableIdempotencyStore(tmp_path / "idem.db")
+    store.get_or_create("blk::self", RECIP, 10_000, chain_id=5042002, source_wallet_id=WALLET)
+    d = SandboxSettlementDispatcher(store, _client(FakeHttp([])), wallet_id=WALLET, token_id=TOKEN, source_address=RECIP.upper().replace("0X", "0x"))
+    with pytest.raises(RuntimeError, match="self-transfer"):
+        d.dispatch("blk::self")
+    assert store.get_intent("blk::self")["status"] == "INTENT_PERSISTED"
+
+
+# --- bounded wait with backoff ------------------------------------------------
+def test_wait_polls_until_terminal_with_backoff(tmp_path):
+    sleeps = []
+    store, key, http, d, _ = _accepted(tmp_path, [_txn("QUEUED"), _txn("SENT"), _txn("COMPLETE", txHash="0xfeed")])
+    r = d.wait("blk::0", timeout_s=60, sleep=sleeps.append, clock=lambda: 0.0)
+    assert r["status"] == "CONFIRMED"
+    assert sleeps == [1.0, 2.0]  # exponential backoff, no sleep after the terminal poll
+
+
+def test_wait_times_out_without_changing_state(tmp_path):
+    t = {"now": 0.0}
+    def sleep(s): t["now"] += s
+    store, key, http, d, _ = _accepted(tmp_path, [_txn("QUEUED")] * 20)
+    r = d.wait("blk::0", timeout_s=5, sleep=sleep, clock=lambda: t["now"])
+    assert r["status"] == "PENDING" and r["timed_out"] is True
+    assert store.get_intent("blk::0")["status"] == "PENDING"
