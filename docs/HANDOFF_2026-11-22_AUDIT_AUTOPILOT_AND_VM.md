@@ -127,6 +127,18 @@ The user's design intent, mapped to concrete components:
 `127.0.0.1:2222 → guest:22`, **no shared folders**, guest-agent channel, autostart off.
 Host: KVM available, user in `kvm` + `libvirt`, 14 GiB RAM (Ollama capped at 8G → VM budget 2–3 GiB), 314 GB free.
 
+**P0 status (2026-11-22, booted once):** seed `user-data` inspected and clean (user `qfx`, key-only SSH with
+`~/.ssh/id_ed25519_qf` — public half only in the guest, password locked, root disabled, one serial diagnostic
+`runcmd`, no secrets). Boot completes (sshd started, login prompt), **but the guest never gets an IPv4 lease from
+passt**: `enp1s0` has only IPv6 link-local and `systemd-networkd-wait-online` fails after ~120 s, so SSH on
+`127.0.0.1:2222` connects to passt but gets no banner. Host side looks normal (passt 0.0~git20260120, `--tcp-ports
+127.0.0.1/2222:22`, host default route via wlp3s0 192.168.4.144/22). The qemu guest agent is not installed in the
+image. **Next:** `sudo apt install libguestfs-tools` (user), then read the guest journal read-only
+(`virt-cat -d qfx-guest /var/log/...` / `virt-log`) to see why DHCP failed; alternatives are a v03 seed with a
+networkd config pinned to a passt-assigned address (libvirt `<ip address=… prefix=…/>` on the interface) or the slirp
+(`user`) backend (note: libvirt's `<portForward>` only works with passt). Serial boot log capture method:
+`cat /dev/pts/N > log &` then `virsh reset`.
+
 **P0 — prove isolation before anything runs in it**
 1. Inspect the seed ISO's cloud-init `user-data` (which SSH key, which user, any secrets) before first boot.
 2. Boot, confirm SSH via `127.0.0.1:2222` with a **dedicated** keypair (`~/.ssh/qfx_guest_ed25519`, used for nothing else).
