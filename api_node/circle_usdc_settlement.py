@@ -17,6 +17,7 @@ import threading
 import time
 from typing import Dict, Any, Optional, Final, Tuple, Callable
 import uuid
+from decimal import Decimal, InvalidOperation
 
 CONFIG_FILE = Path.home() / ".config" / "qf" / "circle.env"
 
@@ -287,33 +288,37 @@ class ArcNativeWei(int):
         return super().__new__(cls, val)
 
 
-def scale_to_micro_usdc(amount_decimal: float | str) -> MicroUSDC:
-    """Converts a standard decimal USDC amount into integer 6-decimal micro-USDC (ERC-20 interface)."""
+def _exact_decimal_units(amount_decimal: Any, decimals: int) -> int:
+    """Exact decimal -> integer base units. Rejects bool, non-finite, negative and
+    any precision finer than ``decimals`` places (never rounds money)."""
+    if isinstance(amount_decimal, bool) or amount_decimal is None:
+        raise ValueError(f"Invalid USDC amount representation: {amount_decimal!r}")
     try:
-        val = float(amount_decimal)
-    except (TypeError, ValueError) as exc:
+        # str() first so a float like 0.1 becomes Decimal("0.1"), not its binary expansion
+        val = Decimal(str(amount_decimal).strip())
+    except (InvalidOperation, ValueError, TypeError) as exc:
         raise ValueError(f"Invalid USDC amount representation: {amount_decimal!r}") from exc
-
+    if not val.is_finite():
+        raise ValueError(f"USDC amount must be finite, got {amount_decimal!r}")
     if val < 0:
         raise ValueError("USDC settlement amount cannot be negative")
+    scaled = val.scaleb(decimals)
+    if scaled != scaled.to_integral_value():
+        raise ValueError(
+            f"USDC amount {amount_decimal!r} has more precision than {decimals} decimal places"
+        )
+    return int(scaled)
 
-    # Round to avoid float precision drift before multiplying by 1,000,000
-    micro = round(val * MICRO_USDC_MULTIPLIER)
-    return MicroUSDC(micro)
+
+def scale_to_micro_usdc(amount_decimal: Any) -> MicroUSDC:
+    """Converts a decimal USDC amount into integer 6-decimal micro-USDC (ERC-20 interface), exactly."""
+    micro = _exact_decimal_units(amount_decimal, USDC_ERC20_DECIMALS)
+    return MicroUSDC(validate_usdc_amount(micro))  # enforces the solvency ceiling
 
 
-def scale_to_native_usdc_wei(amount_decimal: float | str) -> ArcNativeWei:
-    """Converts a standard decimal USDC amount into integer 18-decimal native gas / msg.value representation."""
-    try:
-        val = float(amount_decimal)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"Invalid USDC amount representation: {amount_decimal!r}") from exc
-
-    if val < 0:
-        raise ValueError("USDC settlement amount cannot be negative")
-
-    wei = round(val * NATIVE_USDC_WEI_MULTIPLIER)
-    return ArcNativeWei(wei)
+def scale_to_native_usdc_wei(amount_decimal: Any) -> ArcNativeWei:
+    """Converts a decimal USDC amount into integer 18-decimal native gas / msg.value units, exactly."""
+    return ArcNativeWei(_exact_decimal_units(amount_decimal, USDC_NATIVE_DECIMALS))
 
 
 
@@ -522,12 +527,12 @@ class DurableIdempotencyStore:
                         
                         # Backfill/upgrade legacy status and fingerprints to canonical JSON representation
                         conn.execute("UPDATE settlement_idempotency_keys SET status = 'CONFIRMED' WHERE status = 'COMMITTED'")
-                        cur.execute("SELECT intent_key, recipient, amount_micro_usdc, payload_fingerprint FROM settlement_idempotency_keys")
-                        for row in cur.fetchall():
-                            ik, recip, amt, fp = row
-                            new_fp = self.compute_fingerprint(recip, amt)
-                            if fp != new_fp:
-                                conn.execute("UPDATE settlement_idempotency_keys SET payload_fingerprint = ? WHERE intent_key = ?", (new_fp, ik))
+                        # Only rows that never had a fingerprint are backfilled. A stored fingerprint is
+                        # the immutable binding of the intent (incl. chain/token/source wallet); never
+                        # recompute it from today's defaults, or a config change silently rebinds it.
+                        cur.execute("SELECT intent_key, recipient, amount_micro_usdc FROM settlement_idempotency_keys WHERE payload_fingerprint IS NULL OR payload_fingerprint = ''")
+                        for ik, recip, amt in cur.fetchall():
+                            conn.execute("UPDATE settlement_idempotency_keys SET payload_fingerprint = ? WHERE intent_key = ?", (self.compute_fingerprint(recip, amt), ik))
                         conn.commit()
                         break
                     finally:
@@ -933,6 +938,37 @@ def validate_onchain_settlement_receipt(
 
 
 
+_RECONCILABLE_STATES: Final = frozenset({
+    SettlementIntentState.REQUEST_SUBMITTED,
+    SettlementIntentState.REQUEST_ACCEPTED,
+    SettlementIntentState.PENDING,
+    SettlementIntentState.RECONCILIATION_REQUIRED,
+})
+
+
+def _gateway_response_conflicts(resp: Dict[str, Any], intent: Dict[str, Any], idempotency_key: str) -> Optional[str]:
+    """Returns a reason if any field the gateway DID report disagrees with the intent."""
+    echoed_key = resp.get("idempotencyKey", resp.get("idempotency_key"))
+    if echoed_key is not None and echoed_key != idempotency_key:
+        return "gateway idempotency key does not match intent"
+    if "amount_micro_usdc" in resp:
+        try:
+            if int(resp["amount_micro_usdc"]) != int(intent["amount_micro_usdc"]):
+                return "gateway amount does not match intent"
+        except (TypeError, ValueError):
+            return "gateway amount is malformed"
+    elif "amount" in resp:
+        try:
+            if scale_to_micro_usdc(resp["amount"]) != int(intent["amount_micro_usdc"]):
+                return "gateway amount does not match intent"
+        except ValueError:
+            return "gateway amount is malformed"
+    dest = resp.get("destinationAddress", resp.get("recipient"))
+    if dest is not None and str(dest).lower() != str(intent["recipient"]).lower():
+        return "gateway recipient does not match intent"
+    return None
+
+
 def reconcile_ambiguous_gateway_outcome(
     intent_key: str,
     idempotency_key: str,
@@ -944,36 +980,51 @@ def reconcile_ambiguous_gateway_outcome(
     where gateway may have accepted the request.
     Performs a read-only status query using the persisted idempotency_key
     WITHOUT resubmitting or creating duplicate transactions.
+
+    Fail-closed: the result reports CONFIRMED/FAILED only when the durable store
+    actually holds that state afterwards. A response that disagrees with the
+    stored intent, or with a terminal state already recorded, is left for
+    investigation and nothing is transitioned.
     """
     existing_intent = store.get_intent(intent_key)
     if not existing_intent:
         raise ValueError(f"Intent key {intent_key!r} not found in durable store")
+    if existing_intent["idempotency_key"] != idempotency_key:
+        raise ValueError(f"Idempotency key does not belong to intent {intent_key!r}")
 
-    # Perform read-only query against gateway
     query_resp = gateway_status_provider(idempotency_key)
+    if not isinstance(query_resp, dict):
+        return {"reconciled": False, "status": "PENDING_INVESTIGATION", "reason": "malformed gateway response"}
     status_str = str(query_resp.get("status", "")).upper()
+    current_status = DurableIdempotencyStore._parse_status(existing_intent["status"])
 
     if status_str in {"CONFIRMED", "COMPLETE", "COMPLETED"}:
-        tx_hash = query_resp.get("tx_hash") or query_resp.get("id")
-        current_status = SettlementIntentState(existing_intent["status"])
-        if current_status in {SettlementIntentState.RECONCILIATION_REQUIRED, SettlementIntentState.REQUEST_ACCEPTED, SettlementIntentState.PENDING}:
-            store.transition_state(
-                intent_key=intent_key,
-                from_state=current_status,
-                to_state=SettlementIntentState.CONFIRMED,
-                tx_hash=tx_hash,
-            )
-        return {"reconciled": True, "status": "CONFIRMED", "tx_hash": tx_hash}
-    elif status_str in {"FAILED", "REJECTED", "CANCELED"}:
-        current_status = SettlementIntentState(existing_intent["status"])
-        if current_status in {SettlementIntentState.RECONCILIATION_REQUIRED, SettlementIntentState.REQUEST_ACCEPTED, SettlementIntentState.PENDING}:
-            store.transition_state(
-                intent_key=intent_key,
-                from_state=current_status,
-                to_state=SettlementIntentState.FAILED,
-                failure_reason=query_resp.get("error", "Gateway reported failure during reconciliation"),
-            )
-        return {"reconciled": True, "status": "FAILED", "reason": query_resp.get("error")}
+        target = SettlementIntentState.CONFIRMED
+    elif status_str in {"FAILED", "REJECTED", "CANCELED", "CANCELLED"}:
+        target = SettlementIntentState.FAILED
     else:
         return {"reconciled": False, "status": "PENDING_INVESTIGATION", "gateway_response": query_resp}
 
+    conflict = _gateway_response_conflicts(query_resp, existing_intent, idempotency_key)
+    if conflict:
+        return {"reconciled": False, "status": "PENDING_INVESTIGATION", "reason": conflict, "gateway_response": query_resp}
+
+    if current_status in _RECONCILABLE_STATES:
+        if target is SettlementIntentState.CONFIRMED:
+            store.transition_state(intent_key, current_status, target,
+                                   tx_hash=query_resp.get("tx_hash") or query_resp.get("id"))
+        else:
+            store.transition_state(intent_key, current_status, target,
+                                   failure_reason=query_resp.get("error", "Gateway reported failure during reconciliation"))
+    elif current_status is not target:
+        return {
+            "reconciled": False,
+            "status": "PENDING_INVESTIGATION",
+            "reason": f"gateway reports {target.value} but intent is already terminal {current_status.value}",
+            "gateway_response": query_resp,
+        }
+
+    final = store.get_intent(intent_key)
+    if target is SettlementIntentState.CONFIRMED:
+        return {"reconciled": True, "status": "CONFIRMED", "tx_hash": final["tx_hash"]}
+    return {"reconciled": True, "status": "FAILED", "reason": final["failure_reason"]}
