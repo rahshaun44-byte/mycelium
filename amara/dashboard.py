@@ -483,9 +483,13 @@ async def api_infrastructure_status():
 @app.get("/api/v1/commercial/status")
 async def api_commercial_status():
     """Live revenue, MRR, ARR, and subscriber metrics from SQLite WAL commercial engine."""
+    import dataclasses
     from src.commercial_engine import CommercialEngine
+    from src.quantumflex_revenue_engine import QuantumFlexRevenueEngine
     engine = CommercialEngine()
     summary = engine.get_revenue_summary()
+    rev_hq = QuantumFlexRevenueEngine()
+    hq_status = rev_hq.get_financial_hq_status()
     return {
         "total_collected_revenue_usd": summary.total_collected_revenue_usd,
         "mrr_usd": summary.mrr_usd,
@@ -501,7 +505,21 @@ async def api_commercial_status():
             "PROFESSIONAL": {"price_usd": 99.0, "billing": "monthly"},
             "ENTERPRISE": {"price_usd": 299.0, "billing": "monthly"},
         },
+        "revenue_mission_500k": dataclasses.asdict(hq_status),
     }
+
+
+@app.get("/api/v1/revenue/hq")
+async def api_revenue_hq():
+    """QuantumFlex $500,000 Revenue Mission Financial HQ endpoint (QF-REVENUE-500K-001)."""
+    import dataclasses
+    from src.quantumflex_revenue_engine import QuantumFlexRevenueEngine
+    rev_hq = QuantumFlexRevenueEngine()
+    st = rev_hq.get_financial_hq_status()
+    payload = dataclasses.asdict(st)
+    payload["ascii_hq_box"] = rev_hq.render_financial_hq_ascii()
+    return payload
+
 
 
 
@@ -708,6 +726,22 @@ async def index():
     throttle   = get_throttle_events(5)
     sentinel   = get_sentinel_history(8)
     integrity  = get_integrity_status()
+
+    try:
+        from src.quantumflex_revenue_engine import QuantumFlexRevenueEngine
+        _rev_engine = QuantumFlexRevenueEngine()
+        _hq_status = _rev_engine.get_financial_hq_status()
+        financial_hq_ascii = _rev_engine.render_financial_hq_ascii()
+        financial_channels_rows = "".join(
+            f"<tr><td>{ch['label']}</td><td>${ch['target_usd']:,.2f}</td>"
+            f"<td style='color:var(--green)'>${ch['verified_revenue_usd']:,.2f}</td>"
+            f"<td>${ch['remaining_usd']:,.2f}</td>"
+            f"<td>{ch['completion_pct']:.2f}%</td></tr>"
+            for ch in _hq_status.channels.values()
+        )
+    except Exception as _exc:
+        financial_hq_ascii = f"Financial HQ Error: {_exc}"
+        financial_channels_rows = ""
 
     inv_data = None
     if evaluate_all_invariants:
@@ -1244,6 +1278,26 @@ async def index():
     </div>
   </div>
 
+  </div>
+
+  <!-- QuantumFlex Financial HQ ($500,000 Revenue Mission) -->
+  <p class="section-header">QuantumFlex Financial HQ ($500,000 Revenue Mission · QF-REVENUE-500K-001)</p>
+  <div class="immune-panel">
+    <div class="immune-card glass-panel">
+      <pre id="financial-hq-ascii" style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; line-height:1.35; color:var(--green); background:rgba(8,12,20,0.85); padding:16px; border-radius:8px; border:1px solid rgba(0,255,136,0.2); overflow-x:auto;">{financial_hq_ascii}</pre>
+    </div>
+    <div class="immune-card glass-panel">
+      <h3 style="color:var(--accent); font-size:1rem;">5 Commercial Revenue Channels ($500,000.00 Objective)</h3>
+      <p style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;">Independently verified, reconciled commercial revenue only. Stage 1 Read-Only · Autonomous Withdrawals Disabled.</p>
+      <table>
+        <thead>
+          <tr><th>Channel</th><th>Target</th><th>Verified</th><th>Remaining</th><th>%</th></tr>
+        </thead>
+        <tbody>
+          {financial_channels_rows}
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <!-- Mobile Control Hub -->
