@@ -94,3 +94,17 @@ These items are **not** yet proven at physical/production scale and remain the f
 3. **Host-level WAN disconnection:** Full physical uplink/route drop test (beyond socket-level `WAN_BLOCKED` + Podman `--network=none`).
 4. **Hard cgroup systemd limits install:** Installing [ollama-8gb-override.conf](file:///home/quant/mycelium/systemd-backup/ollama-8gb-override.conf) to `/etc/systemd/system/ollama.service.d/quantumflex-8gb.conf` (`MemoryHigh=5G`, `MemoryMax=6G`) pending `sudo` credentials. Software-level memory ceiling is empirically verified under 1 GB peak.
 5. **Threat Intelligence Remote Provenance:** Live threat flags are currently locally bound to `sentinel/policies/threat_flags.json` (SHA256 `56290a21...`); external cryptographic signing and remote rotation protocols are deferred to Phase 2.
+
+---
+
+## 6. Baseline 1.1 Addendum — Live Self-Verification Re-Check (2026-11-21)
+
+*Note: Sections 1–5 above remain frozen as Personal Engineering Baseline 1.0 (`2d33a0d`, 2026-11-17). This addendum records the live self-verification sweep executed on `2026-11-21` at commit `c9b10de` (+ fail-closed audit auth-gate hardening). **External Certification: NOT CLAIMED. Independent Reproduction: NOT CLAIMED.***
+
+| Milestone | Objective | Highest Level | Live Verified Result (2026-11-21) | Evidence Report |
+| :--- | :--- | :--- | :--- | :--- |
+| **QF-RECERT-2026-11-21** | Full Baseline 1.0 regression + provenance & seal integrity | **Level 3/4 (Runtime + Physical)** | `verify-provenance` **13/13** (`TRUSTED`), `QF-PRODUCTION-01` seal **23/23** (`349f4c55...`), package **12/12** SHA-256, OPA **15/15**, `QF*` **54/54**, integration audit **20/21** (`95.2%`; Pixel sleeping) | [QF-RECERT-2026-11-21_report.md](file:///home/quant/mycelium/docs/evidence/QF-RECERT-2026-11-21_report.md) |
+| **QF-FORMAL-01** | Smart-contract escrow mathematical & symbolic verification | **Formal Spec + EVM Symbolic** | **F\* + Z3** unbounded non-dilution proof discharged (`QuantumFlex_USDCSettler_Escrow.fst`), **Halmos v0.3.3** **3/3** (54 paths), **Foundry** **111/111** (all run inside 2G cgroup) | [HALMOS_BOUNDED_SYMBOLIC_VERIFICATION.md](file:///home/quant/mycelium/docs/evidence/settler_hardening_01/HALMOS_BOUNDED_SYMBOLIC_VERIFICATION.md) |
+| **QF-SANDBOX-RECOVERY-001** | Crash-safe Circle W3S `ARC-TESTNET` transport & recovery drill | **Level 3 + Live Testnet** | **127/127** settlement pytest, **12/12** live `ARC-TESTNET` recovery drill verified via Arc RPC `eth_getLogs`; production `dispatch_live_transfer` remains fail-closed (`DENIED`) | [QF-SANDBOX-RECOVERY-001_20261122T012129Z.json](file:///home/quant/mycelium/docs/evidence/QF-SANDBOX-RECOVERY-001_20261122T012129Z.json) |
+| **QF-NPU-TRUTH-01** | Android Tensor G6 NPU truth-classifier & upstream field report | **Level 1 (JVM) + Level 4 (Device Field Report)** | **30/30** `BackendClassifierTest` JVM tests passing; upstream report live on `google-ai-edge/LiteRT-LM#4183` | [QF-RECERT-2026-11-21_report.md](file:///home/quant/mycelium/docs/evidence/QF-RECERT-2026-11-21_report.md) |
+
