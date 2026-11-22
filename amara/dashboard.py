@@ -521,6 +521,88 @@ async def api_revenue_hq():
     return payload
 
 
+@app.get("/api/v1/settlement/arc-sandbox/status")
+async def api_arc_sandbox_status():
+    """Read-only bridge to Circle W3S ARC-TESTNET sandbox wallets and persisted settlement intents."""
+    import sqlite3
+    from pathlib import Path
+    from api_node.circle_sandbox_transport import ARC_TESTNET_CHAIN_ID, micro_usdc_to_decimal_string
+    from src.infrastructure_status import check_circle_status
+
+    qf_dir = Path.home() / ".config" / "qf"
+    setup_file = qf_dir / "circle_sandbox_setup.json"
+    intents_db = qf_dir / "circle_sandbox_intents.sqlite3"
+
+    setup_data = {}
+    if setup_file.exists():
+        try:
+            setup_data = json.loads(setup_file.read_text(encoding="utf-8"))
+        except Exception:
+            setup_data = {}
+
+    intents = []
+    if intents_db.exists():
+        try:
+            con = sqlite3.connect(str(intents_db), timeout=2)
+            rows = con.execute(
+                "SELECT intent_key, status, amount_micro_usdc, recipient, gateway_tx_id, tx_hash, failure_reason "
+                "FROM settlement_idempotency_keys ORDER BY created_at"
+            ).fetchall()
+            con.close()
+            for ik, st, amt, to, gid, txh, reason in rows:
+                intents.append({
+                    "intent_key": ik,
+                    "status": st,
+                    "amount_usdc": micro_usdc_to_decimal_string(int(amt)),
+                    "amount_micro_usdc": int(amt),
+                    "recipient": to,
+                    "gateway_tx_id": gid,
+                    "tx_hash": txh,
+                    "failure_reason": reason,
+                })
+        except Exception:
+            pass
+
+    return {
+        "chain": "ARC-TESTNET",
+        "chain_id": ARC_TESTNET_CHAIN_ID,
+        "circle_status": check_circle_status(),
+        "wallets_provisioned": {
+            "source_wallet_id": setup_data.get("arc_testnet_wallet_id"),
+            "source_wallet_address": setup_data.get("arc_testnet_wallet_address"),
+            "recipient_wallet": setup_data.get("wallet::qfx-arc-recipient"),
+            "usdc_erc20_token_id": setup_data.get("arc_testnet_usdc_erc20_token_id"),
+        },
+        "persisted_intents_count": len(intents),
+        "persisted_intents": intents,
+        "production_live_transfer_gate": "DENIED",
+    }
+
+
+@app.get("/api/v1/bridges/status")
+async def api_bridges_status():
+    """Unified cross-node and subsystem bridge status across QuantumFlex."""
+    import dataclasses
+    from mcp_layer.mesh_discovery import MeshDiscoveryEngine
+    from src.infrastructure_status import (
+        check_athena_status,
+        check_circle_status,
+        check_foundry_status,
+        check_kafka_mesh_status,
+    )
+
+    eng = MeshDiscoveryEngine(timeout_sec=1.5)
+    mesh_snap = await eng.scan_mesh()
+    return {
+        "mesh_discovery": dataclasses.asdict(mesh_snap),
+        "kafka_stream_bridge": check_kafka_mesh_status(),
+        "circle_arc_sandbox_bridge": check_circle_status(),
+        "athena_rag_bridge": check_athena_status(),
+        "formal_verification_bridge": check_foundry_status(),
+        "production_live_transfer_gate": "DENIED",
+    }
+
+
 
 
 @app.get("/api/telemetry")

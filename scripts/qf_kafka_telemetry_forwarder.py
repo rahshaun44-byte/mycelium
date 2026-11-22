@@ -328,6 +328,9 @@ def main():
                     try:
                         producer = _build_producer()
                         logger.info("Kafka broker %s reconnected. Resuming live stream.", BROKER_HOST)
+                        replayed, dupes = replay_spool(producer, TOPIC_NAME, SPOOL_FILE, seen_event_ids)
+                        if replayed or dupes:
+                            logger.info("Replayed %d spooled events on reconnect (%d duplicates skipped).", replayed, dupes)
                     except Exception:
                         pass
 
