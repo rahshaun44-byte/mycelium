@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily QuantumFlex audit autopilot
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
