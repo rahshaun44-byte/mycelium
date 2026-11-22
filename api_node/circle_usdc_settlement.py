@@ -524,6 +524,8 @@ class DurableIdempotencyStore:
                             conn.execute("ALTER TABLE settlement_idempotency_keys ADD COLUMN tx_hash TEXT")
                         if "failure_reason" not in existing_cols:
                             conn.execute("ALTER TABLE settlement_idempotency_keys ADD COLUMN failure_reason TEXT")
+                        if "gateway_tx_id" not in existing_cols:
+                            conn.execute("ALTER TABLE settlement_idempotency_keys ADD COLUMN gateway_tx_id TEXT")
                         
                         # Backfill/upgrade legacy status and fingerprints to canonical JSON representation
                         conn.execute("UPDATE settlement_idempotency_keys SET status = 'CONFIRMED' WHERE status = 'COMMITTED'")
@@ -737,6 +739,30 @@ class DurableIdempotencyStore:
             finally:
                 conn.close()
 
+    def record_gateway_tx_id(self, intent_key: str, gateway_tx_id: str) -> None:
+        """Persists the gateway's transaction id once. Refuses to overwrite a different id."""
+        if not gateway_tx_id:
+            raise ValueError("gateway_tx_id cannot be empty")
+        with self._lock:
+            conn = self._get_connection()
+            try:
+                cur = conn.cursor()
+                cur.execute("SELECT gateway_tx_id FROM settlement_idempotency_keys WHERE intent_key = ?", (intent_key,))
+                row = cur.fetchone()
+                if not row:
+                    raise KeyError(f"Intent {intent_key!r} not found")
+                if row[0] and row[0] != gateway_tx_id:
+                    raise InvalidStateTransitionError(
+                        f"Intent {intent_key!r} already bound to gateway transaction {row[0]!r}"
+                    )
+                cur.execute(
+                    "UPDATE settlement_idempotency_keys SET gateway_tx_id = ?, updated_at = ? WHERE intent_key = ?",
+                    (gateway_tx_id, time.time(), intent_key),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
     def get_intent(self, intent_key: str) -> Optional[Dict[str, Any]]:
         with self._lock:
             conn = self._get_connection()
@@ -745,7 +771,8 @@ class DurableIdempotencyStore:
                 cur.execute(
                     """
                     SELECT intent_key, idempotency_key, recipient, amount_micro_usdc,
-                           created_at, updated_at, status, tx_hash, failure_reason
+                           created_at, updated_at, status, tx_hash, failure_reason,
+                           gateway_tx_id, payload_fingerprint
                     FROM settlement_idempotency_keys WHERE intent_key = ?
                     """,
                     (intent_key,),
@@ -763,6 +790,8 @@ class DurableIdempotencyStore:
                     "status": row[6],
                     "tx_hash": row[7],
                     "failure_reason": row[8],
+                    "gateway_tx_id": row[9],
+                    "payload_fingerprint": row[10],
                 }
             finally:
                 conn.close()
