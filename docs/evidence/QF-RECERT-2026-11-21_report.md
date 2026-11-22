@@ -13,10 +13,12 @@
 
 | Check | Command | Live Result |
 | :--- | :--- | :--- |
-| **Provenance Gate** | `~/.local/libexec/quantumflex/verify-provenance --manifest release/PROVENANCE_MANIFEST.json --sig release/PROVENANCE_MANIFEST.sig --repo-root /home/quant/mycelium` | **PASS** — Ed25519 signature VALID, **13/13** artifacts byte-accurate, `VERDICT: TRUSTED -> ALLOW EXECUTION` |
-| **Production Seal (`QF-PRODUCTION-01`)** | `python3 scripts/qf_production_01_ceremony.py --verify-seal` | **PASS** — `integrity_verified: true`, Ed25519 valid, **23/23** artifacts match Merkle root `349f4c554841a07a...` |
+| **Provenance Gate** | `~/.local/libexec/quantumflex/verify-provenance --manifest release/PROVENANCE_MANIFEST.json --sig release/PROVENANCE_MANIFEST.sig --repo-root /home/quant/mycelium` | **PASS** — Ed25519 signature VALID, **13/13** manifested artifacts byte-accurate, `VERDICT: TRUSTED -> ALLOW EXECUTION` |
+| **Production Seal (`QF-PRODUCTION-01`)** | `python3 scripts/qf_production_01_ceremony.py --verify-seal` | **PASS** — `integrity_verified: true`, Ed25519 valid, **23/23** manifested artifacts match Merkle root `349f4c554841a07a...` |
 | **Verification Package Checksums** | `(cd docs/verification_package && sha256sum -c MANIFEST.sha256)` | **PASS** — **12/12** artifacts `OK` |
 | **Hardware Roots of Trust** | Pluton TPM 2.0 (`/dev/tpmrm0`, NV `0x1c00010`) + Titan-M3 StrongBox (`pixel-11-pro.pem`) | **PASS** — Active TPM anchor matched (`ecaf3cb1a30281ae...`); enrolled Pixel 11 Pro StrongBox PEM verified |
+
+> **Manifest Scope Boundary:** The `13/13` provenance verification and `23/23` `QF-PRODUCTION-01` seal establish cryptographic integrity **strictly against their existing signed manifests**. They do **not** establish that newly added or modified unmanifested files (such as `scripts/run_quantumflex_audit.py`, `tests/test_run_quantumflex_audit.py`, or this addendum report) are covered by those signatures until a deliberate re-sealing ceremony includes them.
 
 ---
 
