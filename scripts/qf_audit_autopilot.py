@@ -69,6 +69,15 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def write_private(path: Path, text: str) -> None:
+    """Write a state file readable only by this user (0600), even if it already exists with looser perms."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chmod(path, 0o600)
+
+
 # ---------------------------------------------------------------- integrity
 def integrity_problems(root: Path = ROOT) -> list[str]:
     """Engine and autopilot must be committed and unmodified; engine tests must pass."""
@@ -240,7 +249,7 @@ def main() -> int:
         print("REFUSING TO RUN:\n  " + "\n  ".join(problems))
         if not args.dry_run and prev.get("integrity") != "refused":
             _notify(["⛔ audit autopilot refused to run:\n" + "\n".join(problems)])
-            state_file.write_text(json.dumps({**prev, "integrity": "refused", "at": now_iso()}, indent=2))
+            write_private(state_file, json.dumps({**prev, "integrity": "refused", "at": now_iso()}, indent=2))
         return 2
 
     eng = _load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
@@ -298,7 +307,7 @@ def main() -> int:
     prop_digest = sorted(proposals)
     if prop_digest != prev.get("proposals"):
         messages.append(f"📝 {len(proposals)} proposal(s) updated: {PROPOSALS_FILE.relative_to(ROOT)}")
-    state_file.write_text(json.dumps({"at": now_iso(), "integrity": "ok",
+    write_private(state_file, json.dumps({"at": now_iso(), "integrity": "ok",
                                       "selected": chosen.audit_id if chosen else None,
                                       "blocked": blocked, "proposals": prop_digest,
                                       "last_run": run_result, "refused": refused}, indent=2, default=str))

@@ -1,0 +1,14 @@
+{
+  "QF-AUDIT-007": {
+    "reviewer": "claude-code session 2026-11-22",
+    "verdict": "CORRECTED",
+    "note": "Foundry suite reproduced 4/4 against live Morpho.sol. Halmos: 2 of 4 checks were arithmetic identities that never call Morpho.sol; report section 2a added, interest-accrual row changed PASS -> NOT VERIFIED. Morpho's Certora specs already cover these properties.",
+    "reviewed_at": "2026-11-22T15:56:37+00:00"
+  },
+  "QF-AUDIT-008": {
+    "reviewer": "claude-code session 2026-11-22",
+    "verdict": "CONFIRMED",
+    "note": "Reran: Foundry 4/4 (256 runs) on unmocked StrategyManager/DelegationManager/AllocationManager/StrategyBase; Halmos 4/4 calls real Snapshots + Pausable. Rounding tolerance only allows user-side dust loss (assertLe guards gain). Report states Halmos could not handle SlashingLib mulDiv. Program eligibility not independently checked.",
+    "reviewed_at": "2026-11-22T15:56:37+00:00"
+  }
+}

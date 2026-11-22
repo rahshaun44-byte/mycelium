@@ -1,0 +1,16 @@
+{
+  "QF-AUDIT-005": {
+    "scope_last_changed": {
+      "set_at": "2026-11-22T16:03:16+00:00",
+      "set_by": "autopilot",
+      "value": "2025-04-28"
+    }
+  },
+  "QF-AUDIT-007": {
+    "scope_last_changed": {
+      "set_at": "2026-11-22T16:03:17+00:00",
+      "set_by": "autopilot",
+      "value": "2026-11-09"
+    }
+  }
+}
