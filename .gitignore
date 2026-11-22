@@ -137,10 +137,17 @@ household_private/
 /agent/
 /CLAUDE.md
 /amara/
-# /mcp_layer/ selectively un-ignored for v3.4/v3.5 verification & provider provenance
-# ...except the private QF bot (sovereign plane; removed from git in f913aa0).
+# /mcp_layer/ selectively un-ignored ONLY for v3.4/v3.5 verification & provider provenance;
+# all other sovereign mcp_layer modules (including qf_bot/) stay ignored and untracked.
 # Enforced by scripts/check_private_paths_untracked.sh in CI.
-/mcp_layer/qf_bot/
+/mcp_layer/*
+!/mcp_layer/ast_guard.py
+!/mcp_layer/autonomous_swe_pipeline.py
+!/mcp_layer/reference_oracle.py
+!/mcp_layer/providers/
+!/mcp_layer/security/
+/mcp_layer/security/*
+!/mcp_layer/security/data_classification_guard.py
 # Frozen source snapshots embed mcp_layer/qf_bot (4100 files in the v3.4 tarball); keep only SHA256SUMS.
 docs/evidence/v3_4_frozen/*.tar.gz
 /modelfiles/
