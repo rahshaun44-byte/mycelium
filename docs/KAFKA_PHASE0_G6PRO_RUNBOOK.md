@@ -201,3 +201,15 @@ podman volume prune
 5. Nine empty anonymous volumes removed by name. Remaining: the four `qfx-kafka-*` named volumes.
 
 Not yet done: a deliberate g6pro reboot to prove boot survival end to end.
+
+### Host hardening (same session, 03:50–04:31)
+
+- Patched; `unattended-upgrades` installed and enabled; kernel 6.12.118 after the reboot test.
+- sshd: `/etc/ssh/sshd_config.d/10-qf-hardening.conf` — key-only, no root, no X11, `AllowUsers g6pro`.
+- Disabled: avahi-daemon (service + socket), cups-browsed, ModemManager.
+- UFW: port 22 was never open to Anywhere (rule 3: tailnet-only from the Yoga; rule 9: LAN fallback
+  from the Yoga's DHCP address 192.168.4.144). Removed a redundant any-interface SSH rule added in
+  error, and both 8090 rules (nothing listens on 8090). Remaining: loopback, Tailscale UDP 41641,
+  Yoga→22/11434/9092 on tailscale0, Pixel→11434 on tailscale0, Yoga LAN→22.
+- Open: no disk encryption (LUKS needs a reinstall); DHCP reservation for the Yoga so rule 9 cannot
+  follow its address to another device.
