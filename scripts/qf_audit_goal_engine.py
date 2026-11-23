@@ -338,6 +338,31 @@ COMPLIANT_GOAL_REGISTRY: list[AuditGoal] = [
             "StakingRouter & AccountingOracle rebase bounds",
         ],
     ),
+    AuditGoal(
+        audit_id="QF-AUDIT-010",
+        name="Morpho Vault V2 Midnight Adapter (Cantina competition, ends 2026-12-03)",
+        category="Fixed-Rate Credit Valuation, In-Kind Redemption & Enter Gates",
+        program_platform="Cantina",
+        program_url="https://cantina.xyz/competitions/78a6e652-de09-435f-918d-471243508009",
+        max_bounty_usd=400_000,
+        repo_url="https://github.com/morpho-org/vault-v2",
+        pinned_ref="bbeda7b27ae80abcf070e0158cb8a31e87bb2286",
+        dossier_filename="MORPHO_MIDNIGHT_ADAPTER_AUDIT_DOSSIER.json",
+        local_only_authorized=True,
+        complexity_score=8,
+        formal_verifiability_score=7,
+        primary_invariants=[
+            "In-kind redemption (forceDeallocate) cannot be blocked by allocators, sentinels or gates",
+            "IKR admission and ratifier bypass never outlive the adapter's own take",
+            "Shortfall sales remove only proceeds from realAssets; rates absorb the rest",
+        ],
+        local_workdir="audit_targets/morpho-midnight/vault-v2",
+        foundry_cmd=["forge", "test", "--match-contract", "QF010_MidnightAdapterAudit",
+                     "--match-test", "test_QF010", "--fuzz-runs", "256"],
+        target_type="fresh_upgrade",
+        freshness_score=8,
+        integration_edge_score=8,
+    ),
 ]
 
 
