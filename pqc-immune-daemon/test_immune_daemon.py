@@ -457,3 +457,24 @@ if __name__ == "__main__":
     test_recovery_map_loaded_from_rego()
 
     print("\n[ALL 15 SECURITY, COMPLIANCE & SELF-HEALING INVARIANTS 100% VERIFIED]")
+
+
+def test_wasm_map_failure_is_logged_once_not_swallowed(monkeypatch, caplog):
+    """A crashing in-process Wasm evaluator must be reported (once per failure type, since the loop runs
+    every 500 ms) before the daemon falls back to Rego/HTTP for its fallback and recovery maps."""
+    import logging
+    import sentinel.policies.wasm_gatekeeper as wg
+
+    def boom():
+        raise RuntimeError("wasm module corrupt")
+
+    monkeypatch.delenv("PQC_FORCE_HTTP", raising=False)
+    monkeypatch.setattr(wg, "get_membrane_wasm_gatekeeper", boom)
+    immune_daemon._WASM_WARNED.clear()
+    with caplog.at_level(logging.WARNING, logger="immune_daemon"):
+        for _ in range(3):
+            immune_daemon.get_authoritative_fallback_map(opa_endpoint="wasm")
+            immune_daemon.get_authoritative_recovery_map(opa_endpoint="wasm")
+    msgs = [r.getMessage() for r in caplog.records if "Wasm evaluator failed" in r.getMessage()]
+    assert len(msgs) == 2, msgs  # one per map kind, not one per call
+    assert all("RuntimeError" in m for m in msgs)

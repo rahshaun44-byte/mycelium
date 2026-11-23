@@ -83,6 +83,16 @@ DEFAULT_SAFE_MODE_CIPHER = "FrodoKEM-976-AES"
 
 log = logging.getLogger("immune_daemon")
 
+# The decision loop runs every 500 ms; report each distinct Wasm failure once per process, not per tick.
+_WASM_WARNED: set[tuple[str, str]] = set()
+
+
+def _warn_wasm_failure(kind: str, exc: Exception) -> None:
+    key = (kind, type(exc).__name__)
+    if key not in _WASM_WARNED:
+        _WASM_WARNED.add(key)
+        log.warning("Wasm evaluator failed for the %s map (%s); falling back to Rego/HTTP", kind, type(exc).__name__)
+
 
 def setup_logging(verbose: bool = False) -> None:
     level = logging.DEBUG if verbose else logging.INFO
@@ -161,8 +171,8 @@ def get_authoritative_fallback_map(opa_endpoint: str | None = None, rego_path: P
                 m = wasm_gate.get_fallback_map()
                 if m:
                     return m
-        except Exception:
-            pass
+        except Exception as exc:
+            _warn_wasm_failure("fallback", exc)
 
     if opa_endpoint and opa_endpoint != "wasm":
         live = fetch_fallback_map_from_opa(opa_endpoint)
@@ -249,8 +259,8 @@ def get_authoritative_recovery_map(
                 m = wasm_gate.get_recovery_map()
                 if m:
                     return m
-        except Exception:
-            pass
+        except Exception as exc:
+            _warn_wasm_failure("recovery", exc)
 
     if opa_endpoint and opa_endpoint != "wasm":
         live = fetch_recovery_map_from_opa(opa_endpoint)
