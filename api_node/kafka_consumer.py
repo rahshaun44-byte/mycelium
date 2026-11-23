@@ -160,6 +160,7 @@ def consume_messages(consumer):
 
 def main():
     from kafka import KafkaConsumer
+    from src.kafka_security import kafka_security_kwargs
 
     logger.info(f"Initializing Gatekeeper Ingestion Membrane on {KAFKA_BROKER}")
     consumer = KafkaConsumer(
@@ -169,7 +170,9 @@ def main():
         # A lost group offset replays retained pulses; event_id makes that a no-op.
         auto_offset_reset='earliest',
         enable_auto_commit=False,
-        value_deserializer=lambda x: x.decode('utf-8')
+        value_deserializer=lambda x: x.decode('utf-8'),
+        # SASL_SSL + SCRAM when the unit provides credentials; refuses partial config.
+        **kafka_security_kwargs(),
     )
 
     consume_messages(consumer)

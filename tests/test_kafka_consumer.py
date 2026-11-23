@@ -226,3 +226,24 @@ def test_consumer_starts_from_earliest_offset(monkeypatch):
     kafka_consumer.main()
     assert captured["auto_offset_reset"] == "earliest"
     assert captured["enable_auto_commit"] is False
+
+
+def test_consumer_uses_sasl_ssl_when_credentials_configured(monkeypatch):
+    import sys
+    import types
+    import certifi
+    captured = {}
+
+    class _FakeKafkaConsumer:
+        def __init__(self, *topics, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setitem(sys.modules, "kafka", types.SimpleNamespace(KafkaConsumer=_FakeKafkaConsumer))
+    monkeypatch.setattr(kafka_consumer, "consume_messages", lambda consumer: None)
+    monkeypatch.setenv("QF_KAFKA_SASL_USERNAME", "qf-telemetry-consumer")
+    monkeypatch.setenv("QF_KAFKA_SASL_PASSWORD", "x" * 44)
+    monkeypatch.setenv("QF_KAFKA_SSL_CAFILE", certifi.where())
+    kafka_consumer.main()
+    assert captured["security_protocol"] == "SASL_SSL"
+    assert captured["sasl_plain_username"] == "qf-telemetry-consumer"
+    assert captured["group_id"] == "qf-amara-athena-group"

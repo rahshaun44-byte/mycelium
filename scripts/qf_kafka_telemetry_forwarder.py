@@ -21,6 +21,9 @@ import logging
 from pathlib import Path
 from datetime import datetime, timezone
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src.kafka_security import kafka_security_kwargs  # noqa: E402  (Phase 1 SASL_SSL)
+
 try:
     from kafka import KafkaProducer
     KAFKA_AVAILABLE = True
@@ -117,6 +120,8 @@ def _build_producer() -> "KafkaProducer":
         retries=5,
         retry_backoff_ms=200,
         max_in_flight_requests_per_connection=1,
+        # SASL_SSL + SCRAM when the unit provides credentials; refuses partial config.
+        **kafka_security_kwargs(),
     )
 
 def get_system_vitals():
