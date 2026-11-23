@@ -254,6 +254,26 @@ def consume_messages(consumer):
             consumer.commit()
 
 
+def connect_with_retry(factory, attempts=6, delay=2.0, retry_on=(), sleep=None):
+    """Call factory() until it succeeds, retrying only errors in retry_on, with doubling backoff.
+
+    A broker that is briefly unreachable (for example right after a restart) should not kill the
+    consumer. One that stays down re-raises after `attempts`, so systemd's restart policy takes over.
+    """
+    import time
+    sleep = sleep or time.sleep
+    wait = delay
+    for attempt in range(1, attempts + 1):
+        try:
+            return factory()
+        except retry_on as exc:
+            if attempt == attempts:
+                raise
+            logger.warning(f"Kafka connect attempt {attempt}/{attempts} failed ({type(exc).__name__}); retrying in {wait:.0f}s")
+            sleep(wait)
+            wait *= 2
+
+
 def main():
     from kafka import KafkaConsumer
     from src.kafka_security import kafka_security_kwargs
@@ -263,7 +283,13 @@ def main():
     logger.info(f"Ledger bridge: {'ON' if bridge else 'OFF'}")
     logger.info(f"Telemetry signature policy: pinned={sorted(pins)} require_signed={require}")
     logger.info(f"Initializing Gatekeeper Ingestion Membrane on {KAFKA_BROKER}")
-    consumer = KafkaConsumer(
+    try:
+        from kafka.errors import NoBrokersAvailable
+        retry_on = (NoBrokersAvailable,)
+    except ImportError:  # a stubbed kafka module (tests) has no errors submodule
+        retry_on = ()
+
+    consumer = connect_with_retry(lambda: KafkaConsumer(
         KAFKA_TOPIC,
         bootstrap_servers=[KAFKA_BROKER],
         group_id=KAFKA_GROUP,
@@ -273,7 +299,7 @@ def main():
         value_deserializer=lambda x: x.decode('utf-8'),
         # SASL_SSL + SCRAM when the unit provides credentials; refuses partial config.
         **kafka_security_kwargs(),
-    )
+    ), retry_on=retry_on)
 
     consume_messages(consumer)
 

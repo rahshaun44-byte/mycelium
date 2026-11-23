@@ -378,3 +378,48 @@ def test_bridge_failure_never_blocks_telemetry(tkey, monkeypatch):
 
 def test_bridge_is_off_unless_enabled():
     assert kafka_consumer.configure_ledger_bridge({}) is None
+
+
+class _NoBrokers(Exception):
+    pass
+
+
+def test_connect_with_retry_survives_a_brief_broker_outage():
+    calls = []
+
+    def factory():
+        calls.append(1)
+        if len(calls) < 3:
+            raise _NoBrokers("NoBrokersAvailable")
+        return "consumer"
+
+    slept = []
+    got = kafka_consumer.connect_with_retry(factory, attempts=5, delay=2.0, retry_on=(_NoBrokers,), sleep=slept.append)
+    assert got == "consumer"
+    assert len(calls) == 3 and slept == [2.0, 4.0]  # backs off, doesn't spin
+
+
+def test_connect_with_retry_gives_up_after_bounded_attempts():
+    def factory():
+        raise _NoBrokers("NoBrokersAvailable")
+
+    slept = []
+    try:
+        kafka_consumer.connect_with_retry(factory, attempts=3, delay=1.0, retry_on=(_NoBrokers,), sleep=slept.append)
+    except _NoBrokers:
+        pass
+    else:
+        raise AssertionError("must re-raise once attempts are exhausted, so systemd can restart the unit")
+    assert len(slept) == 2
+
+
+def test_connect_with_retry_does_not_retry_unrelated_errors():
+    def factory():
+        raise ValueError("bad config")
+
+    try:
+        kafka_consumer.connect_with_retry(factory, attempts=5, delay=1.0, retry_on=(_NoBrokers,), sleep=lambda s: None)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("configuration errors must fail immediately")
