@@ -37,3 +37,45 @@ def test_producer_uses_sasl_ssl_when_credentials_configured(monkeypatch):
     assert captured["security_protocol"] == "SASL_SSL"
     assert captured["sasl_mechanism"] == "SCRAM-SHA-512"
     assert captured["acks"] == "all"
+
+
+# ---- Phase 2: signing and reconnect backoff --------------------------------------------
+
+def test_seal_signs_when_a_key_is_configured(tmp_path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from src.telemetry_signing import verify_envelope
+    key = Ed25519PrivateKey.generate()
+    p = tmp_path / "k.pem"
+    p.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                    serialization.NoEncryption()))
+    signer = fwd._load_signer({"QF_TELEMETRY_SIGNING_KEY": str(p), "QF_TELEMETRY_KEY_ID": "kid"})
+    payload = {"event_id": "e-1", "data": {"ram_used_pct": 1.0}}
+    env = fwd._seal(payload, signer)
+    assert env["event_id"] == "e-1"
+    assert verify_envelope(env, {"kid": key.public_key()}).pulse == payload
+
+
+def test_no_key_configured_means_unsigned_legacy():
+    assert fwd._load_signer({}) is None
+    assert fwd._seal({"event_id": "e"}, None) == {"event_id": "e"}
+
+
+def test_configured_but_unreadable_key_fails_closed(tmp_path):
+    import pytest
+    with pytest.raises(SystemExit):
+        fwd._load_signer({"QF_TELEMETRY_SIGNING_KEY": str(tmp_path / "absent.pem")})
+
+
+def test_reconnect_backoff_is_time_based_and_capped():
+    b = fwd.ReconnectBackoff(initial=15, cap=120)
+    assert b.due(0)                      # first attempt immediately
+    b.failed(0)
+    assert not b.due(10) and b.due(15)   # 15 s
+    b.failed(15)
+    assert not b.due(40) and b.due(45)   # 30 s
+    for t in (45, 105, 225, 345):
+        b.failed(t)
+    assert b.delay == 120                # capped
+    b.succeeded()
+    assert b.delay == 15

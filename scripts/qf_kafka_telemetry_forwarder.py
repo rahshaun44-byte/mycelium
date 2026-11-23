@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.kafka_security import kafka_security_kwargs  # noqa: E402  (Phase 1 SASL_SSL)
+from src.telemetry_signing import load_private_key, sign_pulse  # noqa: E402  (Phase 2 signed pulses)
 
 try:
     from kafka import KafkaProducer
@@ -102,6 +103,57 @@ def _resolve_compression_type(requested: str) -> str | None:
             )
             return None
     return norm
+
+
+def _load_signer(env=None):
+    """(key, key_id) when QF_TELEMETRY_SIGNING_KEY is set, else None (legacy unsigned).
+    A configured key that cannot be loaded stops the forwarder: never silently unsigned."""
+    env = os.environ if env is None else env
+    path = env.get("QF_TELEMETRY_SIGNING_KEY", "").strip()
+    if not path:
+        return None
+    key_id = env.get("QF_TELEMETRY_KEY_ID", "qfx-yoga-telemetry-v1").strip()
+    try:
+        return load_private_key(path), key_id
+    except Exception as e:  # noqa: BLE001 - any failure here must stop the service
+        logger.critical("Telemetry signing key configured but unusable (%s): %s", path, type(e).__name__)
+        raise SystemExit(1)
+
+
+def _seal(payload: dict, signer) -> dict:
+    """Signed envelope when a signer is configured; the bare pulse otherwise."""
+    if signer is None:
+        return payload
+    key, key_id = signer
+    return sign_pulse(payload, key, key_id)
+
+
+class ReconnectBackoff:
+    """Time-based reconnect attempts after a broker failure: initial delay, doubling, capped.
+    Replaces the old every-20th-pulse probe (~5 min to notice a broker that was back)."""
+
+    def __init__(self, initial: float = 15.0, cap: float = 120.0):
+        self.initial, self.cap = float(initial), float(cap)
+        self.delay = self.initial
+        self.next_at = 0.0
+
+    def due(self, now: float) -> bool:
+        return now >= self.next_at
+
+    def failed(self, now: float) -> None:
+        self.next_at = now + self.delay
+        self.delay = min(self.delay * 2, self.cap)
+
+    def succeeded(self) -> None:
+        self.delay = self.initial
+        self.next_at = 0.0
+
+
+def _close_quietly(producer) -> None:
+    try:
+        producer.close(timeout=1)
+    except Exception:  # noqa: BLE001 - a dead producer may fail to close; it is discarded anyway
+        pass
 
 
 def _build_producer() -> "KafkaProducer":
@@ -263,6 +315,9 @@ def main():
         LINGER_MS,
     )
 
+    signer = _load_signer()
+    logger.info("Telemetry signing: %s", f"ON (key_id={signer[1]})" if signer else "OFF (legacy unsigned)")
+    backoff = ReconnectBackoff()
     producer = None
     seen_event_ids: set[str] = set()
     try:
@@ -295,6 +350,8 @@ def main():
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "data": vitals
             }
+            # Sign before publish *and* before spooling, so replayed pulses are signed too.
+            payload = _seal(payload, signer)
 
             if producer is not None:
                 try:
@@ -322,7 +379,9 @@ def main():
                         sequence_id, e
                     )
                     _spool_locally(payload)
+                    _close_quietly(producer)
                     producer = None
+                    backoff.failed(time.monotonic())
             else:
                 _spool_locally(payload)
                 logger.info(
@@ -333,16 +392,21 @@ def main():
                     vitals.get("configured_kem"),
                     SPOOL_FILE.name
                 )
-                # Periodically probe broker every 20 pulses (~5m) to see if Kafka was started
-                if sequence_id % 20 == 0:
+                # Time-based reconnect with backoff (15 s doubling to 120 s).
+                if backoff.due(time.monotonic()):
                     try:
                         producer = _build_producer()
                         logger.info("Kafka broker %s reconnected. Resuming live stream.", BROKER_HOST)
+                        backoff.succeeded()
                         replayed, dupes = replay_spool(producer, TOPIC_NAME, SPOOL_FILE, seen_event_ids)
                         if replayed or dupes:
                             logger.info("Replayed %d spooled events on reconnect (%d duplicates skipped).", replayed, dupes)
-                    except Exception:
-                        pass
+                    except Exception as e:  # noqa: BLE001
+                        if producer is not None:
+                            _close_quietly(producer)
+                        producer = None
+                        backoff.failed(time.monotonic())
+                        logger.info("Reconnect attempt failed (%s); next in %.0fs", type(e).__name__, backoff.delay)
 
             responsive_sleep(POLL_INTERVAL)
 

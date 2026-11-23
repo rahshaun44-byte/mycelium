@@ -247,3 +247,88 @@ def test_consumer_uses_sasl_ssl_when_credentials_configured(monkeypatch):
     assert captured["security_protocol"] == "SASL_SSL"
     assert captured["sasl_plain_username"] == "qf-telemetry-consumer"
     assert captured["group_id"] == "qf-amara-athena-group"
+
+
+# ---- Phase 2: signed pulses ---------------------------------------------------------------
+
+import pytest as _pytest
+from cryptography.hazmat.primitives import serialization as _ser
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey as _Ed
+from src.telemetry_signing import sign_pulse as _sign
+
+_KID = "qfx-yoga-telemetry-v1"
+
+
+@_pytest.fixture
+def tkey(tmp_path, monkeypatch):
+    key = _Ed.generate()
+    pub = tmp_path / "t.pub.pem"
+    pub.write_bytes(key.public_key().public_bytes(_ser.Encoding.PEM, _ser.PublicFormat.SubjectPublicKeyInfo))
+    kafka_consumer.configure_signature_policy({"QF_TELEMETRY_PUBKEYS": f"{_KID}={pub}",
+                                               "QF_TELEMETRY_REQUIRE_SIGNED": "1"})
+    yield key
+    kafka_consumer.configure_signature_policy({})
+
+
+def _signed(key, event_id="ev-signed-1", kid=_KID):
+    pulse = json.loads(_pulse_with_event_id(event_id))
+    return json.dumps(_sign(pulse, key, kid))
+
+
+def _wire(monkeypatch, conn):
+    embeds = []
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: conn)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda p: embeds.append(p) or {"status": "ingested"})
+    return embeds
+
+
+def test_valid_signed_pulse_is_stored_and_embedded(tkey, monkeypatch):
+    conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-ok")) is True
+    assert conn.cursor_obj.executed[0][1][-1] == "ev-ok"
+    assert len(embeds) == 1
+
+
+def test_tampered_signed_pulse_is_dropped_untouched(tkey, monkeypatch):
+    conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+    env = json.loads(_signed(tkey))
+    env["signed"] = env["signed"].replace("32.0", "99.0")
+    assert kafka_consumer.process_pulse(json.dumps(env)) is True   # commit offset: it never verifies
+    assert conn.cursor_obj.executed == [] and embeds == []
+
+
+def test_unknown_key_is_dropped(tkey, monkeypatch):
+    conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+    other = _Ed.generate()
+    assert kafka_consumer.process_pulse(_signed(other, kid="attacker-key")) is True
+    assert conn.cursor_obj.executed == [] and embeds == []
+
+
+def test_unsigned_pulse_is_dropped_when_signatures_required(tkey, monkeypatch):
+    conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_pulse_with_event_id("ev-unsigned")) is True
+    assert conn.cursor_obj.executed == [] and embeds == []
+
+
+def test_unsigned_pulse_still_accepted_during_rollout(tmp_path, monkeypatch):
+    key = _Ed.generate()
+    pub = tmp_path / "t.pub.pem"
+    pub.write_bytes(key.public_key().public_bytes(_ser.Encoding.PEM, _ser.PublicFormat.SubjectPublicKeyInfo))
+    kafka_consumer.configure_signature_policy({"QF_TELEMETRY_PUBKEYS": f"{_KID}={pub}"})
+    try:
+        conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+        assert kafka_consumer.process_pulse(_pulse_with_event_id("ev-legacy")) is True
+        assert conn.cursor_obj.executed[0][1][-1] == "ev-legacy"
+        # ...but a bad signature is never "legacy"
+        env = json.loads(json.dumps(_sign(json.loads(_pulse_with_event_id("ev-x")), key, _KID)))
+        env["sig"] = "00" * 64
+        conn2 = _FakeConn(); _wire(monkeypatch, conn2)
+        assert kafka_consumer.process_pulse(json.dumps(env)) is True
+        assert conn2.cursor_obj.executed == []
+    finally:
+        kafka_consumer.configure_signature_policy({})
+
+
+def test_require_signed_without_pinned_keys_refuses_to_start():
+    with _pytest.raises(RuntimeError):
+        kafka_consumer.configure_signature_policy({"QF_TELEMETRY_REQUIRE_SIGNED": "1"})

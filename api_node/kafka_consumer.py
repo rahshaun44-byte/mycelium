@@ -64,6 +64,56 @@ def push_to_athena(payload):
         return None
 
 
+# ---- Phase 2: signed pulses ---------------------------------------------------------------
+# Pinned telemetry public keys (key_id -> key) and whether unsigned pulses are still accepted.
+# Set by configure_signature_policy() from the unit environment:
+#   QF_TELEMETRY_PUBKEYS="qfx-yoga-telemetry-v1=/path/to/pub.pem[,kid=path...]"
+#   QF_TELEMETRY_REQUIRE_SIGNED=1   (after rollout; unsigned pulses are then dropped)
+_PINNED_TELEMETRY_KEYS = {}
+_REQUIRE_SIGNED = False
+SIGNATURE_DROPS = {"bad_signature": 0, "unsigned": 0}
+
+
+def configure_signature_policy(env=None):
+    """Load pinned telemetry keys. Refuses (RuntimeError) to require signatures with no pins."""
+    from src.telemetry_signing import load_public_key
+    global _PINNED_TELEMETRY_KEYS, _REQUIRE_SIGNED
+    env = os.environ if env is None else env
+    pins = {}
+    for item in filter(None, (x.strip() for x in env.get("QF_TELEMETRY_PUBKEYS", "").split(","))):
+        kid, _, path = item.partition("=")
+        if not kid or not path:
+            raise RuntimeError(f"malformed QF_TELEMETRY_PUBKEYS entry: {item!r}")
+        pins[kid.strip()] = load_public_key(path.strip())
+    require = env.get("QF_TELEMETRY_REQUIRE_SIGNED", "").strip() in {"1", "true", "yes"}
+    if require and not pins:
+        raise RuntimeError("QF_TELEMETRY_REQUIRE_SIGNED is set but no telemetry keys are pinned")
+    _PINNED_TELEMETRY_KEYS, _REQUIRE_SIGNED = pins, require
+    return pins, require
+
+
+def _admit(data):
+    """Return the pulse to store, or None to drop it. Signed envelopes must verify against a
+    pinned key, always; unsigned pulses are accepted only while signatures are not required."""
+    from src.telemetry_signing import TelemetrySignatureError, verify_envelope
+    if isinstance(data, dict) and "signed" in data and "sig" in data:
+        try:
+            v = verify_envelope(data, _PINNED_TELEMETRY_KEYS)
+        except TelemetrySignatureError as e:
+            SIGNATURE_DROPS["bad_signature"] += 1
+            logger.warning(f"[SECURITY] Dropping telemetry with invalid signature "
+                           f"(key_id={data.get('key_id')!r}): {e} "
+                           f"[total bad={SIGNATURE_DROPS['bad_signature']}]")
+            return None
+        return v.pulse
+    if _REQUIRE_SIGNED:
+        SIGNATURE_DROPS["unsigned"] += 1
+        logger.warning(f"[SECURITY] Dropping unsigned telemetry (signatures required) "
+                       f"[total unsigned={SIGNATURE_DROPS['unsigned']}]")
+        return None
+    return data
+
+
 def process_pulse(msg_value):
     """Persist one telemetry pulse.
 
@@ -78,6 +128,10 @@ def process_pulse(msg_value):
     except (TypeError, json.JSONDecodeError) as e:
         logger.error(f"Pulse processing failure: dropping malformed payload: {e}")
         return True
+
+    data = _admit(data)
+    if data is None:
+        return True   # never verifies: commit the offset, store nothing, embed nothing
 
     try:
         vitals = data.get("data") if isinstance(data.get("data"), dict) else data
@@ -162,6 +216,8 @@ def main():
     from kafka import KafkaConsumer
     from src.kafka_security import kafka_security_kwargs
 
+    pins, require = configure_signature_policy()
+    logger.info(f"Telemetry signature policy: pinned={sorted(pins)} require_signed={require}")
     logger.info(f"Initializing Gatekeeper Ingestion Membrane on {KAFKA_BROKER}")
     consumer = KafkaConsumer(
         KAFKA_TOPIC,
