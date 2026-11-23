@@ -1,16 +1,48 @@
 {
   "QF-AUDIT-005": {
     "scope_last_changed": {
-      "set_at": "2026-11-22T16:03:16+00:00",
+      "set_at": "2026-11-23T23:03:11+00:00",
       "set_by": "autopilot",
       "value": "2025-04-28"
     }
   },
   "QF-AUDIT-007": {
     "scope_last_changed": {
-      "set_at": "2026-11-22T16:03:17+00:00",
+      "set_at": "2026-11-23T23:03:11+00:00",
       "set_by": "autopilot",
-      "value": "2026-11-09"
+      "value": "2026-11-19"
+    }
+  },
+  "QF-AUDIT-010": {
+    "audit_report_ref": {
+      "set_at": "2026-11-23T23:02:17+00:00",
+      "set_by": "human",
+      "value": "audits/2026-10-12-midnight-adapter-cantina-draft.pdf"
+    },
+    "audited_commit": {
+      "set_at": "2026-11-23T23:02:17+00:00",
+      "set_by": "human",
+      "value": "6476e9d91245b0934377ef09edd201f6bf0e46ec"
+    },
+    "last_audit_date": {
+      "set_at": "2026-11-23T20:20:58+00:00",
+      "set_by": "human",
+      "value": "2026-10-12"
+    },
+    "scope_last_changed": {
+      "set_at": "2026-11-23T23:03:12+00:00",
+      "set_by": "autopilot",
+      "value": "2026-11-10"
+    },
+    "terms_checked_on": {
+      "set_at": "2026-11-23T20:20:58+00:00",
+      "set_by": "human",
+      "value": "2026-11-23"
+    },
+    "us_eligible": {
+      "set_at": "2026-11-23T20:20:58+00:00",
+      "set_by": "human",
+      "value": true
     }
   }
 }

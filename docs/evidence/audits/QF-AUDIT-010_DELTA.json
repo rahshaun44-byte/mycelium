@@ -1,0 +1,1676 @@
+{
+  "audit_id": "QF-AUDIT-010",
+  "audit_report_ref": "audits/2026-10-12-midnight-adapter-cantina-draft.pdf",
+  "base": "6476e9d91245b0934377ef09edd201f6bf0e46ec",
+  "counts": {
+    "copied": 0,
+    "deleted": 0,
+    "modified": 0,
+    "net_new": 11,
+    "renamed": 9,
+    "unresolved": 0
+  },
+  "files": [
+    {
+      "content_changed": true,
+      "evidence": "recovered via git log --follow: src/adapters/MidnightAdapter.sol (rename commit score 98; base->head similarity not measured)",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/MidnightAdapter.sol",
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "similarity": null,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "recovered via git log --follow: src/adapters/MidnightAdapterFactory.sol (rename commit score 100; base->head similarity not measured)",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/MidnightAdapterFactory.sol",
+      "path": "src/adapters/midnight/MidnightAdapterFactory.sol",
+      "similarity": null,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": "not a Solidity file",
+      "old_path": null,
+      "path": "src/adapters/midnight/README.md",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGateFactory.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGateFactory.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IEnterGateFactory.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IEnterSubGate.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGateFactory.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "no history before the audited commit",
+      "functions_unavailable": null,
+      "old_path": null,
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGateFactory.sol",
+      "similarity": null,
+      "status": "NET_NEW"
+    },
+    {
+      "content_changed": true,
+      "evidence": "git R051: src/adapters/interfaces/IMidnightAdapter.sol -> src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/interfaces/IMidnightAdapter.sol",
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "similarity": 51,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "recovered via git log --follow: src/adapters/interfaces/IMidnightAdapterFactory.sol (rename commit score 100; base->head similarity not measured)",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/interfaces/IMidnightAdapterFactory.sol",
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapterFactory.sol",
+      "similarity": null,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "recovered via git log --follow: src/adapters/libraries/DurationsLib.sol (rename commit score 98; base->head similarity not measured)",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/libraries/DurationsLib.sol",
+      "path": "src/adapters/midnight/libraries/PackedDurationsLib.sol",
+      "similarity": null,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "git R072: src/adapters/ratifiers/MidnightAdapterPriceRatifierV1.sol -> src/adapters/midnight/ratifiers/MidnightAdapterPriceRatifierV1.sol",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/ratifiers/MidnightAdapterPriceRatifierV1.sol",
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterPriceRatifierV1.sol",
+      "similarity": 72,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "git R072: src/adapters/ratifiers/MidnightAdapterRateRatifierV1.sol -> src/adapters/midnight/ratifiers/MidnightAdapterRateRatifierV1.sol",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/ratifiers/MidnightAdapterRateRatifierV1.sol",
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterRateRatifierV1.sol",
+      "similarity": 72,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "git R056: src/adapters/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol -> src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "similarity": 56,
+      "status": "RENAMED"
+    },
+    {
+      "content_changed": true,
+      "evidence": "git R056: src/adapters/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol -> src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "functions_unavailable": null,
+      "old_path": "src/adapters/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "similarity": 56,
+      "status": "RENAMED"
+    }
+  ],
+  "functions": [
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -236 +327,15 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Setting type(uint128).max cancels all offers of the adapter in the group.\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        require(newMaxNetSellRate <= maxNetSellRate, MaxNetSellRateTooHigh());\n+        maxNetSellRate = newMaxNetSellRate.toUint128();\n+        emit DecreaseMaxNetSellRate(newMaxNetSellRate);\n+    }\n+\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        marketData[marketId].minForceSellPrice = newMinForceSellPrice;\n+        emit SetMinForceSellPrice(marketId, newMinForceSellPrice);\n+    }\n+\n+    /* ALLOCATOR FUNCTIONS */\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "decreaseMaxNetSellRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -170,2 +260,10 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        maxTtm = newMaxTtm.toUint32();\n-        emit SetMaxTtm(newMaxTtm);\n+        require(newMaxTtm >= maxTtm, MaxTtmTooLow());\n+        maxTtm = newMaxTtm.toUint128();\n+        emit IncreaseMaxTtm(newMaxTtm);\n+    }\n+\n+    function decreaseMaxTtm(uint256 newMaxTtm) external {\n+        require(isCurator(msg.sender) || isSentinel(msg.sender), NotAuthorized());\n+        require(newMaxTtm <= maxTtm, MaxTtmTooHigh());\n+        maxTtm = newMaxTtm.toUint128();\n+        emit DecreaseMaxTtm(msg.sender, newMaxTtm);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "decreaseMaxTtm(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -203,5 +298,5 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Help prevent operational errors when selling.\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external {\n-        require(msg.sender == IVaultV2(parentVault).curator(), NotAuthorized());\n-        noSalesWithShortfall = newNoSalesWithShortfall;\n-        emit SetNoSalesWithShortfall(newNoSalesWithShortfall);\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external {\n+        timelocked();\n+        require(newMinNetBuyRate <= minNetBuyRate, MinNetBuyRateTooHigh());\n+        minNetBuyRate = newMinNetBuyRate.toUint128();\n+        emit DecreaseMinNetBuyRate(newMinNetBuyRate);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "decreaseMinNetBuyRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -216 +312,7 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /* ALLOCATOR FUNCTIONS */\n+    /// @dev Floors at zero so that a sale consuming allowance cannot cause a pending decrease to revert.\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        uint128 newShortfallAllowance = uint256(shortfallAllowance).zeroFloorSub(allowanceDecrease).toUint128();\n+        shortfallAllowance = newShortfallAllowance;\n+        emit DecreaseShortfallAllowance(newShortfallAllowance);\n+    }"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "decreaseShortfallAllowance(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -277 +373,18 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+    }\n+\n+    /// @dev Irreversibly removes a market without moving its Midnight credit.\n+    /// @dev Buys, withdrawals, sales and force deallocations of the market then revert.\n+    /// @dev When submitting forceRemove, it's recommended to put the cap of at least one of the market's ids (e.g. the caps of the id of a broken collateral) to zero, to avoid allocators buying in the market just before it is force removed.\n+    function forceRemove(bytes32 marketId) external {\n+        timelocked();\n+        MarketData storage _marketData = marketData[marketId];\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = 0;\n+        _marketData.forceRemoved = true;\n+        emit ForceRemove(marketId, oldNetCredit);\n+        if (oldNetCredit > 0) {\n+            removeMarket(marketId);\n+            Market memory market = IMidnight(midnight).toMarket(marketId);\n+            // forge-lint: disable-next-item(unsafe-typecast) net credit fits in uint128.\n+            IVaultV2(parentVault).deallocate(address(this), abi.encode(ids(market), -int256(oldNetCredit)), 0);\n+        }"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "external_call"
+      ],
+      "signature": "forceRemove(bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -218,16 +320,5 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function take(Offer memory offer, bytes memory ratifierData, uint256 units, bytes memory takerCallbackData)\n-        external\n-    {\n-        require(IVaultV2(parentVault).isAllocator(msg.sender), NotAuthorized());\n-        require(offer.market.loanToken == asset, LoanAssetMismatch());\n-        require(!IMidnight(midnight).liquidationLocked(IdLib.toId(offer.market), address(this)), SellInProgress());\n-        IMidnight(midnight)\n-            .take(\n-                offer,\n-                ratifierData,\n-                units,\n-                address(this),\n-                offer.buy ? address(this) : address(0),\n-                address(this),\n-                takerCallbackData\n-            );\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external {\n+        timelocked();\n+        require(newMaxNetSellRate >= maxNetSellRate, MaxNetSellRateTooLow());\n+        maxNetSellRate = newMaxNetSellRate.toUint128();\n+        emit IncreaseMaxNetSellRate(newMaxNetSellRate);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "increaseMaxNetSellRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -168 +258 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function setMaxTtm(uint256 newMaxTtm) external {\n+    function increaseMaxTtm(uint256 newMaxTtm) external {",
+        "@@ -170,2 +260,10 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        maxTtm = newMaxTtm.toUint32();\n-        emit SetMaxTtm(newMaxTtm);\n+        require(newMaxTtm >= maxTtm, MaxTtmTooLow());\n+        maxTtm = newMaxTtm.toUint128();\n+        emit IncreaseMaxTtm(newMaxTtm);\n+    }\n+\n+    function decreaseMaxTtm(uint256 newMaxTtm) external {\n+        require(isCurator(msg.sender) || isSentinel(msg.sender), NotAuthorized());\n+        require(newMaxTtm <= maxTtm, MaxTtmTooHigh());\n+        maxTtm = newMaxTtm.toUint128();\n+        emit DecreaseMaxTtm(msg.sender, newMaxTtm);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "increaseMaxTtm(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -195,6 +291,5 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Help prevent operational errors when buying.\n-    /// @dev Also bounds the rate decrease of loss sales.\n-    function setMinRate(uint256 newMinRate) external {\n-        require(msg.sender == IVaultV2(parentVault).curator(), NotAuthorized());\n-        minRate = newMinRate.toUint64();\n-        emit SetMinRate(newMinRate);\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        require(newMinNetBuyRate >= minNetBuyRate, MinNetBuyRateTooLow());\n+        minNetBuyRate = newMinNetBuyRate.toUint128();\n+        emit IncreaseMinNetBuyRate(newMinNetBuyRate);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "increaseMinNetBuyRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -210,4 +305,5 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external {\n-        require(msg.sender == IVaultV2(parentVault).curator(), NotAuthorized());\n-        noSalesBelowFaceValue = newNoSalesBelowFaceValue;\n-        emit SetNoSalesBelowFaceValue(newNoSalesBelowFaceValue);\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external {\n+        timelocked();\n+        uint128 newShortfallAllowance = (shortfallAllowance + allowanceIncrease).toUint128();\n+        shortfallAllowance = newShortfallAllowance;\n+        emit IncreaseShortfallAllowance(newShortfallAllowance);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "state_write"
+      ],
+      "signature": "increaseShortfallAllowance(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -96,0 +170,16 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+        emit Constructor(_parentVault, _midnight, _durations, _enterGateFactory);\n+    }\n+\n+    /* MULTICALL */\n+\n+    /// @dev Useful for EOAs to batch curator and allocator calls.\n+    /// @dev Does not return anything, because accounts who would use the return data would be contracts, which can do the multicall themselves.\n+    function multicall(bytes[] calldata data) external {\n+        for (uint256 i = 0; i < data.length; i++) {\n+            (bool success, bytes memory returnData) = address(this).delegatecall(data[i]);\n+            if (!success) {\n+                assembly (\"memory-safe\") {\n+                    revert(add(32, returnData), mload(returnData))\n+                }\n+            }\n+        }"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "multicall(bytes[])"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -236 +327,15 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Setting type(uint128).max cancels all offers of the adapter in the group.\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        require(newMaxNetSellRate <= maxNetSellRate, MaxNetSellRateTooHigh());\n+        maxNetSellRate = newMaxNetSellRate.toUint128();\n+        emit DecreaseMaxNetSellRate(newMaxNetSellRate);\n+    }\n+\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external {\n+        require(isCurator(msg.sender), NotAuthorized());\n+        marketData[marketId].minForceSellPrice = newMinForceSellPrice;\n+        emit SetMinForceSellPrice(marketId, newMinForceSellPrice);\n+    }\n+\n+    /* ALLOCATOR FUNCTIONS */\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "setMinForceSellPrice(bytes32,uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapterFactory",
+      "hunks": [
+        "@@ -0,0 +1,42 @@\n+// SPDX-License-Identifier: MIT\n+// Copyright (c) 2025 Morpho Association\n+pragma solidity 0.8.37;\n+\n+import {MidnightAdapter} from \"./MidnightAdapter.sol\";\n+import {IMidnightAdapterFactory} from \"./interfaces/IMidnightAdapterFactory.sol\";\n+\n+contract MidnightAdapterFactory is IMidnightAdapterFactory {\n+    /* IMMUTABLES */\n+\n+    address public immutable midnight;\n+\n+    /* STORAGE */\n+\n+    mapping(address account => bool) public isCreated;\n+\n+    /* CONSTRUCTOR */\n+\n+    constructor(address _midnight) {\n+        midnight = _midnight;\n+        emit CreateMidnightAdapterFactory(_midnight);\n+    }\n+\n+    /* FUNCTIONS */\n+\n+    /// @dev The array of capped durations must be of size <= 8, and strictly increasing. Durations must be > 0 and fit on 32 bits.\n+    /// @dev See the ENTER GATE section in MidnightAdapter for more details on enterGateFactory.\n+    /// @dev The salt is derived from msg.sender to prevent front-running issues. Bundles (shared msg.sender) must derive preSalt from the initiator too.\n+    function createMidnightAdapter(\n+        address parentVault,\n+        uint256[] calldata durations,\n+        address enterGateFactory,\n+        bytes32 preSalt\n+    ) external returns (address) {\n+        bytes32 salt = keccak256(abi.encode(preSalt, msg.sender));\n+        address _midnightAdapter =\n+            address(new MidnightAdapter{salt: salt}(parentVault, midnight, durations, enterGateFactory));\n+        isCreated[_midnightAdapter] = true;\n+        emit CreateMidnightAdapter(msg.sender, parentVault, durations, preSalt, _midnightAdapter, enterGateFactory);\n+        return _midnightAdapter;\n+    }\n+}"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapterFactory.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "createMidnightAdapter(address,uint256[],address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "addAdmitterFactory(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "admit(address,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "canIncreaseCredit(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "canIncreaseDebt(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "roleSetter()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "unadmit()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGateFactory.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "createIKRCompatibleEnterGate(address,bool,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "DOMAIN_SEPARATOR()"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth"
+      ],
+      "signature": "creditIncreaseAllowed(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth"
+      ],
+      "signature": "debtIncreaseAllowed(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "multicall(bytes[])"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "setIsWhitelisted(bool,address,bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "setIsWhitelistedWithSig(bool,address,bool,uint256,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "setIsWhitelister(bool,address,bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "setRoleSetter(bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGateFactory.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "createWhitelistEnterSubGate(address,address,bool,bool,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IEnterGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IEnterGateFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isCreated(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "creditIncreaseAllowed(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "debtIncreaseAllowed(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "roleSetter(bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "addAdmitterFactory(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "admit(address,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "admitEnabled()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "admitterFactory(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "roleSetter()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "subGate()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "unadmit()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IIKRCompatibleEnterGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IIKRCompatibleEnterGateFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "createIKRCompatibleEnterGate(address,bool,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "CREDIT_OPEN()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "DEBT_OPEN()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "DOMAIN_SEPARATOR()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isWhitelisted(bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isWhitelister(bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "multicall(bytes[])"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "nonces(bool,address,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsWhitelisted(bool,address,bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsWhitelistedWithSig(bool,address,bool,uint256,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsWhitelister(bool,address,bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGate.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setRoleSetter(bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGateFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "createWhitelistEnterSubGate(address,address,bool,bool,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IWhitelistEnterSubGateFactory",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/interfaces/IWhitelistEnterSubGateFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isCreated(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -91,0 +127 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n+    function MAX_DURATIONS() external view returns (uint256);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "MAX_DURATIONS()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "admitting()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "decreaseMaxNetSellRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "decreaseMaxTtm(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "decreaseMinNetBuyRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "decreaseShortfallAllowance(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -92,0 +129 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n+    function enterGateFactory() external view returns (address);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "enterGateFactory()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -87,0 +122 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n+    function factory() external view returns (address);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "factory()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -121,2 +169,3 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function withdrawToVault(Market memory market, uint256 withdrawnAssets) external;\n-    function take(Offer memory offer, bytes memory ratifierData, uint256 units, bytes memory takerCallbackData) external;\n+    function forceRemove(bytes32 marketId) external;\n+    function take(Offer memory offer, bytes calldata ratifierData, uint256 units, bytes calldata takerCallbackData)\n+        external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "forceRemove(bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "inProgressBuyMarketId()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "inProgressBuyNetCredit()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "inProgressBuyNetRate()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "increaseMaxNetSellRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "increaseMaxTtm(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "increaseMinNetBuyRate(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "increaseShortfallAllowance(uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "maxNetSellRate()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "minNetBuyRate()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -102,0 +144 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n+    function multicall(bytes[] calldata data) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "multicall(bytes[])"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -108,4 +150,10 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function setMinRate(uint256 newMinRate) external;\n-    function setMaxTtm(uint256 newMaxTtm) external;\n-    function setNoSalesWithShortfall(bool newNoSalesWithShortfall) external;\n-    function setNoSalesBelowFaceValue(bool newNoSalesBelowFaceValue) external;\n+    function increaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function decreaseMinNetBuyRate(uint256 newMinNetBuyRate) external;\n+    function increaseMaxTtm(uint256 newMaxTtm) external;\n+    function decreaseMaxTtm(uint256 newMaxTtm) external;\n+    function increaseShortfallAllowance(uint256 allowanceIncrease) external;\n+    function decreaseShortfallAllowance(uint256 allowanceDecrease) external;\n+    function increaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    function decreaseMaxNetSellRate(uint256 newMaxNetSellRate) external;\n+    /// @dev Curator-only and immediate in either direction.\n+    function setMinForceSellPrice(bytes32 marketId, uint256 newMinForceSellPrice) external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setMinForceSellPrice(bytes32,uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -97,3 +134,7 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function minRate() external view returns (uint64);\n-    function noSalesWithShortfall() external view returns (bool);\n-    function noSalesBelowFaceValue() external view returns (bool);\n+    function minNetBuyRate() external view returns (uint128);\n+    function shortfallAllowance() external view returns (uint128);\n+    function inProgressBuyMarketId() external view returns (bytes32);\n+    function inProgressBuyNetCredit() external view returns (uint256);\n+    function inProgressBuyNetRate() external view returns (uint64);\n+    function admitting() external view returns (bool);\n+    function maxNetSellRate() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "shortfallAllowance()"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterFactory",
+      "hunks": [
+        "@@ -0,0 +1,28 @@\n+// SPDX-License-Identifier: MIT\n+// Copyright (c) 2025 Morpho Association\n+pragma solidity >=0.5.0;\n+\n+interface IMidnightAdapterFactory {\n+    /* EVENTS */\n+\n+    event CreateMidnightAdapterFactory(address indexed midnight);\n+    event CreateMidnightAdapter(\n+        address indexed caller,\n+        address indexed parentVault,\n+        uint256[] durations,\n+        bytes32 preSalt,\n+        address indexed midnightAdapter,\n+        address enterGateFactory\n+    );\n+\n+    /* FUNCTIONS */\n+\n+    function midnight() external view returns (address);\n+    function isCreated(address account) external view returns (bool);\n+    function createMidnightAdapter(\n+        address parentVault,\n+        uint256[] calldata durations,\n+        address enterGateFactory,\n+        bytes32 preSalt\n+    ) external returns (address);\n+}"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapterFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "createMidnightAdapter(address,uint256[],address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterFactory",
+      "hunks": [
+        "@@ -0,0 +1,28 @@\n+// SPDX-License-Identifier: MIT\n+// Copyright (c) 2025 Morpho Association\n+pragma solidity >=0.5.0;\n+\n+interface IMidnightAdapterFactory {\n+    /* EVENTS */\n+\n+    event CreateMidnightAdapterFactory(address indexed midnight);\n+    event CreateMidnightAdapter(\n+        address indexed caller,\n+        address indexed parentVault,\n+        uint256[] durations,\n+        bytes32 preSalt,\n+        address indexed midnightAdapter,\n+        address enterGateFactory\n+    );\n+\n+    /* FUNCTIONS */\n+\n+    function midnight() external view returns (address);\n+    function isCreated(address account) external view returns (bool);\n+    function createMidnightAdapter(\n+        address parentVault,\n+        uint256[] calldata durations,\n+        address enterGateFactory,\n+        bytes32 preSalt\n+    ) external returns (address);\n+}"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapterFactory.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isCreated(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -32 +33,4 @@ contract MidnightAdapterPriceRatifierV1 is IMidnightAdapterPriceRatifierV1 {\n-    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified) external returns (bytes32) {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32)\n+    {",
+        "@@ -35,2 +39,4 @@ contract MidnightAdapterPriceRatifierV1 is IMidnightAdapterPriceRatifierV1 {\n-            IVaultV2(parentVault).isAllocator(msg.sender)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(msg.sender)),\n+            (IVaultV2(parentVault).isAllocator(onBehalf)\n+                    || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(onBehalf)))\n+                && (msg.sender == onBehalf\n+                    || IMidnight(IMidnightAdapter(maker).midnight()).isAuthorized(onBehalf, msg.sender)),",
+        "@@ -40 +46 @@ contract MidnightAdapterPriceRatifierV1 is IMidnightAdapterPriceRatifierV1 {\n-        emit SetIsRootRatified(msg.sender, maker, root, newIsRootRatified);\n+        emit SetIsRootRatified(msg.sender, onBehalf, maker, root, newIsRootRatified);"
+      ],
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterPriceRatifierV1.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "setIsRootRatified(address,bytes32,bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -36 +37,4 @@ contract MidnightAdapterRateRatifierV1 is IMidnightAdapterRateRatifierV1 {\n-    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified) external returns (bytes32) {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32)\n+    {",
+        "@@ -39,2 +43,4 @@ contract MidnightAdapterRateRatifierV1 is IMidnightAdapterRateRatifierV1 {\n-            IVaultV2(parentVault).isAllocator(msg.sender)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(msg.sender)),\n+            (IVaultV2(parentVault).isAllocator(onBehalf)\n+                    || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(onBehalf)))\n+                && (msg.sender == onBehalf\n+                    || IMidnight(IMidnightAdapter(maker).midnight()).isAuthorized(onBehalf, msg.sender)),",
+        "@@ -44 +50 @@ contract MidnightAdapterRateRatifierV1 is IMidnightAdapterRateRatifierV1 {\n-        emit SetIsRootRatified(msg.sender, maker, root, newIsRootRatified);\n+        emit SetIsRootRatified(msg.sender, onBehalf, maker, root, newIsRootRatified);"
+      ],
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterRateRatifierV1.sol",
+      "priority": "P0",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "setIsRootRatified(address,bytes32,bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -44,0 +61,3 @@ interface IMidnightAdapterPriceRatifierV1 is IRatifiersV1Common {\n+    function isRootRatified(address maker, bytes32 root) external view returns (bool);\n+    function rootNonce(address maker, bytes32 root) external view returns (uint128);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isRootRatified(address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -44,0 +61,3 @@ interface IMidnightAdapterPriceRatifierV1 is IRatifiersV1Common {\n+    function isRootRatified(address maker, bytes32 root) external view returns (bool);\n+    function rootNonce(address maker, bytes32 root) external view returns (uint128);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "rootNonce(address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -41,0 +42,16 @@ interface IMidnightAdapterPriceRatifierV1 is IRatifiersV1Common {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32);\n+\n+    function setIsRootRatifiedWithSig(\n+        address maker,\n+        bytes32 root,\n+        uint256 height,\n+        bool newIsRootRatified,\n+        uint128 nonce,\n+        uint256 deadline,\n+        uint8 v,\n+        bytes32 r,\n+        bytes32 s\n+    ) external returns (bytes32);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsRootRatified(address,bytes32,bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -41,0 +42,16 @@ interface IMidnightAdapterPriceRatifierV1 is IRatifiersV1Common {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32);\n+\n+    function setIsRootRatifiedWithSig(\n+        address maker,\n+        bytes32 root,\n+        uint256 height,\n+        bool newIsRootRatified,\n+        uint128 nonce,\n+        uint256 deadline,\n+        uint8 v,\n+        bytes32 r,\n+        bytes32 s\n+    ) external returns (bytes32);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterPriceRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsRootRatifiedWithSig(address,bytes32,uint256,bool,uint128,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -44,0 +61,3 @@ interface IMidnightAdapterRateRatifierV1 is IRatifiersV1Common {\n+    function isRootRatified(address maker, bytes32 root) external view returns (bool);\n+    function rootNonce(address maker, bytes32 root) external view returns (uint128);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "isRootRatified(address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -44,0 +61,3 @@ interface IMidnightAdapterRateRatifierV1 is IRatifiersV1Common {\n+    function isRootRatified(address maker, bytes32 root) external view returns (bool);\n+    function rootNonce(address maker, bytes32 root) external view returns (uint128);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "rootNonce(address,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -41,0 +42,16 @@ interface IMidnightAdapterRateRatifierV1 is IRatifiersV1Common {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32);\n+\n+    function setIsRootRatifiedWithSig(\n+        address maker,\n+        bytes32 root,\n+        uint256 height,\n+        bool newIsRootRatified,\n+        uint128 nonce,\n+        uint256 deadline,\n+        uint8 v,\n+        bytes32 r,\n+        bytes32 s\n+    ) external returns (bytes32);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsRootRatified(address,bytes32,bool,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IMidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -41,0 +42,16 @@ interface IMidnightAdapterRateRatifierV1 is IRatifiersV1Common {\n+    function setIsRootRatified(address maker, bytes32 root, bool newIsRootRatified, address onBehalf)\n+        external\n+        returns (bytes32);\n+\n+    function setIsRootRatifiedWithSig(\n+        address maker,\n+        bytes32 root,\n+        uint256 height,\n+        bool newIsRootRatified,\n+        uint128 nonce,\n+        uint256 deadline,\n+        uint8 v,\n+        bytes32 r,\n+        bytes32 s\n+    ) external returns (bytes32);\n+"
+      ],
+      "path": "src/adapters/midnight/ratifiers/interfaces/IMidnightAdapterRateRatifierV1.sol",
+      "priority": "P0",
+      "signals": [],
+      "signature": "setIsRootRatifiedWithSig(address,bytes32,uint256,bool,uint128,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -292 +405,2 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function allocate(bytes memory data, uint256, bytes4, address caller)\n+    /// @dev Returns the bought market's ids and the change in the adapter's net credit in this market.\n+    function allocate(bytes memory data, uint256, bytes4, address sender)",
+        "@@ -298 +412 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(caller == address(this), SelfAllocationOnly());\n+        require(sender == address(this), SelfAllocationOnly());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "allocate(bytes,uint256,bytes4,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -86 +152,2 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    constructor(address _parentVault, address _midnight, uint256[] memory _durations) {\n+    constructor(address _parentVault, address _midnight, uint256[] memory _durations, address _enterGateFactory) {\n+        factory = msg.sender;",
+        "@@ -89,0 +157 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+        enterGateFactory = _enterGateFactory;",
+        "@@ -91,2 +158,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        SafeERC20Lib.safeApprove(asset, _midnight, type(uint256).max);\n-        SafeERC20Lib.safeApprove(asset, _parentVault, type(uint256).max);",
+        "@@ -95 +161,8 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        packedDurations = DurationsLib.pack(_durations);\n+        require(_durations.length <= MAX_DURATIONS, TooManyDurations());\n+        uint256 previousDuration;\n+        for (uint256 i = 0; i < _durations.length; i++) {\n+            require(_durations[i] > previousDuration, DurationsNotIncreasing());\n+            require(_durations[i] <= type(uint32).max, DurationTooHigh());\n+            previousDuration = _durations[i];\n+        }\n+        packedDurations = PackedDurationsLib.pack(_durations);",
+        "@@ -96,0 +170,16 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+        emit Constructor(_parentVault, _midnight, _durations, _enterGateFactory);\n+    }\n+\n+    /* MULTICALL */\n+\n+    /// @dev Useful for EOAs to batch curator and allocator calls.\n+    /// @dev Does not return anything, because accounts who would use the return data would be contracts, which can do the multicall themselves.\n+    function multicall(bytes[] calldata data) external {\n+        for (uint256 i = 0; i < data.length; i++) {\n+            (bool success, bytes memory returnData) = address(this).delegatecall(data[i]);\n+            if (!success) {\n+                assembly (\"memory-safe\") {\n+                    revert(add(32, returnData), mload(returnData))\n+                }\n+            }\n+        }"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "constructor(address,address,uint256[],address)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -302,3 +416,6 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Called by this adapter from a sell callback or a withdraw.\n-    /// @dev Called by anyone through forceDeallocate. The adapter sells to the given buy offer, with the caller as receiver and pulls the full credit value from the caller.\n-    function deallocate(bytes memory data, uint256 assets, bytes4 messageSig, address caller)\n+    /// @dev Called by anyone through forceDeallocate. The adapter sells credit of the given market to the given taker at face value plus the settlement fee, paid by the sender.\n+    /// @dev Called by an allocator or sentinel through deallocate: withdraws `assets` from the given market (`abi.encode(market)`) to the vault.\n+    /// @dev Called by this adapter from a sell callback or a self-funded buy callback: `data` is already ABI-encoded `(bytes32[] ids, int256 change)`.\n+    /// @dev If the market's enter gate comes from enterGateFactory, the adapter admits the taker in it during the sale.\n+    /// @dev Returns the market's ids and the change in the adapter's net credit in this market.\n+    function deallocate(bytes calldata data, uint256 assets, bytes4 selector, address sender)",
+        "@@ -309,7 +426,40 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        if (messageSig == IVaultV2.forceDeallocate.selector) {\n-            (Offer memory offer, bytes memory ratifierData) = abi.decode(data, (Offer, bytes));\n-            require(offer.buy && offer.market.loanToken == asset, IncorrectOffer());\n-            bytes32 marketId = IdLib.toId(offer.market);\n-            require(!IMidnight(midnight).liquidationLocked(marketId, address(this)), SellInProgress());\n-            IVaultV2(parentVault).accrueInterest();\n-\n+        SafeERC20Lib.forceApproveMax(asset, parentVault);\n+        if (selector == IVaultV2.forceDeallocate.selector) {\n+            (Market memory market, address taker) = abi.decode(data, (Market, address));\n+            require(taker == sender || IMidnight(midnight).isAuthorized(taker, sender), NotAuthorized());\n+            require(IVaultV2(parentVault).balanceOf(taker) > 0, TakerHasNoShares());\n+            require(market.loanToken == asset, LoanAssetMismatch());\n+            bytes32 marketId = IdLib.toId(market);\n+            require(!liquidationLocked(marketId), SellInProgress());\n+            MarketData storage _marketData = marketData[marketId];\n+            require(!_marketData.forceRemoved, ForceRemoved());\n+            Offer memory offer = Offer({\n+                market: market,\n+                buy: false,\n+                maker: address(this),\n+                start: 0,\n+                expiry: type(uint256).max,\n+                tick: 0,\n+                group: bytes32(0),\n+                callback: address(0),\n+                callbackData: hex\"\",\n+                receiverIfMakerIsSeller: address(this),\n+                ratifier: address(this),\n+                reduceOnly: true,\n+                maxUnits: 0,\n+                maxAssets: type(uint128).max,\n+                continuousFeeCap: type(uint256).max\n+            });\n+            uint256 settlementFeeAssets = assets.mulDivUp(\n+                IMidnight(midnight).settlementFee(marketId, market.maturity.zeroFloorSub(block.timestamp)), WAD\n+            );\n+            SafeERC20Lib.safeTransferFrom(asset, sender, address(this), assets + settlementFeeAssets);\n+            if (\n+                market.enterGate != address(0) && enterGateFactory != address(0)\n+                    && IEnterGateFactory(enterGateFactory).isCreated(market.enterGate)\n+            ) {\n+                // forge-lint: disable-next-item(reentrancy-no-eth) admit must not reenter.\n+                IIKRCompatibleEnterGate(market.enterGate).admit(taker, factory);\n+                admitting = true;\n+            }\n+            inForceDeallocate = true;",
+        "@@ -317,3 +467,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            // forge-lint: disable-next-item(reentrancy-no-eth) the buyer's callback cannot touch this locked market.\n-            IMidnight(midnight).take(offer, ratifierData, assets, address(this), caller, address(0), hex\"\");\n-            SafeERC20Lib.safeTransferFrom(asset, caller, address(this), assets);\n+            // Use onBuy to unadmit the buyer before Midnight transfers the loan token.\n+            // forge-lint: disable-next-item(reentrancy-no-eth) onBuy only clears transient state during forceDeallocate.\n+            IMidnight(midnight).take(offer, hex\"\", assets, taker, address(0), address(this), hex\"\");",
+        "@@ -322,2 +472,2 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            uint256 oldNetCredit = marketData[marketId].netCredit;\n-            marketData[marketId].netCredit = newNetCredit;\n+            uint256 oldNetCredit = _marketData.netCredit;\n+            _marketData.netCredit = newNetCredit;",
+        "@@ -327 +477,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            return (ids(offer.market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+            return (ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+        } else if (sender != address(this)) {\n+            return withdrawToVault(abi.decode(data, (Market)), assets);",
+        "@@ -329 +480,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            require(caller == address(this), SelfAllocationOnly());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "deallocate(bytes,uint256,bytes4,address)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -511 +791 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        bytes32[] memory idsArray = new bytes32[](4 + market.collateralParams.length * 2);\n+        bytes32[] memory idsArray = new bytes32[](2 + market.collateralParams.length);",
+        "@@ -515,3 +795,9 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        idsArray[j++] = keccak256(abi.encode(\"enterGate\", market.enterGate));\n-        idsArray[j++] = keccak256(abi.encode(\"liquidatorGate\", market.liquidatorGate));\n-        idsArray[j++] = keccak256(abi.encode(\"rcfThreshold\", market.rcfThreshold));\n+        idsArray[j++] = keccak256(\n+            abi.encode(\n+                \"collateralParams/rcfThreshold/liquidatorGate/enterGate\",\n+                market.collateralParams,\n+                market.rcfThreshold,\n+                market.liquidatorGate,\n+                market.enterGate\n+            )\n+        );",
+        "@@ -520 +805,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            idsArray[j++] = keccak256(abi.encode(\"collateralParams\", market.collateralParams[i]));"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "ids(Market)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -477,0 +704,36 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    function isCurator(address account) internal view returns (bool) {\n+        return account == IVaultV2(parentVault).curator();\n+    }\n+\n+    function isSentinel(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isSentinel(account);\n+    }\n+\n+    function isAllocator(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isAllocator(account);\n+    }\n+\n+    /// @dev Withdraws `withdrawnAssets` of matured or repaid credit from `market` to this adapter, updates stored market state, and returns the market's ids and net credit change for the vault to pull `withdrawnAssets`.\n+    /// @dev Can be called with `withdrawnAssets == 0` to synchronize `marketData` after a loss.\n+    function withdrawToVault(Market memory market, uint256 withdrawnAssets)\n+        internal\n+        returns (bytes32[] memory, int256)\n+    {\n+        require(market.loanToken == asset, LoanAssetMismatch());\n+        bytes32 marketId = IdLib.toId(market);\n+        require(!liquidationLocked(marketId), SellInProgress());\n+        MarketData storage _marketData = marketData[marketId];\n+        require(!_marketData.forceRemoved, ForceRemoved());\n+\n+        // forge-lint: disable-next-item(reentrancy-no-eth) withdraw does not reenter.\n+        IMidnight(midnight).withdraw(market, withdrawnAssets, address(this), address(this));\n+\n+        uint128 newNetCredit = currentNetCredit(marketId);\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = newNetCredit;\n+        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n+        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+        // forge-lint: disable-next-item(unsafe-typecast) both net credit values fit in uint128.\n+        return (ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "isAllocator(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -477,0 +704,36 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    function isCurator(address account) internal view returns (bool) {\n+        return account == IVaultV2(parentVault).curator();\n+    }\n+\n+    function isSentinel(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isSentinel(account);\n+    }\n+\n+    function isAllocator(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isAllocator(account);\n+    }\n+\n+    /// @dev Withdraws `withdrawnAssets` of matured or repaid credit from `market` to this adapter, updates stored market state, and returns the market's ids and net credit change for the vault to pull `withdrawnAssets`.\n+    /// @dev Can be called with `withdrawnAssets == 0` to synchronize `marketData` after a loss.\n+    function withdrawToVault(Market memory market, uint256 withdrawnAssets)\n+        internal\n+        returns (bytes32[] memory, int256)\n+    {\n+        require(market.loanToken == asset, LoanAssetMismatch());\n+        bytes32 marketId = IdLib.toId(market);\n+        require(!liquidationLocked(marketId), SellInProgress());\n+        MarketData storage _marketData = marketData[marketId];\n+        require(!_marketData.forceRemoved, ForceRemoved());\n+\n+        // forge-lint: disable-next-item(reentrancy-no-eth) withdraw does not reenter.\n+        IMidnight(midnight).withdraw(market, withdrawnAssets, address(this), address(this));\n+\n+        uint128 newNetCredit = currentNetCredit(marketId);\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = newNetCredit;\n+        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n+        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+        // forge-lint: disable-next-item(unsafe-typecast) both net credit values fit in uint128.\n+        return (ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "isCurator(address)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -336,2 +487,8 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function isRatified(Offer memory offer, bytes memory data, address taker) external view returns (bytes32) {\n-        require(!IMidnight(midnight).liquidationLocked(IdLib.toId(offer.market), address(this)), SellInProgress());\n+    /// @dev Returns the result of the sub-ratifier selected in ratifierData, except while the adapter takes its own offer through forceDeallocate.\n+    function isRatified(Offer memory offer, bytes calldata ratifierData, address taker)\n+        external\n+        view\n+        returns (bytes32)\n+    {\n+        if (inForceDeallocate) return CALLBACK_SUCCESS;\n+        require(!liquidationLocked(IdLib.toId(offer.market)), SellInProgress());",
+        "@@ -338,0 +496 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+        require(offer.market.midnight == midnight, NotMidnight());",
+        "@@ -345 +503 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        (address subRatifier, bytes memory subRatifierData) = abi.decode(data, (address, bytes));\n+        (address subRatifier, bytes memory subRatifierData) = abi.decode(ratifierData, (address, bytes));"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "isRatified(Offer,bytes,address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -477,0 +704,36 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    function isCurator(address account) internal view returns (bool) {\n+        return account == IVaultV2(parentVault).curator();\n+    }\n+\n+    function isSentinel(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isSentinel(account);\n+    }\n+\n+    function isAllocator(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isAllocator(account);\n+    }\n+\n+    /// @dev Withdraws `withdrawnAssets` of matured or repaid credit from `market` to this adapter, updates stored market state, and returns the market's ids and net credit change for the vault to pull `withdrawnAssets`.\n+    /// @dev Can be called with `withdrawnAssets == 0` to synchronize `marketData` after a loss.\n+    function withdrawToVault(Market memory market, uint256 withdrawnAssets)\n+        internal\n+        returns (bytes32[] memory, int256)\n+    {\n+        require(market.loanToken == asset, LoanAssetMismatch());\n+        bytes32 marketId = IdLib.toId(market);\n+        require(!liquidationLocked(marketId), SellInProgress());\n+        MarketData storage _marketData = marketData[marketId];\n+        require(!_marketData.forceRemoved, ForceRemoved());\n+\n+        // forge-lint: disable-next-item(reentrancy-no-eth) withdraw does not reenter.\n+        IMidnight(midnight).withdraw(market, withdrawnAssets, address(this), address(this));\n+\n+        uint128 newNetCredit = currentNetCredit(marketId);\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = newNetCredit;\n+        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n+        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+        // forge-lint: disable-next-item(unsafe-typecast) both net credit values fit in uint128.\n+        return (ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "isSentinel(address)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -353 +511 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        bytes32 marketId,\n+        bytes32 id,",
+        "@@ -355,3 +513,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint256 paidAssets,\n-        uint256 boughtCredit,\n-        uint256 buyPendingFeeIncrease,\n+        uint256 buyerAssets,\n+        uint256 units,\n+        uint256 pendingFeeIncrease,",
+        "@@ -359 +517 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        bytes memory callbackData\n+        bytes calldata data",
+        "@@ -362,11 +520,38 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(buyer == address(this), NotSelf());\n-        require(block.timestamp < market.maturity, BuyPostMaturity());\n-        uint256 ttm = market.maturity - block.timestamp;\n-        require(ttm <= maxTtm, BuyTtmTooHigh());\n-        uint256 boughtNetCredit = boughtCredit - buyPendingFeeIncrease;\n-        require(boughtNetCredit >= paidAssets, BuyAtLoss());\n-        uint128 newNetCredit = currentNetCredit(marketId);\n-        (overridenMarketId, overridenMarketNetCredit) = (marketId, newNetCredit - boughtNetCredit);\n-        // forge-lint: disable-next-item(reentrancy-no-eth) accrueInterest only calls view functions of adapters.\n-        IVaultV2(parentVault).accrueInterest();\n-        (overridenMarketId, overridenMarketNetCredit) = (0, 0);\n+        if (inForceDeallocate) {\n+            // Clear the ratifier bypass and the admission before Midnight transfers the loan token.\n+            inForceDeallocate = false;\n+            if (admitting) {\n+                admitting = false;\n+                IIKRCompatibleEnterGate(market.enterGate).unadmit();\n+            }\n+        } else {\n+            require(buyer == address(this), NotSelf());\n+            require(block.timestamp < market.maturity, BuyPostMaturity());\n+            uint256 ttm = market.maturity - block.timestamp;\n+            require(ttm <= maxTtm, BuyTtmTooHigh());\n+            MarketData storage _marketData = marketData[id];\n+            require(!_marketData.forceRemoved, ForceRemoved());\n+            require(!_marketData.forceSellable, UnauthorizedBuy());\n+            uint256 boughtNetCredit = units - pendingFeeIncrease;\n+            require(boughtNetCredit >= buyerAssets, BuyAtLoss());\n+            require((boughtNetCredit - buyerAssets) * WAD >= minNetBuyRate * ttm * buyerAssets, NetBuyRateTooLow());\n+\n+            uint128 newNetCredit = currentNetCredit(id);\n+            uint256 oldNetCredit = _marketData.netCredit;\n+            uint64 oldNetRate = _marketData.netRate;\n+            _marketData.netCredit = newNetCredit;\n+            if (newNetCredit > 0) {\n+                uint256 amortizedValue =\n+                    (newNetCredit - boughtNetCredit).mulDivDown(WAD, WAD + oldNetRate * ttm) + buyerAssets;\n+                // Can revert if pre-buy amortized credit and buyerAssets are both 0.\n+                _marketData.netRate = (newNetCredit - amortizedValue).mulDivDown(WAD, amortizedValue * ttm).toUint64();\n+                if (oldNetCredit == 0) {\n+                    require(marketIds.length < MAX_MARKETS, TooManyMarkets());\n+                    _marketData.maturity = market.maturity.toUint40();\n+                    // forge-lint: disable-next-item(unsafe-typecast) marketIds.length < MAX_MARKETS.\n+                    _marketData.index = uint8(marketIds.length);\n+                    marketIds.push(id);\n+                }\n+            } else if (oldNetCredit > 0) {\n+                removeMarket(id);\n+            }",
+        "@@ -374,8 +559 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        MarketData storage _marketData = marketData[marketId];\n-        require(!_marketData.forceSellable, UnauthorizedBuy());\n-        if (newNetCredit > 0) {\n-            uint256 amortizedValue =\n-                (newNetCredit - boughtNetCredit).mulDivUp(WAD, WAD + _marketData.rate * ttm) + paidAssets;\n-            _marketData.rate = (newNetCredit - amortizedValue).mulDivDown(WAD, amortizedValue * ttm).toUint64();\n-            require(_marketData.rate >= minRate, BuyRateTooLow());\n-        }\n+            emit Buy(id, buyerAssets, boughtNetCredit, _marketData.netCredit, _marketData.netRate);",
+        "@@ -383,19 +561,11 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint256 oldNetCredit = _marketData.netCredit;\n-        _marketData.netCredit = newNetCredit;\n-        if (newNetCredit > 0 && oldNetCredit == 0) {\n-            require(marketIds.length < MAX_MARKETS, TooManyMarkets());\n-            _marketData.maturity = market.maturity.toUint48();\n-            // forge-lint: disable-next-item(unsafe-typecast) marketIds.length < MAX_MARKETS.\n-            _marketData.index = uint8(marketIds.length);\n-            marketIds.push(marketId);\n-        } else if (newNetCredit == 0 && oldNetCredit > 0) {\n-            removeMarket(marketId);\n-        }\n-        uint256 idleAssets = IERC20(asset).balanceOf(parentVault);\n-        if (callbackData.length > 0 && paidAssets > idleAssets) {\n-            (address fundingAdapter, bytes memory fundingData) = abi.decode(callbackData, (address, bytes));\n-            if (fundingAdapter == address(this)) {\n-                withdrawToVault(abi.decode(fundingData, (Market)), paidAssets - idleAssets);\n-            } else {\n-                // forge-lint: disable-next-item(reentrancy-no-eth) the adapter is trusted.\n-                IVaultV2(parentVault).deallocate(fundingAdapter, fundingData, paidAssets - idleAssets);\n+            (inProgressBuyMarketId, inProgressBuyNetCredit, inProgressBuyNetRate) =\n+            (id, newNetCredit - boughtNetCredit, oldNetRate);\n+\n+            if (newNetCredit > 0 && oldNetCredit == 0) {\n+                require(\n+                    market.enterGate == address(0) || enterGateFactory == address(0)\n+                        || (IEnterGateFactory(enterGateFactory).isCreated(market.enterGate)\n+                            && IIKRCompatibleEnterGate(market.enterGate).admitEnabled()\n+                            && IIKRCompatibleEnterGate(market.enterGate).admitterFactory(factory)),\n+                    IncorrectEnterGate()\n+                );",
+        "@@ -403 +572,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        }",
+        "@@ -405,16 +574,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        // Only durations up to the bought market's time to maturity can have their allocation increased.\n-        uint256 affectedDurationCount;\n-        while (affectedDurationCount < durationsLength && packedDurations.get(affectedDurationCount) <= ttm) {\n-            affectedDurationCount++;\n-        }\n-        uint256[] memory allocations = durationAllocations(affectedDurationCount);\n-        uint256 totalAssets = IVaultV2(parentVault).firstTotalAssets();\n-        for (uint256 i; i < affectedDurationCount; i++) {\n-            bytes32 id = keccak256(abi.encode(\"duration\", address(this), packedDurations.get(i)));\n-            require(allocations[i] <= IVaultV2(parentVault).absoluteCap(id), DurationAbsoluteCapExceeded());\n-            uint256 relativeCap = IVaultV2(parentVault).relativeCap(id);\n-            require(\n-                relativeCap == WAD || allocations[i] <= totalAssets.mulDivDown(relativeCap, WAD),\n-                DurationRelativeCapExceeded()\n-            );\n-        }\n+            // forge-lint: disable-next-item(reentrancy-no-eth) accrueInterest only calls view functions of adapters.\n+            IVaultV2(parentVault).accrueInterest();\n+            (inProgressBuyMarketId, inProgressBuyNetCredit, inProgressBuyNetRate) = (bytes32(0), 0, 0);",
+        "@@ -422,5 +578,7 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        // forge-lint: disable-next-item(reentrancy-no-eth, unsafe-typecast) reentry is expected; both net credit values fit in uint128.\n-        IVaultV2(parentVault)\n-            .allocate(\n-                address(this), abi.encode(ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit)), paidAssets\n-            );\n+            (address fundingAdapter, bytes memory fundingData) = abi.decode(data, (address, bytes));\n+            if (fundingAdapter == address(this)) {\n+                (bytes32[] memory _ids, int256 change) = withdrawToVault(abi.decode(fundingData, (Market)), buyerAssets);\n+                IVaultV2(parentVault).deallocate(address(this), abi.encode(_ids, change), buyerAssets);\n+            } else if (fundingAdapter != address(0)) {\n+                IVaultV2(parentVault).deallocate(fundingAdapter, fundingData, buyerAssets);\n+            }",
+        "@@ -428 +586,28 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        emit Buy(marketId, paidAssets, boughtNetCredit, _marketData.netCredit, _marketData.rate);\n+            // Only durations up to the bought market's time to maturity can have their allocation increased.\n+            uint256 affectedDurationCount;\n+            while (affectedDurationCount < durationsLength && packedDurations.get(affectedDurationCount) <= ttm) {\n+                affectedDurationCount++;\n+            }\n+            uint256[] memory allocations = durationAllocations(affectedDurationCount);\n+            uint256 totalAssets = IVaultV2(parentVault).firstTotalAssets();\n+            for (uint256 i; i < affectedDurationCount; i++) {\n+                bytes32 durationId = keccak256(abi.encode(\"this/duration\", address(this), packedDurations.get(i)));\n+                uint256 absoluteCap = IVaultV2(parentVault).absoluteCap(durationId);\n+                require(absoluteCap > 0, DurationZeroAbsoluteCap());\n+                require(allocations[i] <= absoluteCap, DurationAbsoluteCapExceeded());\n+                uint256 relativeCap = IVaultV2(parentVault).relativeCap(durationId);\n+                require(\n+                    relativeCap == WAD || allocations[i] <= totalAssets.mulDivDown(relativeCap, WAD),\n+                    DurationRelativeCapExceeded()\n+                );\n+            }\n+\n+            // forge-lint: disable-next-item(unsafe-typecast) both net credit values fit in uint128.\n+            IVaultV2(parentVault)\n+                .allocate(\n+                    address(this),\n+                    abi.encode(ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit)),\n+                    buyerAssets\n+                );\n+        }\n+        SafeERC20Lib.forceApproveMax(asset, midnight);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "onBuy(bytes32,Market,uint256,uint256,uint256,address,bytes)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -433 +618 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        bytes32 marketId,\n+        bytes32 id,",
+        "@@ -436,2 +621,2 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint256 soldCredit,\n-        uint256 sellPendingFeeDecrease,\n+        uint256 units,\n+        uint256 pendingFeeDecrease,",
+        "@@ -440 +625 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        bytes memory callbackData\n+        bytes calldata data",
+        "@@ -444 +629,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(callbackData.length == 0, NonEmptyCallbackData());\n+        require(data.length == 0, NonEmptyCallbackData());\n+        MarketData storage _marketData = marketData[id];\n+        require(!_marketData.forceRemoved, ForceRemoved());",
+        "@@ -446,7 +633,13 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint128 newNetCredit = currentNetCredit(marketId);\n-        uint256 soldNetCredit = soldCredit - sellPendingFeeDecrease;\n-        require(!noSalesBelowFaceValue || sellerAssets >= soldNetCredit, SaleBelowFaceValue());\n-        uint256 ttm = market.maturity.zeroFloorSub(block.timestamp);\n-        MarketData storage _marketData = marketData[marketId];\n-        if (!_marketData.forceSellable) {\n-            uint256 shortfall = soldNetCredit.mulDivUp(WAD, WAD + _marketData.rate * ttm).zeroFloorSub(sellerAssets);\n+        uint128 newNetCredit = currentNetCredit(id);\n+        uint256 soldNetCredit = units - pendingFeeDecrease;\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = newNetCredit;\n+        uint256 shortfall;\n+        if (_marketData.forceSellable) {\n+            require(sellerAssets >= soldNetCredit.mulDivUp(_marketData.minForceSellPrice, WAD), ForceSellPriceTooLow());\n+        } else {\n+            uint256 ttm = market.maturity.zeroFloorSub(block.timestamp);\n+            require(sellerAssets >= soldNetCredit.mulDivUp(WAD, WAD + maxNetSellRate * ttm), NetSellRateTooHigh());\n+            uint256 soldAmortizedValue = (newNetCredit + soldNetCredit).mulDivDown(WAD, WAD + _marketData.netRate * ttm)\n+                - uint256(newNetCredit).mulDivDown(WAD, WAD + _marketData.netRate * ttm);\n+            shortfall = soldAmortizedValue.zeroFloorSub(sellerAssets);",
+        "@@ -454,4 +647,40 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-                uint256 amortizedValue = newNetCredit.mulDivUp(WAD, WAD + _marketData.rate * ttm) + shortfall;\n-                require(!noSalesWithShortfall && amortizedValue <= newNetCredit, ShortfallTooHigh());\n-                _marketData.rate = (newNetCredit - amortizedValue).mulDivDown(WAD, amortizedValue * ttm).toUint64();\n-                require(_marketData.rate >= minRate, ShortfallTooHigh());\n+                require(shortfall <= shortfallAllowance, ShortfallAllowanceExceeded());\n+                shortfallAllowance -= shortfall.toUint128();\n+                uint256 length = marketIds.length;\n+                uint256[] memory netCredits = new uint256[](length);\n+                uint256[] memory amortizedValues = new uint256[](length);\n+                uint256 totalInterest;\n+                for (uint256 i; i < length; i++) {\n+                    bytes32 otherMarketId = marketIdAt(i);\n+                    MarketData storage otherMarketData = marketData[otherMarketId];\n+                    require(otherMarketId == id || !liquidationLocked(otherMarketId), OtherSellInProgress());\n+                    uint256 netCredit = IMidnight(midnight).lossFactor(otherMarketId) == 0\n+                        ? otherMarketData.netCredit\n+                        : currentNetCredit(otherMarketId);\n+                    uint256 amortizedValue = netCredit.mulDivDown(\n+                        WAD, WAD + otherMarketData.netRate * otherMarketData.maturity.zeroFloorSub(block.timestamp)\n+                    );\n+                    netCredits[i] = netCredit;\n+                    amortizedValues[i] = amortizedValue;\n+                    totalInterest += netCredit - amortizedValue;\n+                }\n+                require(shortfall <= totalInterest, ShortfallTooHigh());\n+                uint256 realizedShortfall;\n+                for (uint256 i; i < length; i++) {\n+                    uint256 netCredit = netCredits[i];\n+                    uint256 amortizedValue = amortizedValues[i];\n+                    if (netCredit == amortizedValue) continue;\n+                    uint256 targetAmortizedValue =\n+                        amortizedValue + shortfall.mulDivUp(netCredit - amortizedValue, totalInterest);\n+                    bytes32 otherMarketId = marketIdAt(i);\n+                    MarketData storage otherMarketData = marketData[otherMarketId];\n+                    uint256 otherTtm = otherMarketData.maturity.zeroFloorSub(block.timestamp);\n+                    uint64 newRate =\n+                        (netCredit - targetAmortizedValue).mulDivDown(WAD, targetAmortizedValue * otherTtm).toUint64();\n+                    otherMarketData.netRate = newRate;\n+                    emit ReduceRate(otherMarketId, newRate);\n+                    realizedShortfall += netCredit.mulDivDown(WAD, WAD + newRate * otherTtm) - amortizedValue;\n+                    // Stop once the shortfall is realized, leaving the rates of the remaining markets unchanged.\n+                    // The market where the loop stops still takes its full proportional share, so it can absorb more than the remaining shortfall.\n+                    if (realizedShortfall >= shortfall) break;\n+                }",
+        "@@ -461,3 +690,2 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint256 oldNetCredit = _marketData.netCredit;\n-        _marketData.netCredit = newNetCredit;\n-        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n+        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(id);\n+        emit Sell(id, sellerAssets, soldNetCredit, newNetCredit, shortfall, shortfallAllowance);",
+        "@@ -471,2 +698,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-\n-        emit Sell(marketId, sellerAssets, soldNetCredit, newNetCredit, _marketData.rate);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call",
+        "state_write"
+      ],
+      "signature": "onSell(bytes32,Market,uint256,uint256,uint256,address,address,bytes)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -557 +840 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            bytes32 marketId = marketIds[i];\n+            bytes32 marketId = marketIdAt(i);",
+        "@@ -558,0 +842,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+            uint128 storedNetCredit = _marketData.netCredit;\n+            uint64 netRate;\n+            uint40 maturity = _marketData.maturity;",
+        "@@ -560,2 +846,5 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            if (marketId == overridenMarketId) {\n-                netCredit = overridenMarketNetCredit;\n+            if (marketId == inProgressBuyMarketId) {\n+                (netCredit, netRate) = (inProgressBuyNetCredit, inProgressBuyNetRate);\n+            } else if (IMidnight(midnight).lossFactor(marketId) == 0) {\n+                netCredit = storedNetCredit;\n+                netRate = _marketData.netRate;",
+        "@@ -563 +852 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-                require(!IMidnight(midnight).liquidationLocked(marketId, address(this)), OtherSellInProgress());\n+                require(!liquidationLocked(marketId), OtherSellInProgress());",
+        "@@ -564,0 +854,6 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+                netRate = _marketData.netRate;\n+            }\n+            // Cannot overflow: numerator (uint128 * WAD) and denominator (WAD + uint64 * uint40) are << 2^256.\n+            // Each iteration adds at most netCredit (uint128) and there are at most MAX_MARKETS additions, so assets does not overflow either.\n+            unchecked {\n+                assets += netCredit * WAD / (WAD + netRate * maturity.zeroFloorSub(block.timestamp));",
+        "@@ -566,3 +860,0 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            assets += netCredit.mulDivDown(\n-                WAD, WAD + _marketData.rate * _marketData.maturity.zeroFloorSub(block.timestamp)\n-            );"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "realAssets()"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -127,4 +220 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(\n-            msg.sender == IVaultV2(parentVault).curator() || IVaultV2(parentVault).isSentinel(msg.sender),\n-            NotAuthorized()\n-        );\n+        require(isCurator(msg.sender) || isSentinel(msg.sender), NotAuthorized());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "revoke(bytes)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -238,4 +343 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(\n-            IVaultV2(parentVault).isAllocator(msg.sender) || IVaultV2(parentVault).isSentinel(msg.sender),\n-            NotAuthorized()\n-        );\n+        require(isAllocator(msg.sender) || isSentinel(msg.sender), NotAuthorized());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "setConsumed(bytes32,uint128)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -249,5 +349 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(\n-            IVaultV2(parentVault).isAllocator(msg.sender)\n-                || (!newIsSubRatifier && IVaultV2(parentVault).isSentinel(msg.sender)),\n-            NotAuthorized()\n-        );\n+        require(isAllocator(msg.sender) || (!newIsSubRatifier && isSentinel(msg.sender)), NotAuthorized());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "setIsSubRatifier(address,bool)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -103 +192,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(msg.sender == IVaultV2(parentVault).curator(), NotAuthorized());\n+        require(isCurator(msg.sender), NotAuthorized());\n+        // 68 bytes = 4-byte selector + two 32-byte arguments for increaseTimelock/decreaseTimelock.\n+        require(data.length <= 68, DataTooLong());",
+        "@@ -112,2 +203,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        executableAt[data] = block.timestamp + _timelock;\n-        emit Submit(selector, data, executableAt[data]);\n+        uint256 _executableAt = block.timestamp + _timelock;\n+        executableAt[data] = _executableAt;\n+        emit Submit(selector, data, _executableAt);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "submit(bytes)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -260,13 +356,12 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    function withdrawToVault(Market memory market, uint256 withdrawnAssets) public {\n-        bytes32 marketId = IdLib.toId(market);\n-        require(!IMidnight(midnight).liquidationLocked(marketId, address(this)), SellInProgress());\n-        // forge-lint: disable-next-item(reentrancy-no-eth) withdraw does not reenter.\n-        IMidnight(midnight).withdraw(market, withdrawnAssets, address(this), address(this));\n-\n-        uint128 newNetCredit = currentNetCredit(marketId);\n-        uint256 oldNetCredit = marketData[marketId].netCredit;\n-        marketData[marketId].netCredit = newNetCredit;\n-        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n-        // forge-lint: disable-next-item(reentrancy-no-eth, unsafe-typecast) deallocate does not call withdrawToVault; both net credit values fit in uint128.\n-        IVaultV2(parentVault)\n-            .deallocate(\n+    function take(Offer memory offer, bytes calldata ratifierData, uint256 units, bytes calldata takerCallbackData)\n+        external\n+    {\n+        require(isAllocator(msg.sender), NotAuthorized());\n+        require(offer.market.loanToken == asset, LoanAssetMismatch());\n+        require(!liquidationLocked(IdLib.toId(offer.market)), SellInProgress());\n+        emit Take(msg.sender);\n+        IMidnight(midnight)\n+            .take(\n+                offer,\n+                ratifierData,\n+                units,",
+        "@@ -274,2 +369,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-                abi.encode(ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit)),\n-                withdrawnAssets\n+                offer.buy ? address(this) : address(0),\n+                address(this),\n+                takerCallbackData",
+        "@@ -277 +373,18 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+    }\n+\n+    /// @dev Irreversibly removes a market without moving its Midnight credit.\n+    /// @dev Buys, withdrawals, sales and force deallocations of the market then revert.\n+    /// @dev When submitting forceRemove, it's recommended to put the cap of at least one of the market's ids (e.g. the caps of the id of a broken collateral) to zero, to avoid allocators buying in the market just before it is force removed.\n+    function forceRemove(bytes32 marketId) external {\n+        timelocked();\n+        MarketData storage _marketData = marketData[marketId];\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = 0;\n+        _marketData.forceRemoved = true;\n+        emit ForceRemove(marketId, oldNetCredit);\n+        if (oldNetCredit > 0) {\n+            removeMarket(marketId);\n+            Market memory market = IMidnight(midnight).toMarket(marketId);\n+            // forge-lint: disable-next-item(unsafe-typecast) net credit fits in uint128.\n+            IVaultV2(parentVault).deallocate(address(this), abi.encode(ids(market), -int256(oldNetCredit)), 0);\n+        }"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "take(Offer,bytes,uint256,bytes)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -119,2 +211,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(executableAt[msg.data] != 0, DataNotTimelocked());\n-        require(block.timestamp >= executableAt[msg.data], TimelockNotExpired());\n+        uint256 _executableAt = executableAt[msg.data];\n+        require(_executableAt != 0, DataNotTimelocked());\n+        require(block.timestamp >= _executableAt, TimelockNotExpired());"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "timelocked()"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -181,4 +280 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        require(\n-            msg.sender == IVaultV2(parentVault).curator() || IVaultV2(parentVault).isSentinel(msg.sender),\n-            NotAuthorized()\n-        );\n+        require(isCurator(msg.sender) || isSentinel(msg.sender), NotAuthorized());",
+        "@@ -186 +282 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        emit UnsetForceSellable(marketId);\n+        emit UnsetForceSellable(msg.sender, marketId);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth"
+      ],
+      "signature": "unsetForceSellable(bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -477,0 +704,36 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    function isCurator(address account) internal view returns (bool) {\n+        return account == IVaultV2(parentVault).curator();\n+    }\n+\n+    function isSentinel(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isSentinel(account);\n+    }\n+\n+    function isAllocator(address account) internal view returns (bool) {\n+        return IVaultV2(parentVault).isAllocator(account);\n+    }\n+\n+    /// @dev Withdraws `withdrawnAssets` of matured or repaid credit from `market` to this adapter, updates stored market state, and returns the market's ids and net credit change for the vault to pull `withdrawnAssets`.\n+    /// @dev Can be called with `withdrawnAssets == 0` to synchronize `marketData` after a loss.\n+    function withdrawToVault(Market memory market, uint256 withdrawnAssets)\n+        internal\n+        returns (bytes32[] memory, int256)\n+    {\n+        require(market.loanToken == asset, LoanAssetMismatch());\n+        bytes32 marketId = IdLib.toId(market);\n+        require(!liquidationLocked(marketId), SellInProgress());\n+        MarketData storage _marketData = marketData[marketId];\n+        require(!_marketData.forceRemoved, ForceRemoved());\n+\n+        // forge-lint: disable-next-item(reentrancy-no-eth) withdraw does not reenter.\n+        IMidnight(midnight).withdraw(market, withdrawnAssets, address(this), address(this));\n+\n+        uint128 newNetCredit = currentNetCredit(marketId);\n+        uint256 oldNetCredit = _marketData.netCredit;\n+        _marketData.netCredit = newNetCredit;\n+        if (newNetCredit == 0 && oldNetCredit > 0) removeMarket(marketId);\n+        emit WithdrawToVault(marketId, withdrawnAssets, newNetCredit);\n+        // forge-lint: disable-next-item(unsafe-typecast) both net credit values fit in uint128.\n+        return (ids(market), int256(uint256(newNetCredit)) - int256(oldNetCredit));\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "withdrawToVault(Market,uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapterFactory",
+      "hunks": [
+        "@@ -0,0 +1,42 @@\n+// SPDX-License-Identifier: MIT\n+// Copyright (c) 2025 Morpho Association\n+pragma solidity 0.8.37;\n+\n+import {MidnightAdapter} from \"./MidnightAdapter.sol\";\n+import {IMidnightAdapterFactory} from \"./interfaces/IMidnightAdapterFactory.sol\";\n+\n+contract MidnightAdapterFactory is IMidnightAdapterFactory {\n+    /* IMMUTABLES */\n+\n+    address public immutable midnight;\n+\n+    /* STORAGE */\n+\n+    mapping(address account => bool) public isCreated;\n+\n+    /* CONSTRUCTOR */\n+\n+    constructor(address _midnight) {\n+        midnight = _midnight;\n+        emit CreateMidnightAdapterFactory(_midnight);\n+    }\n+\n+    /* FUNCTIONS */\n+\n+    /// @dev The array of capped durations must be of size <= 8, and strictly increasing. Durations must be > 0 and fit on 32 bits.\n+    /// @dev See the ENTER GATE section in MidnightAdapter for more details on enterGateFactory.\n+    /// @dev The salt is derived from msg.sender to prevent front-running issues. Bundles (shared msg.sender) must derive preSalt from the initiator too.\n+    function createMidnightAdapter(\n+        address parentVault,\n+        uint256[] calldata durations,\n+        address enterGateFactory,\n+        bytes32 preSalt\n+    ) external returns (address) {\n+        bytes32 salt = keccak256(abi.encode(preSalt, msg.sender));\n+        address _midnightAdapter =\n+            address(new MidnightAdapter{salt: salt}(parentVault, midnight, durations, enterGateFactory));\n+        isCreated[_midnightAdapter] = true;\n+        emit CreateMidnightAdapter(msg.sender, parentVault, durations, preSalt, _midnightAdapter, enterGateFactory);\n+        return _midnightAdapter;\n+    }\n+}"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapterFactory.sol",
+      "priority": "P1",
+      "signals": [
+        "state_write"
+      ],
+      "signature": "constructor(address)"
+    },
+    {
+      "change": "NEW",
+      "contract": "IKRCompatibleEnterGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/IKRCompatibleEnterGate.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "state_write"
+      ],
+      "signature": "constructor(address,bool)"
+    },
+    {
+      "change": "NEW",
+      "contract": "WhitelistEnterSubGate",
+      "hunks": [],
+      "path": "src/adapters/midnight/gates/WhitelistEnterSubGate.sol",
+      "priority": "P1",
+      "signals": [
+        "state_write"
+      ],
+      "signature": "constructor(address,address,bool,bool)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapterPriceRatifierV1",
+      "hunks": [
+        "@@ -57,5 +63,0 @@ contract MidnightAdapterPriceRatifierV1 is IMidnightAdapterPriceRatifierV1 {\n-        require(\n-            IVaultV2(parentVault).isAllocator(msg.sender)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(msg.sender)),\n-            Unauthorized()\n-        );",
+        "@@ -73,2 +75,4 @@ contract MidnightAdapterPriceRatifierV1 is IMidnightAdapterPriceRatifierV1 {\n-            IVaultV2(parentVault).isAllocator(_signer)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(_signer)),\n+            (IVaultV2(parentVault).isAllocator(_signer)\n+                    || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(_signer)))\n+                && (msg.sender == _signer\n+                    || IMidnight(IMidnightAdapter(maker).midnight()).isAuthorized(_signer, msg.sender)),"
+      ],
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterPriceRatifierV1.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "setIsRootRatifiedWithSig(address,bytes32,uint256,bool,uint128,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapterRateRatifierV1",
+      "hunks": [
+        "@@ -61,5 +67,0 @@ contract MidnightAdapterRateRatifierV1 is IMidnightAdapterRateRatifierV1 {\n-        require(\n-            IVaultV2(parentVault).isAllocator(msg.sender)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(msg.sender)),\n-            Unauthorized()\n-        );",
+        "@@ -75,2 +77,4 @@ contract MidnightAdapterRateRatifierV1 is IMidnightAdapterRateRatifierV1 {\n-            IVaultV2(parentVault).isAllocator(_signer)\n-                || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(_signer)),\n+            (IVaultV2(parentVault).isAllocator(_signer)\n+                    || (!newIsRootRatified && IVaultV2(parentVault).isSentinel(_signer)))\n+                && (msg.sender == _signer\n+                    || IMidnight(IMidnightAdapter(maker).midnight()).isAuthorized(_signer, msg.sender)),"
+      ],
+      "path": "src/adapters/midnight/ratifiers/MidnightAdapterRateRatifierV1.sol",
+      "priority": "P1",
+      "signals": [
+        "auth",
+        "external_call"
+      ],
+      "signature": "setIsRootRatifiedWithSig(address,bytes32,uint256,bool,uint128,uint256,uint8,bytes32,bytes32)"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -493,0 +756,13 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    /// @dev Returns whether the adapter is the seller of a take in progress in marketId.\n+    function liquidationLocked(bytes32 marketId) internal view returns (bool) {\n+        return IMidnight(midnight).liquidationLocked(marketId, address(this));\n+    }\n+\n+    /// @dev Returns marketIds[i] without the bounds check. Assumes i < marketIds.length.\n+    function marketIdAt(uint256 i) internal view returns (bytes32 marketId) {\n+        assembly (\"memory-safe\") {\n+            mstore(0, marketIds.slot)\n+            marketId := sload(add(keccak256(0, 32), i))\n+        }\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P2",
+      "signals": [
+        "external_call"
+      ],
+      "signature": "liquidationLocked(bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -537,2 +817 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-    /// @dev Stored net credit is an upper bound of the exposure at each check.\n-    function durationAllocations(uint256 length) public view returns (uint256[] memory allocations) {\n+    function durationAllocations(uint256 length) public view returns (uint256[] memory) {",
+        "@@ -540 +819 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        allocations = new uint256[](length);\n+        uint256[] memory allocations = new uint256[](length);",
+        "@@ -546 +825,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-            while (bucket < length && packedDurations.get(bucket) <= ttm) bucket++;\n+            for (; bucket < length; bucket++) {\n+                if (packedDurations.get(bucket) > ttm) break;\n+            }",
+        "@@ -551,0 +833 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+        return allocations;"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "durationAllocations(uint256)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -529,5 +813 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        uint256[] memory _durations = new uint256[](durationsLength);\n-        for (uint256 i = 0; i < durationsLength; i++) {\n-            _durations[i] = packedDurations.get(i);\n-        }\n-        return _durations;\n+        return packedDurations.unpack(durationsLength);"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "durations()"
+    },
+    {
+      "change": "NEW",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -493,0 +756,13 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n+    /// @dev Returns whether the adapter is the seller of a take in progress in marketId.\n+    function liquidationLocked(bytes32 marketId) internal view returns (bool) {\n+        return IMidnight(midnight).liquidationLocked(marketId, address(this));\n+    }\n+\n+    /// @dev Returns marketIds[i] without the bounds check. Assumes i < marketIds.length.\n+    function marketIdAt(uint256 i) internal view returns (bytes32 marketId) {\n+        assembly (\"memory-safe\") {\n+            mstore(0, marketIds.slot)\n+            marketId := sload(add(keccak256(0, 32), i))\n+        }\n+    }\n+"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "marketIdAt(uint256)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -95 +132 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function maxTtm() external view returns (uint32);\n+    function maxTtm() external view returns (uint128);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "maxTtm()"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -126,27 +174,0 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function realAssets() external view returns (uint256 assets);\n-    function isRatified(Offer memory offer, bytes memory ratifierData, address taker) external view returns (bytes32);\n-    function allocate(bytes memory data, uint256 assets, bytes4, address caller)\n-        external\n-        returns (bytes32[] memory, int256);\n-    function deallocate(bytes memory data, uint256 assets, bytes4, address caller)\n-        external\n-        returns (bytes32[] memory, int256);\n-    function onBuy(\n-        bytes32 id,\n-        Market memory market,\n-        uint256 buyerAssets,\n-        uint256 units,\n-        uint256 pendingFeeIncrease,\n-        address buyer,\n-        bytes memory data\n-    ) external returns (bytes32);\n-    function onSell(\n-        bytes32 id,\n-        Market memory market,\n-        uint256 sellerAssets,\n-        uint256 units,\n-        uint256 pendingFeeDecrease,\n-        address seller,\n-        address receiver,\n-        bytes memory data\n-    ) external returns (bytes32);"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "parentVault()"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "IMidnightAdapterStaticTyping",
+      "hunks": [
+        "@@ -161 +183,9 @@ interface IMidnightAdapterStaticTyping is IMidnightAdapterBase {\n-        returns (uint128 netCredit, uint64 rate, uint48 maturity, uint8 index, bool forceSellable);\n+        returns (\n+            uint128 netCredit,\n+            uint64 netRate,\n+            uint40 maturity,\n+            uint8 index,\n+            bool forceSellable,\n+            bool forceRemoved,\n+            uint256 minForceSellPrice\n+        );"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "marketData(bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "IMidnightAdapterFactory",
+      "hunks": [
+        "@@ -0,0 +1,28 @@\n+// SPDX-License-Identifier: MIT\n+// Copyright (c) 2025 Morpho Association\n+pragma solidity >=0.5.0;\n+\n+interface IMidnightAdapterFactory {\n+    /* EVENTS */\n+\n+    event CreateMidnightAdapterFactory(address indexed midnight);\n+    event CreateMidnightAdapter(\n+        address indexed caller,\n+        address indexed parentVault,\n+        uint256[] durations,\n+        bytes32 preSalt,\n+        address indexed midnightAdapter,\n+        address enterGateFactory\n+    );\n+\n+    /* FUNCTIONS */\n+\n+    function midnight() external view returns (address);\n+    function isCreated(address account) external view returns (bool);\n+    function createMidnightAdapter(\n+        address parentVault,\n+        uint256[] calldata durations,\n+        address enterGateFactory,\n+        bytes32 preSalt\n+    ) external returns (address);\n+}"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapterFactory.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "midnight()"
+    },
+    {
+      "change": "NEW",
+      "contract": "PackedDurationsLib",
+      "hunks": [
+        "@@ -15 +9 @@ library DurationsLib {\n-            // forge-lint: disable-next-item(unsafe-typecast) durations fit on 32 bits\n+            // forge-lint: disable-next-item(unsafe-typecast) durations fit in 32 bits."
+      ],
+      "path": "src/adapters/midnight/libraries/PackedDurationsLib.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "get(bytes32,uint256)"
+    },
+    {
+      "change": "NEW",
+      "contract": "PackedDurationsLib",
+      "hunks": [
+        "@@ -34 +23,5 @@ library DurationsLib {\n-            return packedDurations;\n+    /// @dev Assumes durations.length <= 8 and that each duration fits in 32 bits.\n+    function pack(uint256[] memory durations) internal pure returns (bytes32) {\n+        bytes32 packedDurations;\n+        for (uint256 i = 0; i < durations.length; i++) {\n+            packedDurations |= bytes32(durations[i] << (32 * i));",
+        "@@ -35,0 +29 @@ library DurationsLib {\n+        return packedDurations;"
+      ],
+      "path": "src/adapters/midnight/libraries/PackedDurationsLib.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "pack(uint256[])"
+    },
+    {
+      "change": "NEW",
+      "contract": "PackedDurationsLib",
+      "hunks": [
+        "@@ -20,13 +14,8 @@ library DurationsLib {\n-    function pack(uint256[] memory durations) internal pure returns (bytes32) {\n-        require(durations.length <= MAX_DURATIONS, TooManyDurations());\n-        unchecked {\n-            bytes32 packedDurations;\n-            uint256 currentDuration;\n-            for (uint256 i = 0; i < durations.length; i++) {\n-                uint256 duration = durations[i];\n-                require(duration > currentDuration, DurationsNotIncreasing());\n-                require(duration <= type(uint32).max, DurationTooHigh());\n-\n-                currentDuration = duration;\n-                packedDurations |= bytes32(duration << (32 * i));\n-            }\n+    /// @dev Assumes length <= 8.\n+    function unpack(bytes32 packedDurations, uint256 length) internal pure returns (uint256[] memory) {\n+        uint256[] memory durations = new uint256[](length);\n+        for (uint256 i = 0; i < length; i++) {\n+            durations[i] = get(packedDurations, i);\n+        }\n+        return durations;\n+    }"
+      ],
+      "path": "src/adapters/midnight/libraries/PackedDurationsLib.sol",
+      "priority": "P3",
+      "signals": [],
+      "signature": "unpack(bytes32,uint256)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "MidnightAdapter",
+      "hunks": [
+        "@@ -495 +770 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        MarketData memory _marketData = marketData[marketId];\n+        MarketData storage _marketData = marketData[marketId];",
+        "@@ -500,2 +775,3 @@ contract MidnightAdapter is IMidnightAdapterStaticTyping {\n-        delete marketData[marketId];\n-        marketData[marketId].forceSellable = _marketData.forceSellable;\n+        _marketData.netRate = 0;\n+        _marketData.maturity = 0;\n+        _marketData.index = 0;"
+      ],
+      "path": "src/adapters/midnight/MidnightAdapter.sol",
+      "priority": "P4",
+      "signals": [],
+      "signature": "removeMarket(bytes32)"
+    },
+    {
+      "change": "MODIFIED",
+      "contract": "IMidnightAdapterBase",
+      "hunks": [
+        "@@ -121,2 +169,3 @@ interface IMidnightAdapterBase is IAdapter, IBuyCallback, ISellCallback, IRatifi\n-    function withdrawToVault(Market memory market, uint256 withdrawnAssets) external;\n-    function take(Offer memory offer, bytes memory ratifierData, uint256 units, bytes memory takerCallbackData) external;\n+    function forceRemove(bytes32 marketId) external;\n+    function take(Offer memory offer, bytes calldata ratifierData, uint256 units, bytes calldata takerCallbackData)\n+        external;"
+      ],
+      "path": "src/adapters/midnight/interfaces/IMidnightAdapter.sol",
+      "priority": "P4",
+      "signals": [],
+      "signature": "take(Offer,bytes,uint256,bytes)"
+    }
+  ],
+  "head": "bbeda7b27ae80abcf070e0158cb8a31e87bb2286",
+  "message": "11 net-new, 0 modified in scope since 6476e9d9",
+  "scope_paths": [
+    "src/adapters/midnight"
+  ],
+  "status": "DELTA"
+}
