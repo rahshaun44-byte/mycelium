@@ -209,7 +209,8 @@ Not yet done: a deliberate g6pro reboot to prove boot survival end to end.
 - Disabled: avahi-daemon (service + socket), cups-browsed, ModemManager.
 - UFW: port 22 was never open to Anywhere (rule 3: tailnet-only from the Yoga; rule 9: LAN fallback
   from the Yoga's DHCP address 192.168.4.144). Removed a redundant any-interface SSH rule added in
-  error, and both 8090 rules (nothing listens on 8090). Remaining: loopback, Tailscale UDP 41641,
-  Yoga→22/11434/9092 on tailscale0, Pixel→11434 on tailscale0, Yoga LAN→22.
-- Open: no disk encryption (LUKS needs a reinstall); DHCP reservation for the Yoga so rule 9 cannot
-  follow its address to another device.
+  error, and both 8090 rules (nothing listens on 8090). 04:35: the LAN SSH fallback (Yoga's DHCP
+  address) removed by operator choice — no dependence on the router. SSH is tailnet-only; the last
+  resort is g6pro's own keyboard. Verified from the Yoga: LAN :22 unreachable, tailnet SSH/9092/11434 OK.
+  Remaining: loopback, Tailscale UDP 41641, Yoga→22/11434/9092 on tailscale0, Pixel→11434 on tailscale0.
+- Open: no disk encryption (LUKS needs a reinstall).
