@@ -354,7 +354,9 @@ def isolated_engine(tmp_path):
     )
 
     (tmp_path / "ledger.dat").write_text(
-        "STATE_ROOT|isolated-test\n"
+        # Empty-ledger root: since the durable journal (44da21f) the engine refuses a ledger root
+        # that is not in its journal history, and a fresh data dir has only this one.
+        "STATE_ROOT|f1db61d1a68d13d078caf3bc27b200f19ddfc81c1c8a10dbb155ba9d9d750860\n"
         "TIMESTAMP|0\n"
         "LEDGER_SIGNATURE|UNINITIALIZED\n"
         "STATUS|UNINITIALIZED\n"
@@ -370,7 +372,11 @@ def isolated_engine(tmp_path):
                 break
         except (ConnectionRefusedError, OSError):
             time.sleep(0.05)
-    assert ready, f"Isolated engine failed to start on port {port}"
+    if not ready:
+        proc.kill()
+        _, err = proc.communicate(timeout=5)
+        tail = err.decode(errors="replace").strip().splitlines()[-8:]
+        raise AssertionError(f"Isolated engine failed to start on port {port}; engine stderr:\n" + "\n".join(tail))
 
     yield {
         "proc": proc,
@@ -630,7 +636,9 @@ def test_engine_cold_restart_boots_active(isolated_engine):
     # Write a pre-existing ledger file indicating authenticated state
     ledger_file = tmp_path / "ledger.dat"
     ledger_file.write_text(
-        "STATE_ROOT|0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n"
+        # Empty-ledger root: since the durable journal (44da21f) the engine refuses a ledger root
+        # that is not in its journal history, and a fresh data dir has only this one.
+        "STATE_ROOT|f1db61d1a68d13d078caf3bc27b200f19ddfc81c1c8a10dbb155ba9d9d750860\n"
         "TIMESTAMP|1773660000\n"
         "LEDGER_SIGNATURE|fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210\n"
     )
