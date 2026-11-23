@@ -41,7 +41,7 @@
 - Produces:
   - `class DeltaError(RuntimeError)`
   - `resolve_baseline(repo: Path, audited_commit: str | None, pinned_ref: str) -> tuple[str | None, str]`. Returns `(base_sha | None, head_sha)` and raises `DeltaError` for an unknown ref or a malformed commit.
-  - `@dataclass(frozen=True) class FileChange: status: str; path: str; old_path: str | None; similarity: int | None; evidence: str`. Status is one of `"NET_NEW","MODIFIED","DELETED","RENAMED","COPIED","UNRESOLVED"`.
+  - `@dataclass(frozen=True) class FileChange: status: str; path: str; old_path: str | None; similarity: int | None; content_changed: bool; evidence: str` (`content_changed` is a separate fact: a RENAMED/COPIED file with similarity < 100 has `content_changed=True`; MODIFIED always True; NET_NEW/DELETED True). Status is one of `"NET_NEW","MODIFIED","DELETED","RENAMED","COPIED","UNRESOLVED"`.
   - `classify_files(repo: Path, base: str, head: str, scope_paths: list[str]) -> list[FileChange]`, sorted by `(path, status)`.
   - `in_scope(path: str, scope_paths: list[str]) -> bool`, a component-wise prefix match.
 
@@ -54,7 +54,7 @@ def test_T01_new_contract_is_net_new(tmp_path): ...       # add src/A.sol → [F
 def test_T02_modified(tmp_path): ...                       # edit src/A.sol → status MODIFIED
 def test_T03_moved_is_renamed(tmp_path): ...               # src/A.sol → src/x/A.sol unchanged → RENAMED, old_path "src/A.sol", similarity 100
 def test_T04_moved_and_expanded(tmp_path): ...             # 60-line contract moved into scope and grown to ~90 lines with new functions
-                                                           # (MidnightAdapter-style), scope ["src/x"] → RENAMED with similarity < 100; never NET_NEW
+                                                           # (MidnightAdapter-style), scope ["src/x"] → RENAMED, old_path set, similarity < 100, content_changed True; never NET_NEW
 def test_T05_new_beside_renamed(tmp_path): ...             # move A.sol and add B.sol → exactly one NET_NEW (B.sol)
 def test_T07_outside_scope_excluded(tmp_path): ...         # change test/T.sol and lib/L.sol, scope ["src"] → []
 def test_T08_deleted(tmp_path): ...                        # delete src/A.sol → DELETED, path "src/A.sol"
@@ -261,7 +261,7 @@ Expected: `facts recorded for QF-AUDIT-010: ['audit_report_ref', 'audited_commit
 - [ ] **Step 2: Generate it with the autopilot dry run first, then the real run**
 
 Run: `venv/bin/python3 scripts/qf_audit_autopilot.py --dry-run | grep "QF-AUDIT-010\*\* delta"`
-Expected: a line reading `delta: N net-new, M modified in scope since 6476e9d9`, where IKRCompatibleEnterGate, WhitelistEnterSubGate and both gate factories are NET_NEW and MidnightAdapter.sol is RENAMED or UNRESOLVED, never NET_NEW.
+Expected: a line reading `delta: N net-new, M modified in scope since 6476e9d9`, where IKRCompatibleEnterGate, WhitelistEnterSubGate and both gate factories are NET_NEW, and MidnightAdapter.sol is either RENAMED with `old_path == "src/adapters/MidnightAdapter.sol"` and `content_changed == True`, or UNRESOLVED with that path named in its evidence. Any other result fails Task 5: a false Net-New is worse than an honest Unresolved.
 
 Then run `venv/bin/python3 scripts/qf_audit_autopilot.py`. Both files are written.
 
