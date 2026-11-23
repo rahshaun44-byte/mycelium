@@ -2,8 +2,8 @@
   "system": "QuantumFlex",
   "ceremony": "QF-PRODUCTION-01",
   "environment": "production",
-  "timestamp_utc": "2026-11-21T23:40:20.564261+00:00",
-  "git_commit": "0092a623f7909da6cfa1ee96782b0ef7f53874b1",
+  "timestamp_utc": "2026-11-23T18:26:53.495586+00:00",
+  "git_commit": "0662209225d14b26d04ce63d813ff0f15645c824",
   "identity_layer": "VERIFIED",
   "epistemic_layer": "VERIFIED",
   "constitutional_gate": "VERIFIED",
@@ -13,7 +13,7 @@
   "financial_authorization": "SEPARATELY_AUTHORIZED",
   "track_0_reserve_gate": "CLOSED_VERIFIED_LIQUID_RESERVES",
   "emergency_shutdown_active": false,
-  "production_signature": "galwIbwrrwBSQXje89jwCLoJEuA6cgkVpZnHswx/N/mpTpZoibZpeEkKwAqdzUjYCzD87UX8fzuc8eCh3C0/CQ==",
+  "production_signature": "vitNXUdkOq7Cp3nb7IJjKbsrFKApxQO6XhYVktLZTWn0GDaTAQ/bbc5nh6RDS0Cw+uMwXiY/AZqtXNjud7A2Aw==",
   "sealed": true,
   "gate_dispositions": [
     {
@@ -77,7 +77,7 @@
       "phase": 3,
       "disposition": "UNSIGNED_XFF_FALLBACK_ELIMINATED",
       "verified": true,
-      "evidence": "resolve_request_device_id() has no transport fallback; tests/test_qf_bot_operation_requires_signature.py: 35 passed in 0.24s (bot_server.py sha256=bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3)"
+      "evidence": "resolve_request_device_id() has no transport fallback; tests/test_qf_bot_operation_requires_signature.py: 35 passed in 0.25s (bot_server.py sha256=bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3)"
     },
     {
       "gate_id": "OPA_WASM_POLICIES",
@@ -97,7 +97,7 @@
   "artifact_inventory": {
     "artifact_count": 23,
     "expected_count": 23,
-    "merkle_root_sha256": "349f4c554841a07ad9b0f83dadc741b1b0273239753054d14633e6740477b903",
+    "merkle_root_sha256": "a32091109daad343956ae5595ba7a7ffbef41afccd1f75bf531059a2f6c0f105",
     "artifacts": {
       "modelfiles/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
       "models/Modelfile.athena": "20a58b725b281353fdb13099b37431a6397959b64c4b45a55c1d29a56fd79104",
@@ -108,7 +108,7 @@
       "sentinel/intelligence/proof_verifier.py": "828037bf357468d1d9102bf86380ec898ffe95a3f2bf2af573a2161b9eb8458c",
       "sentinel/policies/operating_constitution.rego": "60ea485fe84f3f064b08895d79269c6a8d9b86fe640c6d78629237dafd3e8310",
       "sentinel/policies/operating_constitution.wasm": "8e7ff0458fb499286f8bd653ca06ff147cf8d48782e91a0bb545cd5270c3be5d",
-      "sentinel/policies/reserve_invariant.rego": "0fb7b3b9adf1171091f5c10a63ae16d5ff911f5043d73b7d1a43e578a0a12a85",
+      "sentinel/policies/reserve_invariant.rego": "fe122ab77ba9ae6e72a2b294c37d88cb4f5a48c35d503bf6937d3161774540c3",
       "sentinel/policies/bootgate.rego": "5f7e288a94904f13d264629535e45c56958dfd4a98840a535a3aa1e05e465406",
       "sentinel/policies/epistemic_admission.rego": "f6a7345856f826576b58932d6c86d845d5e8cd632d2c2cb741a9de3a51e6e8a3",
       "sentinel/policies/gatekeeper_attestation.rego": "9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48",
@@ -124,6 +124,6 @@
       "artifacts/qf_admission_receipt_v1.json": "95dbd695df77a0908ff807b26c95f8a8d197207725c267b8b166e53eefd88cc7"
     }
   },
-  "sealed_at_utc": "2026-11-21T23:40:20.566343+00:00",
+  "sealed_at_utc": "2026-11-23T18:26:53.497194+00:00",
   "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
 }

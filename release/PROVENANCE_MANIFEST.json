@@ -69,8 +69,8 @@
     "sentinel/policies/reserve_invariant.wasm": {
       "assurance_level": "QF-A2",
       "description": "Compiled reserve invariant policy",
-      "sha256": "a8595bc873ac90f246184c426908124fd53e1083a421f89b7d73d649e977af96",
-      "size_bytes": 381591
+      "sha256": "2041fc47e6a960277b3de6e65a8ba44d3d2e8c73eb39d7d9fdccde60152b77c9",
+      "size_bytes": 382133
     },
     "src/core/verified_core.c": {
       "assurance_level": "QF-A1",
@@ -105,11 +105,11 @@
     },
     "source": {
       "branch": "feat/qf-autopilot-ops-ipc-honesty",
-      "commit": "15c49c2201ef2ac28c790b890c35e02382b8efb1",
+      "commit": "0662209225d14b26d04ce63d813ff0f15645c824",
       "dirty_working_tree": true,
       "repository": "quantumflex"
     },
-    "timestamp_utc": "2026-11-23T11:17:28.597095+00:00"
+    "timestamp_utc": "2026-11-23T18:26:32.906008+00:00"
   },
   "predicate_type": "https://slsa.dev/provenance/v1",
   "schema_version": "2.2.0",
