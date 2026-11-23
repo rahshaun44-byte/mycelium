@@ -81,10 +81,10 @@
       ],
       "dst": [
         "g6pro:22",
-        "g6pro:9092",
+        "g6pro:9094",
         "g6pro:11434",
         "tag:g6pro:22",
-        "tag:g6pro:9092",
+        "tag:g6pro:9094",
         "tag:g6pro:11434"
       ]
     },
@@ -140,7 +140,8 @@
         "yoga:9444",
         "pavilion:22",
         "g6pro:22",
-        "g6pro:9092"
+        "g6pro:9092",
+        "g6pro:9094"
       ]
     },
 
@@ -150,10 +151,11 @@
         "pixel:5555",
         "pavilion:22",
         "g6pro:22",
-        "g6pro:9092",
+        "g6pro:9094",
         "g6pro:11434"
       ],
       "deny": [
+        "g6pro:9092",
         "pixel:22",
         "pixel:80",
         "pixel:443"
@@ -185,16 +187,6 @@
         "pixel:80",
         "pixel:443",
         "pixel:5555"
-      ]
-    }
-  ],
-  "nodeAttrs": [
-    {
-      "target": [
-        "autogroup:member"
-      ],
-      "attr": [
-        "funnel"
       ]
     }
   ]

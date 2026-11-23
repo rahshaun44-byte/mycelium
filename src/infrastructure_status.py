@@ -265,10 +265,10 @@ def check_athena_status() -> Dict[str, Any]:
 
 
 def check_kafka_mesh_status() -> Dict[str, Any]:
-    """Verifies cross-node Kafka telemetry bridge to g6pro (100.110.134.92:9092)."""
+    """Verifies cross-node Kafka telemetry bridge to g6pro (100.110.134.92:9094)."""
     import socket
     broker = "100.110.134.92"
-    port = 9092
+    port = 9094
     reachable = False
     try:
         with socket.create_connection((broker, port), timeout=1.5):

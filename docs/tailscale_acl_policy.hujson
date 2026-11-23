@@ -1,7 +1,7 @@
 // =========================================================================
 // QuantumFlex Sovereign Tailscale Access Policy (HuJSON)
 // Tailnet: rahshaun44-byte.github
-// Active Topology: Yoga 7 (100.72.3.123), Pixel 11 Pro (100.108.225.93), Pavilion (100.78.1.94)
+// Active Topology: Yoga 7 (100.72.3.123), Pixel 11 Pro (100.108.225.93), g6pro (100.110.134.92), Pavilion (100.78.1.94)
 //
 // Paste this entire file into Tailscale Admin Console:
 // https://login.tailscale.com/admin/acls -> Edit as JSON
@@ -79,7 +79,7 @@
 			],
 		},
 
-		// Yoga 7 -> g6pro: Dedicated Kafka KRaft Telemetry Broker, Ollama, & SSH
+		// Yoga 7 -> g6pro: Kafka KRaft broker (SASL_SSL + SCRAM on 9094 only; plaintext 9092 retired), Ollama, & SSH
 		{
 			"action": "accept",
 			"src": [
@@ -88,10 +88,10 @@
 			],
 			"dst": [
 				"g6pro:22",
-				"g6pro:9092",
+				"g6pro:9094",
 				"g6pro:11434",
 				"tag:g6pro:22",
-				"tag:g6pro:9092",
+				"tag:g6pro:9094",
 				"tag:g6pro:11434",
 			],
 		},
@@ -155,6 +155,7 @@
 				"pavilion:22",
 				"g6pro:22",
 				"g6pro:9092",
+				"g6pro:9094",
 			],
 		},
 
@@ -164,10 +165,11 @@
 				"pixel:5555",
 				"pavilion:22",
 				"g6pro:22",
-				"g6pro:9092",
+				"g6pro:9094",
 				"g6pro:11434",
 			],
 			"deny": [
+				"g6pro:9092",
 				"pixel:22",
 				"pixel:80",
 				"pixel:443",
@@ -203,11 +205,4 @@
 		},
 	],
 
-	// 7. Node attributes
-	"nodeAttrs": [
-		{
-			"target": ["autogroup:member"],
-			"attr":   ["funnel"],
-		},
-	],
 }

@@ -47,6 +47,16 @@ restart, rerun `verify_phase1_authz.sh`, confirm 9092 is closed from the Yoga.
 
 **7. [Claude]** Commit, update runbook and memory.
 
+## Cutover Status (Completed 2026-11-23)
+
+- **Step 1:** Tailscale ACL and Pinned Runtime Manifest updated.
+- **Step 2:** Operator signed `PINNED_RUNTIME_MANIFEST.json` with Ed25519 key; QF-A8 PASS.
+- **Step 3:** UFW firewall rule on `g6pro` applied (9094 allowed, 9092 removed).
+- **Step 4:** Tailscale ACL policy applied in admin console.
+- **Step 5:** Systemd drop-ins active on Yoga; forwarder & consumer operating on SASL_SSL 9094; spooled events replayed; health probes updated.
+- **Step 6:** PLAINTEXT 9092 retired on `g6pro` quadlet; 9/9 acceptance tests in `verify_phase1_authz.sh` passed; 9092 closed.
+- **Step 7:** QF-A7 and QF-A8 live mutation guards PASS.
+
 ## Rollback
 
 - Before step 4: nothing on the Yoga has changed; restore the signed files with
