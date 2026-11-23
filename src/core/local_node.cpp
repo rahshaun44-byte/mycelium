@@ -129,6 +129,13 @@ namespace quantumflex::node {
             throw std::runtime_error("Invalid telemetry proof or signature verification failed");
         }
 
+        if (!journal_) {
+            throw std::runtime_error("Evidence journal not open; refusing evidence that could not be made durable");
+        }
+        if (engine_.contains(telemetry_id)) {
+            throw std::runtime_error("SECURITY VIOLATION: Attempted to overwrite locked evidence.");
+        }
+
         // 1. Generate 32 bytes of cryptographically secure salt
         constexpr std::size_t SALT_LEN = 32;
         std::array<unsigned char, SALT_LEN> salt_bytes{};
@@ -146,17 +153,23 @@ namespace quantumflex::node {
         // 3. Generate the Commitment: C = H(salt || payload)
         const std::string commitment_hash = crypto::Hasher::generate_sha256(salt_hex + raw_payload);
 
-        // 4. Register ONLY the commitment into the Evidence Engine. 
+        // 4. Register ONLY the commitment into the Evidence Engine.
         // The raw_payload falls out of scope and is destroyed.
         engine_.register_evidence(telemetry_id, commitment_hash);
-        state_root_ = engine_.get_state_root();
+        const std::string new_root = engine_.get_state_root();
 
-        // Increment event counter and possibly snapshot
-        if (++events_since_snapshot_ >= SNAPSHOT_INTERVAL) {
-            ledger_manager_.create_snapshot();
-            ledger_manager_.compact_ledger();
-            events_since_snapshot_ = 0;
+        // 5. Durability before acknowledgement: the entry is fsynced to the hash-chained journal
+        // before this returns (and so before the IPC layer ACKs). If the journal write fails the
+        // in-memory insert is rolled back, so memory never holds evidence the disk does not.
+        try {
+            static_cast<void>(journal_->append(telemetry_id, commitment_hash, new_root));
+        } catch (...) {
+            engine_.erase(telemetry_id);
+            throw;
         }
+        state_root_ = new_root;
+        // (The LedgerManager snapshot/compaction trigger that used to run here stored only the
+        // root, via cwd-relative paths; the journal supersedes it.)
 
         return { .telemetry_id = telemetry_id, .salt_hex = salt_hex, .commitment_hash = commitment_hash };
     }
@@ -229,10 +242,46 @@ namespace quantumflex::node {
     }
 
     void LocalNode::load_state(const std::string& filepath) {
+        // 0. Durable evidence first. Replay the hash-chained journal next to ledger.dat and rebuild
+        // the evidence map from it, so the state root is computed from real history, not restored
+        // as a bare string (the defect that erased all evidence on every restart).
+        const auto slash = filepath.find_last_of('/');
+        const std::string dir = (slash == std::string::npos) ? std::string(".") : filepath.substr(0, slash);
+        journal_ = std::make_unique<EvidenceJournal>(dir + "/evidence.journal");
+        const std::vector<JournalEntry> history = journal_->replay();  // throws JournalCorruption
+        for (const auto& entry : history) {
+            engine_.register_evidence(entry.evidence_id, entry.commitment);
+        }
+        const std::string empty_root = crypto::Hasher::generate_sha256("QUANTUM_FLEX_EMPTY_STATE");
+        const std::string rebuilt_root = engine_.get_state_root();
+        if (!history.empty() && history.back().root_after != rebuilt_root) {
+            throw JournalCorruption("journal replays to a root that differs from its own last entry");
+        }
+        std::cout << "[*] Evidence journal replayed: " << history.size() << " entries, root "
+                  << rebuilt_root.substr(0, 16) << "...\n";
+
+        // The root signed into ledger.dat at the last clean shutdown must appear in the journal's
+        // history (equal to the final root, or to an earlier one if the engine crashed since).
+        auto root_in_history = [&](const std::string& root) {
+            if (root == empty_root) {
+                return true;
+            }
+            for (const auto& entry : history) {
+                if (entry.root_after == root) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
         std::ifstream in_stream(filepath);
         
         // If the file doesn't exist, we gracefully assume this is the first ever boot
         if (!in_stream.is_open()) {
+            if (!history.empty()) {
+                throw JournalCorruption("ledger.dat is missing but the evidence journal holds " +
+                                        std::to_string(history.size()) + " entries; refusing to re-genesis");
+            }
             std::cout << "[*] No existing ledger found at " << filepath << ". Initiating Genesis State.\n";
             this->current_state_ = SystemState::UNINITIALIZED;
             this->state_root_ = get_node_state_root();
@@ -266,8 +315,13 @@ namespace quantumflex::node {
 
         in_stream.close();
 
+        if (!loaded_root.empty() && !root_in_history(loaded_root)) {
+            throw JournalCorruption("signed ledger root " + loaded_root.substr(0, 16) +
+                                    "... is not in the evidence journal's history");
+        }
+
         if (loaded_sig == "UNINITIALIZED") {
-            this->state_root_ = loaded_root;
+            this->state_root_ = rebuilt_root;
             this->active_salt_ = crypto::Hasher::generate_sha256("QUANTUMFLEX_EPOCH_1_PLUTON_TPM2_ROOT");
             this->current_state_ = SystemState::ACTIVE;
             std::cout << "[+] Genesis envelope activated. Engine is ACTIVE.\n";
@@ -280,7 +334,8 @@ namespace quantumflex::node {
             quarantine_node(QuarantineReason::LedgerCorruption);
         }
 
-        this->state_root_ = loaded_root;
+        // Live root comes from the replayed evidence, never from the stored string.
+        this->state_root_ = rebuilt_root;
         
         if (!has_snapshot) {
             // Re-bootstrap peers if no snapshot exists

@@ -3,6 +3,7 @@
 
 #include "quantum-flex/crypto_shamir.hpp"
 #include "quantum-flex/evidence_engine.hpp"
+#include "quantum-flex/evidence_journal.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -85,6 +86,9 @@ namespace quantumflex::node {
 
     private:
         EvidenceEngine engine_;
+        // Durable, hash-chained record of every accepted piece of evidence (evidence.journal next
+        // to ledger.dat). Opened and replayed by load_state(); append_evidence() refuses without it.
+        std::unique_ptr<EvidenceJournal> journal_;
         std::string state_root_;
         SystemState current_state_{SystemState::LOCKED};
         std::string suspended_time_;

@@ -35,6 +35,12 @@ namespace quantumflex {
         // Proves system equilibrium by detecting any omitted or injected data points.
         [[nodiscard]] auto get_state_root() const -> std::string;
 
+        // Journal support: duplicate check before journaling, and rollback if the durable
+        // journal write fails after the in-memory insert.
+        [[nodiscard]] auto contains(const std::string& evidence_id) const -> bool { return ledger_.contains(evidence_id); }
+        void erase(const std::string& evidence_id) { ledger_.erase(evidence_id); }
+        [[nodiscard]] auto size() const -> std::size_t { return ledger_.size(); }
+
         // Baseline method to prove linkage
         // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
         [[nodiscard]] auto verify_state() const -> bool;

@@ -67,6 +67,14 @@ target_include_directories(test_verified_core PRIVATE
 )
 target_link_libraries(test_verified_core PRIVATE OpenSSL::Crypto)
 
+# Durable evidence journal tests (append/replay, torn tail, tamper detection). Not shipped.
+add_executable(test_evidence_journal
+    tools/test_evidence_journal.cpp
+    src/core/evidence_journal.cpp
+)
+target_include_directories(test_evidence_journal PRIVATE ${CMAKE_SOURCE_DIR}/include)
+target_link_libraries(test_evidence_journal PRIVATE QuantumFlex::runtime OpenSSL::Crypto)
+
 # KaRaMeL Differential Verification Test (QF-A4)
 find_program(KRML_EXE NAMES krml HINTS /home/quant/.local/bin)
 if(KRML_EXE)
