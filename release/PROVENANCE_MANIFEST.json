@@ -3,8 +3,8 @@
     "build_check/quantum_flex_engine": {
       "assurance_level": "QF-A1",
       "description": "Production C++20 engine binary",
-      "sha256": "8a0ca690a005e5f9c764da1d7d335ba6ad3335951b834a612528588939d41ad8",
-      "size_bytes": 2259040
+      "sha256": "52714c54f48e2fb095d4a47a6b9029b599f52e8ddecaa18c6184265511a3f328",
+      "size_bytes": 2259136
     },
     "build_check/test_verified_core": {
       "assurance_level": "QF-A1",
@@ -104,12 +104,12 @@
       "fips_203_strict": true
     },
     "source": {
-      "branch": "feature/sentinel-hardware-ai-v0.4.0",
-      "commit": "a14a622685c7aa3605d7c5f82df6e3e77563ca1f",
+      "branch": "feat/qf-autopilot-ops-ipc-honesty",
+      "commit": "b670dda0e9ec786ac72ed61c868a29c12a795128",
       "dirty_working_tree": true,
       "repository": "quantumflex"
     },
-    "timestamp_utc": "2026-11-09T02:47:29.807673+00:00"
+    "timestamp_utc": "2026-11-23T08:12:44.717829+00:00"
   },
   "predicate_type": "https://slsa.dev/provenance/v1",
   "schema_version": "2.2.0",

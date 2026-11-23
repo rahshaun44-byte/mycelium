@@ -11,6 +11,7 @@ Exercises TOE behavior under failure conditions:
 """
 
 import os
+import re
 import json
 from pathlib import Path
 import socket
@@ -23,6 +24,10 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import api_node.main as api_node_main
+
+# Since b670dda, STATUS carries the evidence state root; a bare ACK|ACTIVE is the
+# pre-fix constant and must no longer pass.
+STATUS_ACTIVE = re.compile(r"ACK\|ACTIVE\|[0-9a-f]{64}")
 import mcp_layer.athena_api as athena_api
 import mcp_layer.qf_bot.bot_server as bot_server
 from scripts.qf_ipc_auth import (
@@ -419,7 +424,7 @@ def test_ipc_valid_ed25519_challenge_authenticates_and_status_succeeds(isolated_
         with context.wrap_socket(raw, server_hostname="127.0.0.1") as tls_sock:
             authenticate(tls_sock, cfg["auth_private_key"], cfg["auth_client_id"])
             tls_sock.sendall(b"STATUS\n")
-            assert read_line(tls_sock) == b"ACK|ACTIVE"
+            assert STATUS_ACTIVE.fullmatch(read_line(tls_sock).decode("ascii"))
 
 
 def test_ipc_revoked_registry_identity_is_rejected_even_with_cached_public_key(isolated_engine):
@@ -523,7 +528,7 @@ def test_ipc_replayed_challenge_proof_is_rejected(isolated_engine):
             tls_sock.sendall(replay)
             assert read_line(tls_sock) == b"ACK|AUTHENTICATED|v1"
             tls_sock.sendall(b"STATUS\n")
-            assert read_line(tls_sock) == b"ACK|ACTIVE"
+            assert STATUS_ACTIVE.fullmatch(read_line(tls_sock).decode("ascii"))
 
     with socket.create_connection(("127.0.0.1", cfg["port"]), timeout=5) as raw:
         with context.wrap_socket(raw, server_hostname="127.0.0.1") as tls_sock:
@@ -662,7 +667,7 @@ def test_engine_cold_restart_boots_active(isolated_engine):
                 authenticate(tls_sock, cfg["auth_private_key"], cfg["auth_client_id"])
                 tls_sock.sendall(b"STATUS\n")
                 resp = tls_sock.recv(1024).decode("utf-8", errors="replace")
-                assert resp.strip() == "ACK|ACTIVE", f"Expected ACK|ACTIVE in Epoch-1, got: {resp.strip()}"
+                assert STATUS_ACTIVE.fullmatch(resp.strip()), f"Expected ACK|ACTIVE|<state root> in Epoch-1, got: {resp.strip()}"
     finally:
         new_proc.terminate()
         try:
