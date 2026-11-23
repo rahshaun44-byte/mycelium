@@ -98,3 +98,8 @@ def test_review_ledger_records_and_reports(monkeypatch, tmp_path):
     with pytest.raises(ValueError):
         eng.record_review("QF-AUDIT-007", reviewer="r", verdict="LOOKS_GREAT", note="x")
     assert json.loads((tmp_path / "reviews.json").read_text())["QF-AUDIT-007"]["note"] == "Halmos overclaim fixed"
+
+
+def test_goal_defaults_have_no_scope_and_null_baseline():
+    g = _goal()
+    assert g.scope_paths == [] and g.audited_commit is None and g.audit_report_ref is None

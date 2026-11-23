@@ -85,3 +85,40 @@ def test_integrity_refuses_modified_or_uncommitted_engine(tmp_path):
     (tmp_path / ap.GUARDED_FILES[1]).unlink()
     subprocess.run(["git", "-C", str(tmp_path), "rm", "-q", "--cached", ap.GUARDED_FILES[1]], check=True)
     assert any("not committed" in p for p in ap.integrity_problems(tmp_path))
+
+
+# ------------------------------------------------------------------ unaudited delta wiring
+@pytest.mark.parametrize("kv,expected", [("audited_commit=" + "a" * 40, "a" * 40), ("audited_commit=null", None),
+                                         ("audit_report_ref=audits/x.pdf", "audits/x.pdf"),
+                                         ("audit_report_ref=null", None)])
+def test_audit_baseline_facts_are_human_settable(kv, expected):
+    assert ap.parse_fact(kv)[1] == expected
+
+
+@pytest.mark.parametrize("kv", ["audited_commit=abc", "audited_commit=" + "g" * 40, "audit_report_ref="])
+def test_bad_baseline_facts_rejected(kv):
+    with pytest.raises(ValueError):
+        ap.parse_fact(kv)
+
+
+def test_delta_module_is_guarded_and_tested_by_preflight():
+    assert "scripts/qf_audit_delta.py" in ap.GUARDED_FILES
+    assert "tests/test_qf_audit_delta.py" in ap.ENGINE_TESTS
+
+
+def test_baseline_facts_overlay_registry():
+    eng = ap._load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
+    g = eng.COMPLIANT_GOAL_REGISTRY[-1]
+    m = ap.merge_facts(g, {g.audit_id: {"audited_commit": {"value": "b" * 40}, "audit_report_ref": {"value": "r.pdf"}}})
+    assert m.audited_commit == "b" * 40 and m.audit_report_ref == "r.pdf"
+
+
+def test_proposals_include_delta_line():
+    out = ap.build_proposals([], {}, [], None, [], deltas={"QF-AUDIT-010": "2 net-new, 1 modified in scope since 6476e9d9"})
+    assert "- **QF-AUDIT-010** delta: 2 net-new, 1 modified in scope since 6476e9d9" in out
+
+
+def test_qf010_scope_is_the_contest_folder():
+    eng = ap._load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
+    g = {x.audit_id: x for x in eng.COMPLIANT_GOAL_REGISTRY}["QF-AUDIT-010"]
+    assert g.scope_paths == ["src/adapters/midnight"]

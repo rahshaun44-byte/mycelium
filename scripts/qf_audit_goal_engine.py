@@ -89,6 +89,10 @@ class AuditGoal:
     terms_checked_on: str | None = None      # when scope/eligibility/payout terms were last read
     last_audit_date: str | None = None       # newest published audit covering the in-scope code
     scope_last_changed: str | None = None    # newest commit touching in-scope code
+    # Unaudited delta isolation (scripts/qf_audit_delta.py). scope_paths empty = no delta is computed.
+    scope_paths: list[str] = field(default_factory=list)
+    audited_commit: str | None = None        # human fact: commit the newest audit reviewed (null = full scope)
+    audit_report_ref: str | None = None      # human fact: which report that commit was read from
 
     def priority_score(self) -> float:
         """Signal-to-noise research score prioritizing fresh upgrades and integration boundaries over saturated cores."""
@@ -357,6 +361,7 @@ COMPLIANT_GOAL_REGISTRY: list[AuditGoal] = [
             "Shortfall sales remove only proceeds from realAssets; rates absorb the rest",
         ],
         local_workdir="audit_targets/morpho-midnight/vault-v2",
+        scope_paths=["src/adapters/midnight"],
         foundry_cmd=["forge", "test", "--match-contract", "QF010_MidnightAdapterAudit",
                      "--match-test", "test_QF010", "--fuzz-runs", "256"],
         target_type="fresh_upgrade",

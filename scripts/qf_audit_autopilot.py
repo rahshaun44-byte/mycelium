@@ -46,9 +46,9 @@ HOME = Path.home()
 STATE_DIR = Path(os.environ.get("QF_AUTOPILOT_STATE_DIR", HOME / ".local/state/qf-audit-autopilot"))
 FACTS_FILE = ROOT / "docs/evidence/audits/QF_AUDIT_FACTS.json"
 PROPOSALS_FILE = ROOT / "docs/evidence/audits/QF_AUTOPILOT_PROPOSALS.md"
-GUARDED_FILES = ["scripts/qf_audit_goal_engine.py", "scripts/qf_audit_autopilot.py"]
-ENGINE_TESTS = "tests/test_qf_audit_goal_engine.py"
-HUMAN_FACTS = {"us_eligible", "terms_checked_on", "last_audit_date"}
+GUARDED_FILES = ["scripts/qf_audit_goal_engine.py", "scripts/qf_audit_autopilot.py", "scripts/qf_audit_delta.py"]
+ENGINE_TESTS = ["tests/test_qf_audit_goal_engine.py", "tests/test_qf_audit_delta.py"]
+HUMAN_FACTS = {"us_eligible", "terms_checked_on", "last_audit_date", "audited_commit", "audit_report_ref"}
 MACHINE_FACTS = {"scope_last_changed"}
 SCOPE_PATHS = ("src", "contracts")          # in-scope paths measured for scope_last_changed
 HARNESS_TIMEOUT_S = 1800
@@ -91,7 +91,7 @@ def integrity_problems(root: Path = ROOT) -> list[str]:
         if subprocess.run(["git", "-C", str(root), "diff", "--quiet", "HEAD", "--", rel]).returncode != 0:
             problems.append(f"{rel} differs from the last commit (rules change only through a human commit)")
     if not problems:
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", ENGINE_TESTS],
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *ENGINE_TESTS],
                            cwd=root, capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             problems.append(f"engine tests failing: {r.stdout.strip().splitlines()[-1:]}")
@@ -113,6 +113,16 @@ def parse_fact(kv: str) -> tuple[str, Any]:
     k = k.strip()
     if k not in HUMAN_FACTS:
         raise ValueError(f"{k!r} is not a human-settable fact; allowed: {sorted(HUMAN_FACTS)}")
+    if k == "audited_commit":
+        if v.lower() == "null":
+            return k, None
+        if not re.fullmatch(r"[0-9a-f]{40}", v.lower()):
+            raise ValueError("audited_commit must be a full 40-hex commit hash or null")
+        return k, v.lower()
+    if k == "audit_report_ref":
+        if not v.strip():
+            raise ValueError("audit_report_ref must name the report (or be null)")
+        return k, None if v.strip().lower() == "null" else v.strip()
     if k == "us_eligible":
         if v.lower() not in ("true", "false"):
             raise ValueError("us_eligible must be true or false")
@@ -193,8 +203,13 @@ def sandboxed_run(cmd: list[str], cwd: Path) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- proposals
-def build_proposals(goals, facts, blocked, run_result, refused) -> list[str]:
+def build_proposals(goals, facts, blocked, run_result, refused, deltas: dict[str, str] | None = None) -> list[str]:
     out = []
+    for audit_id, msg in sorted((deltas or {}).items()):
+        if msg.startswith("failed: "):
+            out.append(f"- **{audit_id}** delta failed: {msg[len('failed: '):]}")
+        else:
+            out.append(f"- **{audit_id}** delta: {msg}")
     for b in blocked:
         out.append(f"- **{b['audit_id']}** ({b['name']}): {b['reason']}. Record facts with "
                    f"`--set-fact {b['audit_id']} us_eligible=… terms_checked_on=YYYY-MM-DD last_audit_date=YYYY-MM-DD` "
@@ -273,6 +288,23 @@ def main() -> int:
 
     goals = [merge_facts(g, facts) for g in eng.COMPLIANT_GOAL_REGISTRY]
     eng.COMPLIANT_GOAL_REGISTRY = goals
+
+    # unaudited delta: what changed in scope since the audited commit (local git only, deterministic)
+    delta = _load_module("qf_audit_delta", "scripts/qf_audit_delta.py")
+    deltas: dict[str, str] = {}
+    for g in goals:
+        repo = git_repo_for(g)
+        if not repo or not g.scope_paths:
+            continue
+        try:
+            manifest = delta.build_manifest(repo, g.audit_id, g.audited_commit, g.audit_report_ref,
+                                            g.pinned_ref, g.scope_paths)
+        except delta.DeltaError as exc:
+            deltas[g.audit_id] = f"failed: {exc}"
+            continue
+        deltas[g.audit_id] = manifest["message"]
+        if not args.dry_run:
+            delta.write_manifest(manifest, FACTS_FILE.parent)
     chosen, blocked = eng.select_next_better_goal()
 
     run_result, refused = None, []
@@ -291,7 +323,7 @@ def main() -> int:
             messages.append(f"🧪 {chosen.audit_id} sandboxed harness: {run_result['status']} "
                             f"({eng.review_status(chosen.audit_id)})")
 
-    proposals = build_proposals(goals, facts, blocked, run_result, refused)
+    proposals = build_proposals(goals, facts, blocked, run_result, refused, deltas)
     print(f"selected: {chosen.audit_id if chosen else 'none'} | blocked: {len(blocked)} | proposals: {len(proposals)}")
     for m in messages:
         print(m)
