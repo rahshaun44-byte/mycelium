@@ -355,3 +355,84 @@ def test_find_solc_picks_highest_satisfying(tmp_path):
     assert dl.find_solc("pragma solidity 0.8.28;", tmp_path).name == "solc-0.8.28"
     assert dl.find_solc("pragma solidity >=0.7.0 <0.8.0;", tmp_path).name == "solc-0.7.6"
     assert dl.find_solc("pragma solidity ^0.6.0;", tmp_path) is None
+
+
+# ------------------------------------------------------------------ Task 3: manifest, deterministic output, CLI
+def _two_commit_repo(tmp_path):
+    repo = make_repo(tmp_path)
+    base = commit(repo, {"src/A.sol": contract("A", 4), "test/T.sol": contract("T", 1)})
+    head = commit(repo, {"src/A.sol": contract("A", 4).replace("* 3;", "* 30;"), "src/B.sol": DISTINCT_SRC})
+    return repo, base, head
+
+
+DISTINCT_SRC = """// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+library Ticks {
+    error OutOfRange(int24 tick);
+
+    function clamp(int24 tick, int24 lo, int24 hi) internal pure returns (int24) {
+        if (tick < lo || tick > hi) revert OutOfRange(tick);
+        return tick;
+    }
+}
+"""
+
+
+@needs_solc
+def test_copied_file_ranks_every_function_as_new(tmp_path):
+    # A copy is never audited at its new path: matching the copy source must not hide its functions.
+    repo = make_repo(tmp_path)
+    base = commit(repo, {"src/C.sol": BASE_SRC})
+    head = commit(repo, {"src/D.sol": BASE_SRC.replace("contract C", "contract D")})
+    fcs = dl.classify_files(repo, base, head, ["src"])
+    d = [c for c in fcs if c.path == "src/D.sol"][0]
+    assert d.status == "COPIED" and d.old_path == "src/C.sol"
+    ranked, reason = dl.rank_file(repo, base, head, d)
+    assert reason is None and ranked and all(r.change == "NEW" for r in ranked)
+    assert "pay(address,address)" in {r.signature for r in ranked if r.priority == "P0"}
+
+
+def test_T06_unpinned_is_full_scope(tmp_path):
+    repo, _, head = _two_commit_repo(tmp_path)
+    m = dl.build_manifest(repo, "QF-T", None, None, head, ["src"])
+    assert m["status"] == "FULL_SCOPE" and m["message"] == "Full scope (no pinned audit commit)"
+    assert m["counts"] is None and m["base"] is None
+    assert [f["status"] for f in m["files"]] == ["IN_SCOPE", "IN_SCOPE"]
+    assert [f["path"] for f in m["files"]] == ["src/A.sol", "src/B.sol"]
+
+
+def test_manifest_message_counts(tmp_path):
+    repo, base, head = _two_commit_repo(tmp_path)
+    m = dl.build_manifest(repo, "QF-T", base, "audits/r.pdf", head, ["src"])
+    assert m["status"] == "DELTA" and m["message"].startswith("1 net-new, 1 modified in scope since ")
+    assert m["message"].endswith(base[:8])
+    assert m["counts"] == {"net_new": 1, "modified": 1, "deleted": 0, "renamed": 0, "copied": 0, "unresolved": 0}
+    assert m["audit_report_ref"] == "audits/r.pdf" and m["head"] == head
+
+
+def test_T10_repeat_run_byte_identical(tmp_path):
+    repo, base, head = _two_commit_repo(tmp_path)
+    outs = []
+    for name in ("one", "two"):
+        m = dl.build_manifest(repo, "QF-T", base, None, head, ["src"])
+        outs.append(dl.write_manifest(m, tmp_path / name))
+    (j1, md1), (j2, md2) = outs
+    assert j1.name == "QF-T_DELTA.json" and md1.name == "QF-T_DELTA.md"
+    assert j1.read_bytes() == j2.read_bytes() and md1.read_bytes() == md2.read_bytes()
+    assert j1.read_text().endswith("\n")
+    assert md1.read_text().rstrip().endswith("Fuzz targets are written by a human; this file only ranks where to look.")
+
+
+def test_cli_error_exit_code(tmp_path, capsys):
+    repo, base, head = _two_commit_repo(tmp_path)
+    rc = dl.main(["--repo", str(repo), "--audit-id", "QF-T", "--pinned-ref", head, "--audited-commit", base,
+                  "--out", str(tmp_path / "o")])
+    assert rc == 2 and "missing scope_paths" in capsys.readouterr().err
+
+
+def test_cli_writes_manifest(tmp_path):
+    repo, base, head = _two_commit_repo(tmp_path)
+    rc = dl.main(["--repo", str(repo), "--audit-id", "QF-T", "--pinned-ref", head, "--audited-commit", base,
+                  "--scope", "src", "--out", str(tmp_path / "o")])
+    assert rc == 0 and (tmp_path / "o" / "QF-T_DELTA.json").exists()

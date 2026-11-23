@@ -411,7 +411,8 @@ def rank_file(repo: Path, base: str | None, head: str, fc: FileChange, solc_find
     except DeltaError as exc:
         return [], str(exc)
 
-    all_new = base is None or fc.status in ("NET_NEW", "UNRESOLVED", "IN_SCOPE")
+    # COPIED: never audited at this path, so matching the copy source must not hide functions.
+    all_new = base is None or fc.status in ("NET_NEW", "UNRESOLVED", "IN_SCOPE", "COPIED")
     base_fns: dict = {}
     hunks: list[tuple[int, int, str]] = []
     if not all_new:
@@ -441,3 +442,106 @@ def rank_file(repo: Path, base: str | None, head: str, fc: FileChange, solc_find
             sig = tuple(sorted(set(sig) | {"auth"}))
         ranked.append(RankedFn(fc.path, fn.contract, fn.signature, _priority(fn, change, sig), change, sig, fn_hunks))
     return sorted(ranked, key=lambda r: (r.priority, r.path, r.contract, r.signature)), None
+
+
+# ------------------------------------------------------------------ manifest + output
+FULL_SCOPE_MESSAGE = "Full scope (no pinned audit commit)"
+MD_FOOTER = "Fuzz targets are written by a human; this file only ranks where to look."
+_COUNT_KEYS = {"NET_NEW": "net_new", "MODIFIED": "modified", "DELETED": "deleted", "RENAMED": "renamed",
+               "COPIED": "copied", "UNRESOLVED": "unresolved"}
+
+
+def _fc_dict(fc: FileChange, reason: str | None) -> dict:
+    return {"status": fc.status, "path": fc.path, "old_path": fc.old_path, "similarity": fc.similarity,
+            "content_changed": fc.content_changed, "evidence": fc.evidence, "functions_unavailable": reason}
+
+
+def _fn_dict(r: RankedFn) -> dict:
+    return {"path": r.path, "contract": r.contract, "signature": r.signature, "priority": r.priority,
+            "change": r.change, "signals": list(r.signals), "hunks": list(r.hunks)}
+
+
+def build_manifest(repo: Path, audit_id: str, audited_commit: str | None, audit_report_ref: str | None,
+                   pinned_ref: str, scope_paths: list[str]) -> dict:
+    if not scope_paths:
+        raise DeltaError("missing scope_paths: refusing to scan the whole repository")
+    base, head = resolve_baseline(repo, audited_commit, pinned_ref)
+    if base is None:
+        tree = _git(repo, "ls-tree", "-r", "--name-only", head).stdout.splitlines()
+        changes = [FileChange("IN_SCOPE", p, None, None, True, "no audited baseline recorded")
+                   for p in sorted(tree) if p.endswith(".sol") and in_scope(p, scope_paths)]
+    else:
+        changes = classify_files(repo, base, head, scope_paths)
+    files, functions = [], []
+    for fc in changes:
+        ranked, reason = rank_file(repo, base, head, fc)
+        files.append(_fc_dict(fc, reason))
+        functions += ranked
+    functions.sort(key=lambda r: (r.priority, r.path, r.contract, r.signature))
+    if base is None:
+        counts, status, message = None, "FULL_SCOPE", FULL_SCOPE_MESSAGE
+    else:
+        counts = {v: 0 for v in _COUNT_KEYS.values()}
+        for fc in changes:
+            counts[_COUNT_KEYS[fc.status]] += 1
+        status = "DELTA"
+        message = f"{counts['net_new']} net-new, {counts['modified']} modified in scope since {base[:8]}"
+    return {"audit_id": audit_id, "status": status, "message": message, "base": base, "head": head,
+            "audit_report_ref": audit_report_ref, "scope_paths": sorted(scope_paths), "counts": counts,
+            "files": files, "functions": [_fn_dict(r) for r in functions]}
+
+
+def _markdown(m: dict) -> str:
+    out = [f"# {m['audit_id']} unaudited delta", "", m["message"], "",
+           f"- Head: `{m['head']}`", f"- Audited baseline: `{m['base']}`" if m["base"] else "- Audited baseline: none",
+           f"- Audit report: {m['audit_report_ref'] or 'not recorded'}", f"- Scope: {', '.join(m['scope_paths'])}", "",
+           "## Files", "", "| Status | Path | From | Content changed | Note |", "|---|---|---|---|---|"]
+    for f in m["files"]:
+        note = f["functions_unavailable"] or ""
+        out.append(f"| {f['status']} | `{f['path']}` | {('`' + f['old_path'] + '`') if f['old_path'] else ''} "
+                   f"| {'yes' if f['content_changed'] else 'no'} | {note} |")
+    top = [r for r in m["functions"] if r["priority"] in ("P0", "P1", "P2")]
+    rest = {p: sum(1 for r in m["functions"] if r["priority"] == p) for p in ("P3", "P4")}
+    out += ["", "## Where to look (P0–P2)", "", "| Priority | Change | Path | Function | Signals |", "|---|---|---|---|---|"]
+    for r in top:
+        out.append(f"| {r['priority']} | {r['change']} | `{r['path']}` | `{r['contract']}.{r['signature']}` "
+                   f"| {', '.join(r['signals'])} |")
+    out += ["", f"Lower priority: {rest['P3']} view/pure (P3), {rest['P4']} cosmetic or event-only (P4); see the JSON.",
+            "", MD_FOOTER, ""]
+    return "\n".join(out)
+
+
+def write_manifest(manifest: dict, out_dir: Path) -> tuple[Path, Path]:
+    import json
+    out_dir.mkdir(parents=True, exist_ok=True)
+    jp = out_dir / f"{manifest['audit_id']}_DELTA.json"
+    mp = out_dir / f"{manifest['audit_id']}_DELTA.md"
+    jp.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    mp.write_text(_markdown(manifest))
+    return jp, mp
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import sys
+    ap = argparse.ArgumentParser(description="Rank what changed in scope since the last professional audit.")
+    ap.add_argument("--repo", required=True, type=Path)
+    ap.add_argument("--audit-id", required=True)
+    ap.add_argument("--pinned-ref", required=True)
+    ap.add_argument("--scope", action="append", default=[])
+    ap.add_argument("--audited-commit")
+    ap.add_argument("--audit-report-ref")
+    ap.add_argument("--out", required=True, type=Path)
+    a = ap.parse_args(argv)
+    try:
+        m = build_manifest(a.repo, a.audit_id, a.audited_commit, a.audit_report_ref, a.pinned_ref, a.scope)
+    except DeltaError as exc:
+        print(f"[delta] {exc}", file=sys.stderr)
+        return 2
+    jp, mp = write_manifest(m, a.out)
+    print(f"{m['message']}\n{jp}\n{mp}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
