@@ -1,0 +1,36 @@
+{
+  "audit_id": "QF-AUDIT-008",
+  "target": "EigenLayer Core Restaking Contracts (StrategyManager, DelegationManager, AllocationManager, StrategyBase, SlashingLib, Snapshots, Pausable)",
+  "repository": "https://github.com/Layr-Labs/eigenlayer-contracts",
+  "pinned_commit": "29b57bf1010366d840b55213634efe72f66b6358",
+  "bounty_program": {
+    "platform": "Immunefi",
+    "url": "https://immunefi.com/bug-bounty/eigenlayer/",
+    "max_bounty_usd": 2000000,
+    "scope_verified": true,
+    "exclusions_noted": [
+      "Test, mock, and deployment script files",
+      "Privileged admin/governance trust assumptions operating as intended",
+      "Third-party oracle or economic/market attacks without smart contract flaw",
+      "Theoretical findings without demonstrable PoC"
+    ]
+  },
+  "timestamp": "2026-11-22T10:44:00-05:00",
+  "audit_team": "QuantumFlex Autonomous Security Research Unit",
+  "rules_of_engagement": "QF-SEC-POLICY-001 (Good-Faith Research / Local-Only Simulation)",
+  "verification_execution": {
+    "foundry_integration_suite": "audit_targets/eigenlayer/foundry_audit/test/QF008_EigenLayerCoreAudit.t.sol",
+    "foundry_results": "4 passed, 0 failed, 0 skipped (1,024 total fuzz runs against live unmocked StrategyManager, DelegationManager, AllocationManager, StrategyBase, PermissionController, PauserRegistry)",
+    "halmos_symbolic_suite": "audit_targets/eigenlayer/foundry_audit/test/QF008_HalmosEigenLayerProof.t.sol",
+    "halmos_results": "4 passed, 0 failed (39 paths in 0.33s) directly verifying real EigenLayer Snapshots.DefaultWadHistory, Snapshots.DefaultZeroHistory, and Pausable monotonic bitmap enforcement"
+  },
+  "research_verdict": {
+    "strategy_round_trip_and_donation_resistant": true,
+    "active_and_queued_slashing_solvency_holds": true,
+    "post_slash_dsf_forgiveness_non_inflationary": true,
+    "allocation_magnitude_conservation_holds": true,
+    "snapshots_and_pausable_symbolically_verified": true,
+    "immunefi_submission_recommended": false,
+    "summary": "Clean negative exploitability result. Live-contract Foundry fuzzing (4 tests, 1,024 runs) confirmed StrategyBase virtual-offset conservation, active + queued withdrawal slashing solvency, post-slash DSF non-inflationary forgiveness (within <= shares/1e17 + 2 wei WAD truncation), and AllocationManager magnitude conservation. Halmos symbolically proved 4 theorems (39 paths, 0.33s) directly over EigenLayer's Snapshots and Pausable contracts. No exploitable flaw found; do not submit."
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "audit_id": "QF-AUDIT-005",
+  "target": "Uniswap V4 Core (PoolManager, Hooks, Flash Accounting, Transient Storage)",
+  "repository": "https://github.com/Uniswap/v4-core",
+  "pinned_commit": "e50237c43811bd9b526eff40f26772152a42daba",
+  "pinned_tag": "v4.0.0",
+  "timestamp": "2026-11-22T00:32:00-05:00",
+  "audit_team": "QuantumFlex Autonomous Security Research Unit",
+  "rules_of_engagement": "QF-SEC-POLICY-001 (Good-Faith Research / Local-Only Simulation)",
+  "verification_execution": {
+    "foundry_integration_suite": "audit_targets/uniswap-v4/v4-core/test/audit/QF005_HookFlashAccountingAudit.t.sol",
+    "foundry_results": "7 passed, 0 failed, 0 skipped (including 1,000 fuzz runs against live PoolManager)",
+    "halmos_symbolic_suite": "audit_targets/uniswap-v4/v4-core/test/audit/QF005_HalmosFlashAccountingProof.t.sol",
+    "halmos_results": "5 symbolic theorems passed across 37 symbolic execution paths (0.26s)"
+  },
+  "research_verdict": {
+    "settlement_invariant_violated": false,
+    "solvency_invariant_violated": false,
+    "hook_delta_zero_sum_holds": true,
+    "reentrant_hook_safety_holds": true,
+    "native_eth_reentrancy_safety_holds": true,
+    "erc6909_id_canonicalization_holds": true,
+    "immunefi_submission_recommended": false,
+    "summary": "Negative exploitability result: Uniswap V4 Core (v4.0.0) flash accounting, hook delta conservation, transient storage locks, native ETH settlement, and ERC6909 canonicalization invariants all held under integration fuzzing and symbolic verification."
+  },
+  "observations": [
+    {
+      "id": "QF-UNI4-NOTE-001",
+      "title": "Cross-unlock persistence of transient CURRENCY_SLOT after unsettled sync(ERC20)",
+      "severity": "Informational",
+      "component": "PoolManager.sol (sync, _settle), CurrencyReserves.sol",
+      "impact": "An unsettled sync(ERC20) call leaves CURRENCY_SLOT populated across unlock() boundaries within the same transaction, causing a subsequent naive native ETH settle{value: X}() without sync(ADDRESS_ZERO) to revert with NonzeroNativeValue.",
+      "status": "Documented known caveat in PoolManager.sol:346; integrators must call sync(ADDRESS_ZERO) prior to native ETH settlement.",
+      "empirical_evidence": "QF005_HookFlashAccountingAudit::test_TransientSyncDirtySlotCrossUnlockDoS"
+    }
+  ]
+}

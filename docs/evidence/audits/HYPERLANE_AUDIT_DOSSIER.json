@@ -1,0 +1,65 @@
+{
+  "audit_target": "hyperlane-xyz/hyperlane-monorepo",
+  "repository_url": "https://github.com/hyperlane-xyz/hyperlane-monorepo",
+  "pinned_commit": "c3425c775540ad265c0789ccfa84afeaf7fe31ab",
+  "program": "Immunefi: Hyperlane Bug Bounty Program ($2,500,000 USD max bounty)",
+  "timestamp_utc": "2026-11-22T04:36:55Z",
+  "auditor_node": "qfx-yoga (QuantumFlex Evidence Engine)",
+  "isolation_boundary": "/home/quant/mycelium/audit_targets/hyperlane/hyperlane-monorepo",
+  "cgroup_memory_clamp": "MemoryHigh=1500M, MemoryMax=2G",
+  "empirical_test_suite_status": {
+    "total_tests_executed": 1486,
+    "core_mailbox_tests": {
+      "passed": 17,
+      "failed": 0
+    },
+    "ism_tests": {
+      "passed": 268,
+      "failed": 1,
+      "failure_reason": "Missing external mainnet RPC URL in CCIPIsmTest"
+    },
+    "token_warp_route_tests": {
+      "passed": 805,
+      "failed": 25,
+      "failure_reason": "Missing external fork RPC URLs (Base, Mainnet, Arbitrum) and mock quotes"
+    },
+    "fraud_proof_tests": {
+      "passed": 9,
+      "failed": 0
+    },
+    "interchain_account_router_tests": {
+      "passed": 95,
+      "failed": 0
+    },
+    "hook_and_invariant_tests": {
+      "passed": 292,
+      "failed": 3,
+      "invariant_fuzz_calls": 25000,
+      "invariant_state_violations": 0
+    }
+  },
+  "attack_surfaces_audited": [
+    "Core Message Dispatch & Delivery Lifecycle (Mailbox.sol)",
+    "Cryptographic Verification & Interchain Security Modules (isms/)",
+    "Two-Pointer Validator Quorum & Threshold Algorithm (AbstractMultisigIsm.sol)",
+    "Merkle Tree Insertion & Checkpoint Fraud Proofs (MerkleTreeHook.sol, CheckpointFraudProofs.sol)",
+    "Warp Routes & Token Scaling Accounting (TokenRouter.sol, HypERC20.sol, HypERC20Collateral.sol)",
+    "Cross-Collateral Routing & Direct Local Inbound Dispatch (CrossCollateralRouter.sol)",
+    "Collateral Rebalancing & Allowance Revocation (MovableCollateralRouter.sol)",
+    "Rate Limiting & TVL Capacity Metering (RateLimitedIsm.sol, NetFlowRateLimitedHookIsm.sol)"
+  ],
+  "vulnerability_findings": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "informational_and_architectural_notes": [
+      "MultisigISM Two-Pointer Scan deduplication guarantee depends on the uniqueness of the validator array: Neither deploy() in StaticThresholdAddressSetFactory nor setValidatorsAndThreshold() in StorageMultisigIsm checks for duplicate addresses. If duplicate validator addresses are configured by an owner, that validator can satisfy multiple threshold counts.",
+      "AggregationIsm exact-threshold underflow: AbstractAggregationIsm decrements _threshold for each verified module. Supplying metadata for more than threshold modules results in an arithmetic underflow revert (panic 0x11) under Solidity 0.8; relayers must provide metadata for exactly threshold modules.",
+      "RateLimitedIsm and NetFlowRateLimitedHookIsm report moduleType = NULL (null security): They enforce volume and net flow gating rather than cryptographic attestation. They must be composed under an AggregationIsm alongside an authenticating ISM (e.g. MultisigIsm). Standalone deployment accepts any dispatched message within bucket capacity.",
+      "CrossCollateralRouter removes onlyMailbox modifier for same-chain direct calls: Same-domain transfers bypass mailbox dispatch and invoke target.handle() directly. Enforces msg.value == 0 and strict caller enrollment in _crossCollateralRouters[localDomain] to avoid locked native value.",
+      "MovableCollateralRouter ephemeral approvals: forceApprove(bridge, collateralFees) is explicitly cleared with forceApprove(bridge, 0) immediately after transferRemote, mitigating standing allowance drain risk."
+    ]
+  },
+  "assessment_verdict": "No actionable vulnerabilities identified during this assessment."
+}

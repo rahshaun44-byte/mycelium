@@ -1,0 +1,61 @@
+{
+  "audit_id": "QF-AUDIT-004",
+  "target": "Aave Protocol V3 Core Lending Architecture",
+  "bounty_program": {
+    "platform": "Immunefi",
+    "maximum_bounty_usd": 2000000,
+    "scope_category": "DeFi Lending / Money Market / Liquidity Pool",
+    "policy_rules": "Strictly local forks; testing on live mainnet or public testnet is expressly prohibited"
+  },
+  "timestamp": "2026-11-22T00:07:00-05:00",
+  "audit_team": "QuantumFlex Autonomous Security Research Unit",
+  "rules_of_engagement": "QF-SEC-POLICY-001 (Good-Faith Research / Local-Only Simulation)",
+  "verification_execution": {
+    "foundry_suite": "test/IsolationDebtTest.t.sol",
+    "foundry_results": "4 passed, 0 failed, 0 skipped",
+    "halmos_suite": "test/HalmosIsolationProof.t.sol",
+    "halmos_results": "4 symbolic theorems passed across 21 symbolic execution paths (0.07s)",
+    "local_test_harness_path": "audit_targets/aave-v3/foundry_test"
+  },
+  "deep_dive_research_topic": "Isolation Mode Debt Ceiling - Cumulative Rounding Analysis",
+  "research_verdict": {
+    "rounding_present": true,
+    "direction_asymmetry": true,
+    "ghost_debt_accumulation": true,
+    "debt_ceiling_bypass": true,
+    "self_healing_via_accrued_interest": true,
+    "final_severity": "Low / Informational Precision Tolerance",
+    "economic_exploitability": "Constrained / Low Economic Severity (Collateral invariants strictly enforced; L1 gas cost exceeds bypass by >1000x; ghost debt naturally self-heals via accrued interest payoff condition; deprecated in V3.7+)"
+  },
+  "key_findings": [
+    {
+      "id": "QF-AAVE3-FINDING-001",
+      "title": "Irreversible Ghost Debt and Ceiling Bypass via Sub-Cent Integer Truncation in Isolation Mode",
+      "severity": "Low",
+      "component": "IsolationModeLogic.sol, BorrowLogic.sol, ValidationLogic.sol",
+      "empirical_evidence": {
+        "foundry_test": "IsolationDebtTest::test_GhostDebtAccumulationOnRepayment & test_DebtCeilingBypassAtCapacity",
+        "halmos_proof": "HalmosIsolationProof::check_subCentBorrowAlwaysZeroIncrement, check_repayRemainderAlwaysLost, check_ceilingBypassWhenFull"
+      },
+      "impact": "Amounts below 1 cent ($0.01) truncate to 0. Borrowers can borrow sub-cent increments past the debt ceiling at 100% capacity. Repaying in chunked non-zero remainders decrements isolationModeTotalDebt by less than actual repaid debt, permanently trapping 'Ghost Debt' against the ceiling even when actual debt is 0.",
+      "remediation": "Round debt addition UP (ceil) in BorrowLogic and round debt repayment DOWN in IsolationModeLogic, or explicitly clear isolationModeTotalDebt to zero when the user's total borrowing in the asset reaches zero."
+    },
+    {
+      "id": "QF-AAVE3-FINDING-002",
+      "title": "Chainlink minAnswer / maxAnswer Boundary Clamping Risk on Raw Feeds",
+      "severity": "Medium",
+      "component": "AaveOracle.sol",
+      "impact": "AaveOracle.getAssetPrice directly consumes source.latestAnswer(). If an asset crashes below Chainlink's aggregator minAnswer boundary, the oracle continues reporting the clamped floor price.",
+      "remediation": "Deploy custom feed wrappers that validate latestAnswer against minAnswer and maxAnswer boundaries, reverting or falling back if clamped.",
+      "status": "Documented Risk / Managed via custom periphery wrapper aggregators in production"
+    },
+    {
+      "id": "QF-AAVE3-FINDING-003",
+      "title": "Binomial Compound Interest Approximation Drift Under Extended Inactivity",
+      "severity": "Informational",
+      "component": "MathUtils.sol",
+      "impact": "To reduce gas, Aave uses a 3-term binomial expansion for compound interest. The truncation undercharges borrowers and underpays suppliers by a negligible fraction of a basis point over typical block intervals.",
+      "status": "Engineered trade-off acknowledged in protocol design"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "audit_target": "base/nitro-validator",
+  "repository_url": "https://github.com/base/nitro-validator",
+  "pinned_commit": "0ea0d12366b4fa44f9e07e4755f2ad36561cb674",
+  "program": "Immunefi: Base Everest Audit Competition ($250,000 USD pool)",
+  "timestamp_utc": "2026-11-22T04:15:12Z",
+  "auditor_node": "qfx-yoga (QuantumFlex Evidence Engine)",
+  "isolation_boundary": "/home/quant/mycelium/audit_targets/base-nitro-validator",
+  "cgroup_memory_clamp": "MemoryHigh=1500M, MemoryMax=2G",
+  "test_suite_status": {
+    "total_suites": 11,
+    "total_tests": 250,
+    "passed": 249,
+    "skipped": 1,
+    "failed": 0
+  },
+  "formal_symbolic_status": {
+    "tool": "Halmos 0.3.3",
+    "status": "PASSED (bounded symbolic path traversal)",
+    "command": "halmos --contract Asn1DecodeTest --function testFuzz_uintAt_positive --loop 4 -vv",
+    "paths_explored": 12,
+    "violations": 0
+  },
+  "prior_audits_reviewed": [
+    "Cantina Managed review (January 2025)",
+    "Cantina Managed review (August 2026, commit 05294ec0)"
+  ],
+  "post_audit_commits_audited": [
+    "0ea0d12 docs: add 2026 Cantina audit report (#81)",
+    "27bb65b docs: document CertManager size contingency (#79)",
+    "9776989 fix: reject non-canonical cert booleans (#76)",
+    "da3937a docs: document certificate admin controls (#78)",
+    "e6382f8 fix: bound basic constraints path length (#77)"
+  ],
+  "vulnerability_findings": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0,
+    "informational_notes": [
+      "Slither/Halmos compiler warning on CertManager.sol:568 (isCA uninitialized read if cA omitted) is mitigated by line 534 (!ca && maxPathLen != -1) and default boolean false semantics",
+      "Low-S signature malleability is deliberately preserved per AWS Nitro spec and documented as integrator responsibility (deduplicate on canonical fields)",
+      "Attestation replay protection is documented as integrator responsibility (caller must verify timestamp against block.timestamp and nonce against challenge)"
+    ]
+  },
+  "assessment_verdict": "No actionable vulnerabilities identified during this assessment.",
+  "regression_suite": "test/BasicConstraintsRegression.t.sol (8/8 passed)",
+  "architectural_integration_limitations": [
+    "Attestation replay and freshness: NitroValidator delegates freshness checking to caller (ptrs.timestamp / 1000 vs block.timestamp, ptrs.nonce vs expected challenge)",
+    "Low-S signature malleability: AWS Nitro produces both low-S and high-S signatures; applications must deduplicate on canonical fields, not raw signature or tx hashes"
+  ]
+}

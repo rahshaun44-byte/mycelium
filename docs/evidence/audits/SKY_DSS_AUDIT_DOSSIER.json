@@ -1,0 +1,43 @@
+{
+  "audit_id": "QF-AUDIT-006",
+  "target": "Sky Protocol / MakerDAO Core (Vat, Dog, Clipper, DssFlash)",
+  "repositories": {
+    "dss": {
+      "url": "https://github.com/makerdao/dss",
+      "pinned_commit": "fa4f6630afb0624d04a003e920b0d71a00331d98"
+    },
+    "dss-flash": {
+      "url": "https://github.com/makerdao/dss-flash",
+      "pinned_commit": "9d492aa6148c35f568400a1ab85cd6df43b2ccc8"
+    }
+  },
+  "bounty_program": {
+    "platform": "Immunefi",
+    "url": "https://immunefi.com/bug-bounty/sky/",
+    "scope_verified": true,
+    "exclusions_noted": [
+      "Third-party oracle data failures",
+      "Economic or governance attacks",
+      "Privileged ward actions operating as intended",
+      "Theoretical findings without demonstrable PoC"
+    ]
+  },
+  "timestamp": "2026-11-22T00:43:30-05:00",
+  "audit_team": "QuantumFlex Autonomous Security Research Unit",
+  "rules_of_engagement": "QF-SEC-POLICY-001 (Good-Faith Research / Local-Only Simulation)",
+  "verification_execution": {
+    "foundry_integration_suite": "audit_targets/sky-dss/foundry_audit/test/QF006_SkyDssAudit.t.sol",
+    "foundry_results": "4 passed, 0 failed, 0 skipped (1,500 total fuzz runs against live Vat, Dog, Clipper, DssFlash)",
+    "halmos_symbolic_suite": "audit_targets/sky-dss/foundry_audit/test/QF006_HalmosSkyProof.t.sol",
+    "halmos_results": "4 symbolic theorems passed across 14 symbolic execution paths (0.06s)"
+  },
+  "research_verdict": {
+    "vat_fundamental_equation_holds": true,
+    "dog_clipper_dirt_parity_holds": true,
+    "clipper_rounding_favors_protocol": true,
+    "clipper_reentrancy_blocked": true,
+    "dss_flash_supply_conserved": true,
+    "immunefi_submission_recommended": false,
+    "summary": "Negative exploitability result: Sky/MakerDAO core Vat, Dog, Clipper, and DssFlash invariants strictly held under live-contract Foundry fuzzing (1,500 runs) and Halmos symbolic verification (14 paths)."
+  }
+}

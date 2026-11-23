@@ -1,0 +1,41 @@
+{
+  "audit_id": "QF-AUDIT-007",
+  "target": "Morpho Blue Singleton Lending Core (Morpho.sol, SharesMathLib, MathLib, UtilsLib)",
+  "repository": "https://github.com/morpho-org/morpho-blue",
+  "pinned_commit": "339a885801972740eb27f51da110a4675b839d42",
+  "bounty_program": {
+    "platform": "Immunefi / Cantina",
+    "url": "https://immunefi.com/bug-bounty/morpho/",
+    "scope_verified": true,
+    "exclusions_noted": [
+      "Third-party oracle data failures",
+      "Privileged role trust assumptions operating as intended",
+      "Previously disclosed issues",
+      "Theoretical findings without demonstrable PoC"
+    ]
+  },
+  "timestamp": "2026-11-22T00:59:30-05:00",
+  "audit_team": "QuantumFlex Autonomous Security Research Unit",
+  "rules_of_engagement": "QF-SEC-POLICY-001 (Good-Faith Research / Local-Only Simulation)",
+  "verification_execution": {
+    "foundry_integration_suite": "audit_targets/morpho-blue/morpho-blue/test/audit/QF007_MorphoBlueAudit.t.sol",
+    "foundry_results": "4 passed, 0 failed, 0 skipped (1,500 total fuzz runs against live Morpho.sol)",
+    "halmos_symbolic_suite": "audit_targets/morpho-blue/morpho-blue/test/audit/QF007_HalmosMorphoProof.t.sol",
+    "halmos_results": "4 checks passed (0.52s). Only 2 call Morpho code (UtilsLib helpers zeroFloorSub, exactlyOneZero); the accrue-interest and bad-debt checks are arithmetic identities on local variables and do not exercise Morpho.sol."
+  },
+  "research_verdict": {
+    "market_solvency_holds": true,
+    "virtual_shares_round_trip_no_profit_holds": true,
+    "bad_debt_socialization_conserves_liquidity": true,
+    "callback_flash_reentrancy_safe": true,
+    "immunefi_submission_recommended": false,
+    "summary": "Negative exploitability result. Core solvency, virtual-share rounding, bad-debt socialization and callback/flash-loan behaviour held under a Foundry suite run against live Morpho.sol (4 tests, 1,500 fuzz runs). Interest-accrual liquidity conservation was NOT verified against the contract. Halmos added no contract-level evidence beyond two trivial UtilsLib helpers. Morpho's own Certora specs already cover these properties.",
+    "interest_accrual_conservation_verified_against_contract": false
+  },
+  "corrections": [
+    {
+      "date": "2026-11-22",
+      "change": "Halmos claims restated: two of four checks are arithmetic identities that never call Morpho.sol; interest-accrual row changed from PASS to NOT VERIFIED."
+    }
+  ]
+}
