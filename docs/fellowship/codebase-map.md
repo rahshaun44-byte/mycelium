@@ -123,7 +123,15 @@ Key files:
 
 ## Concerns
 
-Checked 2026-11-23 against the working tree:
+Checked 2026-11-23 against the working tree.
+
+**Resolved later on 2026-11-23** (commits `0dfca0a`..`3c2b694`): durable evidence is live (journal +
+ledger bridge, restart-tested); the env-flag attestation path is removed; the CLI no longer claims an
+audit commit that failed; Wasm evaluator failures are logged in the gate and the immune daemon; the
+Ghost sink defaults to loopback; the shebang is fixed; the Go admission tests pass; the adversarial IPC
+fixtures use the empty-ledger root; the Kafka consumer retries a briefly unreachable broker. Items
+below marked as such are kept for history.
+
 
 - **Engine evidence is not durable live.** The journal (`44da21f`) and the harvester-key change (`2f20882`) are unsigned and undeployed, so restarts still erase the ledger. Sign and deploy them before enabling `QF_LEDGER_BRIDGE`. Handoff: `15c49c2`.
 - **Attestation can be asserted by an env var.** `sentinel/invariant_gate.py:262-270` `check_tpm_attestation()` returns `quote_verified: True` when `QF_TPM_ATTESTATION_VERIFIED=1`, `QF_HARDWARE_ATTESTATION=VERIFIED` or `PIXEL_OPERATOR_KEY_ATTESTED=1`. No quote is checked on that path. This breaks "never derive verified from a flag". Fix: bind it to a verified quote or receipt (`src/hardware_attestation_verifier.py`), not to env.
