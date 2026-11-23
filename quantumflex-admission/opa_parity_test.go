@@ -8,8 +8,8 @@ import (
 )
 
 const (
-	testRegoPath = "/home/quant/.config/quantumflex/policies/bootgate.rego"
-	testWasmPath = "/home/quant/.config/quantumflex/policies/quantumflex_bootgate.wasm"
+	testRegoPath = "../sentinel/policies/bootgate.rego"
+	testWasmPath = "../sentinel/policies/bootgate.wasm"
 	testPolicyDigest = "sha3:POLICY_BOOTGATE_V1"
 	testInputDigest  = "sha3:INPUT_PENDING_V1"
 	testPrevDigest   = "sha3:STATE_K1"

@@ -7,13 +7,40 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
+	"os"
 	"time"
 
 	"golang.org/x/crypto/sha3"
 )
 
-const ghostNodeBridgeURL = "http://10.88.0.50:19443/v1/sink/anomaly"
+// The Ghost sink is a loopback-only absorber (quantumflex-ghost-sink, :19443).
+const ghostNodeBridgeURL = "http://127.0.0.1:19443/v1/sink/anomaly"
+
+// ghostSinkURL returns QF_GHOST_SINK_URL when it is a well-formed http(s) URL on a loopback host, and the
+// loopback default otherwise. Anomaly metadata must never be redirected off this host by configuration.
+func ghostSinkURL() string {
+	raw := os.Getenv("QF_GHOST_SINK_URL")
+	if raw == "" {
+		return ghostNodeBridgeURL
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		log.Printf("[GHOST] ignoring QF_GHOST_SINK_URL: not an http(s) URL")
+		return ghostNodeBridgeURL
+	}
+	host := u.Hostname()
+	if host == "localhost" {
+		return raw
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return raw
+	}
+	log.Printf("[GHOST] ignoring QF_GHOST_SINK_URL: host is not loopback")
+	return ghostNodeBridgeURL
+}
 
 // Fixed enumerated reason codes (opaque metadata; no attacker payload content or parser strings)
 const (
@@ -51,7 +78,7 @@ type IngressGatekeeper struct {
 func NewGatekeeper(wasmPath string) *IngressGatekeeper {
 	return &IngressGatekeeper{
 		wasmPolicyPath: wasmPath,
-		ghostNodeIP:    ghostNodeBridgeURL,
+		ghostNodeIP:    ghostSinkURL(),
 		httpClient: &http.Client{
 			Timeout: 500 * time.Millisecond,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
