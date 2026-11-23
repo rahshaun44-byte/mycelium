@@ -6,6 +6,8 @@
 #include <csignal>
 #include <cstdlib>
 #include <exception>
+#include <fstream>
+#include <stdexcept>
 #include <iostream>
 #include <string>
 
@@ -85,7 +87,24 @@ auto main(int argc, char* argv[]) -> int {
 
     try {
         daemon.load_state(data_dir + "/ledger.dat");
-        
+
+        // Harvester (telemetry) verification key: file-only, read once at boot. It used to be
+        // settable over IPC (SET_HARVESTER_KEY), which let any holder of an operator cert swap
+        // the key the engine verifies evidence with. A configured but unusable file halts boot.
+        const std::string harvester_file = environment_value("QF_HARVESTER_PUBKEY_FILE", "");
+        if (!harvester_file.empty()) {
+            std::ifstream in(harvester_file);
+            std::string hex;
+            in >> hex;
+            if (hex.size() != 64 || hex.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) {
+                throw std::runtime_error("QF_HARVESTER_PUBKEY_FILE must hold one 64-hex-char Ed25519 public key: " + harvester_file);
+            }
+            daemon.set_harvester_key(hex);
+            std::cout << "[*] Harvester key loaded from file (" << hex.substr(0, 16) << "...).\n";
+        } else {
+            std::cout << "[*] No harvester key configured; TELEMETRY evidence will be refused.\n";
+        }
+
         if (!postgres_conninfo.empty()) {
             try {
                 std::cout << "[*] Executing BaeNode test sequence...\n";

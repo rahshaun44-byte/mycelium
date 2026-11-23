@@ -411,7 +411,10 @@ def test_ipc_unauthorized_mutation_rejected(isolated_engine):
             authenticate(tls_sock, cfg["auth_private_key"], cfg["auth_client_id"])
             tls_sock.sendall(b"SET_HARVESTER_KEY|0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
             resp = tls_sock.recv(1024).decode("utf-8", errors="replace")
-            assert resp.strip() == "ERR|UNAUTHORIZED_HARVESTER_MUTATION", f"Unexpected response: {resp.strip()}"
+            # Pre-Phase-2 engines refuse non-operators; Phase-2 engines refuse everyone (key is
+            # file-only). Either is a refusal; HARVESTER_KEY_SET must never appear.
+            assert resp.strip() in {"ERR|UNAUTHORIZED_HARVESTER_MUTATION", "ERR|HARVESTER_KEY_FILE_ONLY"}, \
+                f"Unexpected response: {resp.strip()}"
             assert "HARVESTER_KEY_SET" not in resp
 
 

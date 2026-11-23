@@ -386,33 +386,12 @@ namespace {
         }
 
         if (stream.starts_with(set_key_prefix)) {
-            // Restrict key replacement to authorized operator identities
-            char peer_cn[256] = {0};
-            X509* cert = SSL_get_peer_certificate(ssl);
-            bool authorized = false;
-            if (cert != nullptr) {
-                X509_NAME_get_text_by_NID(X509_get_subject_name(cert), NID_commonName, peer_cn, sizeof(peer_cn));
-                X509_free(cert);
-                const std::string cn_str(peer_cn);
-                if (cn_str == "quantum-admin" || cn_str == "operator" || cn_str == "127.0.0.1" || cn_str == "localhost") {
-                    authorized = true;
-                }
-            }
-            if (!authorized) {
-                sentinel.record_drop();
-                ssl_write_str(ssl, "ERR|UNAUTHORIZED_HARVESTER_MUTATION\n");
-                return;
-            }
-            const std::string hex_key = stream.substr(set_key_prefix.length());
-            try {
-                node.set_harvester_key(hex_key);
-                sentinel.record_success();
-                ssl_write_str(ssl, "ACK|HARVESTER_KEY_SET\n");
-            } catch (const std::exception& e) {
-                sentinel.record_drop();
-                const std::string err = std::string("ERR|") + e.what() + "\n";
-                ssl_write_str(ssl, err);
-            }
+            // The harvester key verifies every piece of evidence. Swapping it over the socket
+            // (any holder of an operator cert could) would let that client forge evidence the
+            // engine accepts. It is now read once at boot from QF_HARVESTER_PUBKEY_FILE, so a
+            // change needs the file and a restart through the provenance gate.
+            sentinel.record_drop();
+            ssl_write_str(ssl, "ERR|HARVESTER_KEY_FILE_ONLY\n");
         } else if (stream.starts_with(telemetry_prefix)) {
             const std::string payload_block = stream.substr(telemetry_prefix.length());
             const std::size_t last_pipe = payload_block.rfind('|');
