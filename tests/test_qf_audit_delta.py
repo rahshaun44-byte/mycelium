@@ -191,3 +191,167 @@ def test_recovered_rename_does_not_report_rename_commit_score(tmp_path):
     assert c.similarity is None, "a per-commit follow score is not base->head similarity"
     assert c.content_changed is True
     assert "rename commit" in c.evidence
+
+
+# ------------------------------------------------------------------ Task 2: AST-backed function ranking
+needs_solc = pytest.mark.skipif(dl.find_solc("pragma solidity ^0.8.0;") is None, reason="no svm solc installed")
+
+BASE_SRC = """// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+interface IERC20 { function transfer(address to, uint256 v) external returns (bool); }
+
+contract C {
+    uint256 public x;
+    address public owner;
+    event E(uint256 v);
+
+    function setX() internal {
+        x = 1;
+    }
+
+    function guarded() external {
+        x += 0;
+    }
+
+    function pay(address t, address a) external {
+        IERC20(t).transfer(a, 1);
+    }
+
+    function viewIt() external view returns (uint256) {
+        return x * 2;
+    }
+
+    function notify(uint256 v) external {
+        emit E(v);
+    }
+
+    function f(uint a) external {
+        a;
+    }
+
+    function f(address a) external {
+        a;
+    }
+}
+"""
+
+
+def _rank(tmp_path, base_src, head_src, path="src/C.sol"):
+    repo = make_repo(tmp_path)
+    base = commit(repo, {path: base_src})
+    head = commit(repo, {path: head_src})
+    fc = [c for c in dl.classify_files(repo, base, head, ["src"]) if c.path == path][0]
+    return dl.rank_file(repo, base, head, fc)
+
+
+def _only(ranked):
+    assert len(ranked) == 1, [(r.signature, r.priority) for r in ranked]
+    return ranked[0]
+
+
+@needs_solc
+def test_new_external_function_is_P0(tmp_path):
+    head = BASE_SRC.replace("    function f(uint a)", "    function brandNew() external {\n        x = 9;\n    }\n\n    function f(uint a)")
+    ranked, reason = _rank(tmp_path, BASE_SRC, head)
+    r = _only(ranked)
+    assert reason is None and r.signature == "brandNew()" and r.priority == "P0" and r.change == "NEW"
+
+
+@needs_solc
+def test_modified_state_write_is_P1(tmp_path):
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("x = 1;", "x = 2;"))[0])
+    assert r.signature == "setX()" and r.priority == "P1" and r.change == "MODIFIED" and "state_write" in r.signals
+
+
+@needs_solc
+def test_modified_msg_sender_check_is_P1(tmp_path):
+    head = BASE_SRC.replace("        x += 0;", "        require(msg.sender == address(0x1));\n        x += 0;")
+    r = _only(_rank(tmp_path, BASE_SRC, head)[0])
+    assert r.signature == "guarded()" and r.priority == "P1" and "auth" in r.signals
+
+
+@needs_solc
+def test_modified_interface_call_is_P2(tmp_path):
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("transfer(a, 1)", "transfer(a, 2)"))[0])
+    assert r.signature == "pay(address,address)" and r.priority == "P2" and "external_call" in r.signals
+
+
+@needs_solc
+def test_modified_view_is_P3(tmp_path):
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("return x * 2;", "return x * 3;"))[0])
+    assert r.signature == "viewIt()" and r.priority == "P3"
+
+
+@needs_solc
+def test_event_only_change_is_P4(tmp_path):
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("emit E(v);", "emit E(v + 1);"))[0])
+    assert r.signature == "notify(uint256)" and r.priority == "P4"
+
+
+@needs_solc
+def test_line_growth_alone_is_not_risk(tmp_path):
+    comments = "".join(f"        // note {i}\n" for i in range(40))
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("        emit E(v);\n", comments + "        emit E(v);\n"))[0])
+    assert r.signature == "notify(uint256)" and r.priority == "P4"
+
+
+@needs_solc
+def test_overloads_ranked_separately(tmp_path):
+    head = BASE_SRC.replace("    function f(uint a) external {\n        a;", "    function f(uint a) external {\n        a + 1;")
+    r = _only(_rank(tmp_path, BASE_SRC, head)[0])
+    assert r.signature == "f(uint256)"
+
+
+@needs_solc
+def test_receive_counts_as_P0(tmp_path):
+    head = BASE_SRC.replace("    event E(uint256 v);", "    event E(uint256 v);\n\n    receive() external payable {}")
+    r = _only(_rank(tmp_path, BASE_SRC, head)[0])
+    assert r.signature == "receive()" and r.priority == "P0"
+
+
+@needs_solc
+def test_net_new_file_functions_are_all_new(tmp_path):
+    repo = make_repo(tmp_path)
+    base = commit(repo, {"README.md": "x\n"})
+    head = commit(repo, {"src/C.sol": BASE_SRC})
+    fc = dl.classify_files(repo, base, head, ["src"])[0]
+    ranked, reason = dl.rank_file(repo, base, head, fc)
+    assert reason is None and ranked and all(r.change == "NEW" for r in ranked)
+    assert {r.signature for r in ranked if r.priority == "P0"} >= {"guarded()", "pay(address,address)"}
+    assert [r for r in ranked if r.signature == "setX()"][0].priority == "P1"   # internal: not an entry point
+
+
+def test_unparseable_file_degrades(tmp_path):
+    if dl.find_solc("pragma solidity ^0.8.0;") is None:
+        pytest.skip("no svm solc installed")
+    ranked, reason = _rank(tmp_path, BASE_SRC, BASE_SRC.replace("x = 1;", "x = = 1;"))
+    assert ranked == [] and reason.startswith("parse failed")
+
+
+def test_no_matching_solc_degrades(tmp_path):
+    repo = make_repo(tmp_path)
+    old = "pragma solidity 0.4.11;\ncontract C { function g() { } }\n"
+    base = commit(repo, {"src/C.sol": old})
+    head = commit(repo, {"src/C.sol": old.replace("{ }", "{ uint a; }")})
+    fc = dl.classify_files(repo, base, head, ["src"])[0]
+    ranked, reason = dl.rank_file(repo, base, head, fc, solc_finder=lambda src: dl.find_solc(src, tmp_path / "empty-svm"))
+    assert ranked == [] and reason.startswith("no installed solc satisfies")
+
+
+@needs_solc
+def test_hunks_kept_verbatim(tmp_path):
+    r = _only(_rank(tmp_path, BASE_SRC, BASE_SRC.replace("x = 1;", "x = 2;"))[0])
+    assert any(h.startswith("@@ ") and "+        x = 2;" in h for h in r.hunks)
+
+
+def test_find_solc_picks_highest_satisfying(tmp_path):
+    for v in ("0.8.19", "0.8.28", "0.8.37", "0.7.6"):
+        d = tmp_path / v
+        d.mkdir()
+        (d / f"solc-{v}").write_text("")
+        (d / f"solc-{v}").chmod(0o755)
+    assert dl.find_solc("pragma solidity ^0.8.20;", tmp_path).name == "solc-0.8.37"
+    assert dl.find_solc("pragma solidity 0.8.28;", tmp_path).name == "solc-0.8.28"
+    assert dl.find_solc("pragma solidity >=0.7.0 <0.8.0;", tmp_path).name == "solc-0.7.6"
+    assert dl.find_solc("pragma solidity ^0.6.0;", tmp_path) is None
