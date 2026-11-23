@@ -41,7 +41,8 @@
   ],
   "verification": [
     "scripts/tpm_quorum_anvil_e2e.py --tcti-a device --tcti-b ssh:g6pro -> RESULT: PASS (local anvil, 2026-11-23)",
-    "Arc testnet: first 2-of-3 TPM-signed settlement, block 73742580"
+    "Arc testnet: first 2-of-3 TPM-signed settlement, block 73742580",
+    "Arc testnet: Pixel StrongBox + Yoga TPM settlement, block 73744640"
   ],
   "arc_testnet_deployment": {
     "chain_id": 5042002,
@@ -63,6 +64,20 @@
       "settlement_tx": "0x0f328ec6581670e38b605788cfe49e27f5ff5b937a51bfc5244432b810f95a78",
       "block": 73742580,
       "verified": "recipient +0.01 USDC; isProofExecuted=true; replay, single-signature and duplicate-signature submissions refused (eth_call)"
+    },
+    "second_settlement": {
+      "job_id": "qf-pixel-quorum-arc-002",
+      "signers": [
+        "qfx-pixel StrongBox (operator tapped Approve in app 0.4.0-rc5)",
+        "qfx-yoga TPM"
+      ],
+      "digest": "0x9995ae923db2b13bc289babe080b6f365afa233ae73c56892b56798c4aa7bbe2",
+      "digest_source": "computed on the Pixel from the displayed fields; equal to settler.settlementDigest()",
+      "amount_usdc_6dp": 10000,
+      "recipient": "0x2d7318a69b61bf914b300faedbee1bc8f0f5765a",
+      "settlement_tx": "0x68f228b0eb0023c993931749fd3c701fbe47fdc4a41ba34470163b856a8fba6a",
+      "block": 73744640,
+      "verified": "recipient 0.283 -> 0.293 USDC; isProofExecuted=true"
     }
   }
 }

@@ -33,6 +33,9 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
 
+private const val SETTLEMENT_ACTION = "com.quantumflex.sentinel.SETTLEMENT_REQUEST"
+private const val SETTLEMENT_LOG_TAG = "QFSettlement"
+
 class MainActivity : Activity() {
 
     private lateinit var cockpitWebView: WebView
@@ -572,7 +575,8 @@ class MainActivity : Activity() {
                     val out = signOperatorMessage(r.message).put("id", r.id)
                     runOnUiThread { replyTo(reply, out) }
                 }
-                is SigningChannelPolicy.Request.Settle -> confirmSettlement(r, reply)
+                is SigningChannelPolicy.Request.Settle ->
+                    confirmSettlement(r.id, r.settlement, "channel") { replyTo(reply, it) }
             }
         }
     }
@@ -618,12 +622,53 @@ class MainActivity : Activity() {
     @Volatile private var settlementDialogOpen = false
 
     /**
+     * Settlement proposals from the Yoga over adb (scripts/pixel_settlement_approve.py).
+     * Registered only while this activity is in the foreground, and guarded by
+     * android.permission.DUMP, which the adb shell holds and ordinary apps cannot.
+     * The proposal goes through the same parser and the same Approve dialog as the
+     * cockpit channel; the result is written to logcat (tag QFSettlement) for adb to read.
+     */
+    private val settlementReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            val id = intent.getStringExtra("id")?.takeIf { Regex("^[A-Za-z0-9_-]{1,64}$").matches(it) } ?: return
+            val fields = try {
+                String(android.util.Base64.decode(intent.getStringExtra("fields_b64") ?: "", android.util.Base64.DEFAULT))
+            } catch (e: IllegalArgumentException) { "" }
+            val emit: (JSONObject) -> Unit = { o -> android.util.Log.i(SETTLEMENT_LOG_TAG, o.toString()) }
+            val settlement = SigningChannelPolicy.parseSettlement(fields)
+            if (settlement == null) {
+                SecurityEventRecorder.recordUntrusted(this@MainActivity, SecurityEventRecorder.OPERATOR_KEY_REQUEST_REJECTED,
+                    InvariantDecision.DENY, "reason" to "not_settlement", "source" to "adb")
+                emit(JSONObject().put("id", id).put("error", "rejected: not_settlement"))
+                return
+            }
+            confirmSettlement(id, settlement, "adb", emit)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val filter = android.content.IntentFilter(SETTLEMENT_ACTION)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(settlementReceiver, filter, Manifest.permission.DUMP, null, RECEIVER_EXPORTED)
+        } else {
+            registerReceiver(settlementReceiver, filter, Manifest.permission.DUMP, null)
+        }
+    }
+
+    override fun onPause() {
+        try { unregisterReceiver(settlementReceiver) } catch (e: IllegalArgumentException) { }
+        super.onPause()
+    }
+
+    /**
      * Settlement approval. The page only proposes fields; the app checks them, computes the
      * EIP-712 digest itself, shows what will be signed in a native dialog (which page script
      * cannot draw over or click), and signs only on an explicit Approve. One at a time.
      */
-    private fun confirmSettlement(r: SigningChannelPolicy.Request.Settle, reply: JavaScriptReplyProxy) {
-        val s = r.settlement
+    private fun confirmSettlement(
+        id: String, s: SettlementDigest.Settlement, source: String, respond: (JSONObject) -> Unit,
+    ) {
         val now = System.currentTimeMillis() / 1000
         val problems = SettlementDigest.problems(s, now)
         val digest = SettlementDigest.digest(s)
@@ -636,8 +681,8 @@ class MainActivity : Activity() {
                 else -> "operator key not enrolled"
             }
             SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_REFUSED,
-                InvariantDecision.DENY, "digest" to tag, "reason" to why)
-            replyTo(reply, JSONObject().put("id", r.id).put("error", "refused: $why"))
+                InvariantDecision.DENY, "digest" to tag, "reason" to why, "source" to source)
+            respond(JSONObject().put("id", id).put("error", "refused: $why"))
             return
         }
         settlementDialogOpen = true
@@ -661,28 +706,28 @@ class MainActivity : Activity() {
             .setNegativeButton("Decline") { _, _ ->
                 settlementDialogOpen = false
                 SecurityEventRecorder.record(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_DECLINED,
-                    InvariantDecision.DENY, "digest" to tag)
-                replyTo(reply, JSONObject().put("id", r.id).put("error", "declined by operator"))
+                    InvariantDecision.DENY, "digest" to tag, "source" to source)
+                respond(JSONObject().put("id", id).put("error", "declined by operator"))
             }
             .setPositiveButton("Approve") { _, _ ->
                 settlementDialogOpen = false
                 signingExecutor.execute {
-                    val out = signSettlement(digest, tag).put("id", r.id).put("digest", digestHex)
-                    runOnUiThread { replyTo(reply, out) }
+                    val out = signSettlement(digest, tag, source).put("id", id).put("digest", digestHex)
+                    runOnUiThread { respond(out) }
                 }
             }
             .show()
     }
 
     /** Signs an operator-approved settlement digest. Runs on [signingExecutor]. */
-    private fun signSettlement(digest: ByteArray, tag: String): JSONObject {
+    private fun signSettlement(digest: ByteArray, tag: String, source: String): JSONObject {
         val obj = JSONObject()
         return try {
             val xy = HardwareAdapter.getPublicKeyXY() ?: return obj.put("error", "operator key unreadable")
             val raw = SettlementDigest.toLowSRaw(HardwareAdapter.signChallenge(digest))
             // Fail closed, as for QF1: the signature leaves only once its use is on the ledger.
             if (!SecurityEventRecorder.record(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_SIGN,
-                    InvariantDecision.ALLOW, "digest" to tag)) {
+                    InvariantDecision.ALLOW, "digest" to tag, "source" to source)) {
                 return obj.put("error", "audit ledger unavailable; signature withheld")
             }
             obj.put("r", SettlementDigest.hex(raw.copyOfRange(0, 32)))
