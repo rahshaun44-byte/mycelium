@@ -114,3 +114,55 @@ def test_composite_admits_only_when_all_four_allow(monkeypatch):
     res = gate_mod.evaluate_all_invariants(evaluator="pytest_attestation_required")
     assert res["all_allowed"] is True
     assert res["overall_verdict"] == "ADMIT"
+
+
+# --- 2026-11-23: attestation must come from a verifier, never from an environment flag ---------------
+
+@pytest.mark.parametrize("name,value", [
+    ("QF_TPM_ATTESTATION_VERIFIED", "1"),
+    ("QF_HARDWARE_ATTESTATION", "VERIFIED"),
+    ("PIXEL_OPERATOR_KEY_ATTESTED", "1"),
+])
+def test_attestation_env_flags_do_not_count_as_verified(monkeypatch, name, value):
+    """An environment variable is not a TPM quote. Setting one must not mark attestation verified."""
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)  # exercise the production path
+    monkeypatch.setenv(name, value)
+    payload = check_tpm_attestation()
+    assert payload["quote_verified"] is False
+    assert payload["reserve_measured"] == "UNVERIFIED_QUOTE"
+
+
+def test_explicit_verifier_result_is_still_honoured():
+    """A caller that has actually verified a quote can still say so explicitly."""
+    assert check_tpm_attestation(verified=True)["quote_verified"] is True
+    assert check_tpm_attestation(verified=False)["quote_verified"] is False
+
+
+def test_evaluate_invariant_reports_whether_the_audit_was_committed(monkeypatch):
+    """The result must say whether the audit row was written, so callers never claim a commit that failed."""
+    import sentinel.invariant_gate as gate_mod
+    monkeypatch.setattr(gate_mod, "query_opa_invariant", lambda payload: (False, "DENY", "test"))
+    monkeypatch.setattr(gate_mod, "log_invariant_audit", lambda **kw: False)
+    assert gate_mod.evaluate_invariant({"domain": "x"}, evaluator="pytest")["audit_committed"] is False
+    monkeypatch.setattr(gate_mod, "log_invariant_audit", lambda **kw: True)
+    assert gate_mod.evaluate_invariant({"domain": "x"}, evaluator="pytest")["audit_committed"] is True
+
+
+def test_wasm_evaluator_failure_is_reported_not_silent(monkeypatch, caplog):
+    """If the in-process Wasm evaluator crashes, the fallback to HTTP OPA must be logged, and an
+    unreachable fallback must still deny."""
+    import logging
+    import sentinel.invariant_gate as gate_mod
+    import sentinel.policies.wasm_gatekeeper as wg
+
+    def boom():
+        raise RuntimeError("wasm module corrupt")
+
+    monkeypatch.delenv("FORCE_HTTP_OPA", raising=False)
+    monkeypatch.setattr(wg, "get_reserve_wasm_gatekeeper", boom)
+    monkeypatch.setenv("OPA_INVARIANT_URL", "http://127.0.0.1:9/unreachable")
+    with caplog.at_level(logging.WARNING, logger="sentinel.invariant_gate"):
+        allow, verdict, _ = gate_mod.query_opa_invariant({"domain": "x", "resource_type": "y"})
+    assert allow is False
+    assert any("Wasm evaluator failed" in r.getMessage() and "RuntimeError" in r.getMessage()
+               for r in caplog.records)

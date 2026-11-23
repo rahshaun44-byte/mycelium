@@ -12,6 +12,7 @@ Persists all audit evaluations to PostgreSQL telemetry: invariant_audit_ledger.
 """
 
 import os
+import logging
 import sys
 import json
 import time
@@ -52,6 +53,8 @@ class DatabaseUnavailableError(RuntimeError):
     """Raised when telemetry database is offline or unreachable."""
     pass
 
+
+_log = logging.getLogger("sentinel.invariant_gate")
 
 def get_db_connection(raise_on_error: bool = False):
     """Returns a psycopg2 connection to the telemetry database, or None (or raises) if unavailable."""
@@ -134,8 +137,10 @@ def query_opa_invariant(payload: Dict[str, Any]) -> Tuple[bool, str, str]:
             wasm_gate = get_reserve_wasm_gatekeeper()
             if wasm_gate is not None:
                 return wasm_gate.evaluate_invariant(payload, use_domain_verdict=True)
-        except Exception:
-            pass
+        except Exception as exc:
+            # Not silent: say which evaluator failed before falling back. The HTTP path below still
+            # fails closed (DENY) if OPA is unreachable.
+            _log.warning("Wasm evaluator failed (%s); falling back to HTTP OPA", type(exc).__name__)
 
     # Standard loopback HTTP query to OPA sidecar (127.0.0.1:8181)
     try:
@@ -258,20 +263,16 @@ def check_tpm_pcr(pcr_index: int = 15) -> Dict[str, Any]:
 
 
 def check_tpm_attestation(verified: Optional[bool] = None) -> Dict[str, Any]:
-    """Evaluates cryptographic TPM Quote with nonce, PCR selection, and signature verification."""
-    if verified is None and "PYTEST_CURRENT_TEST" in os.environ:
-        is_verified = False
-    else:
-        is_verified = (
-            verified is True
-            or (verified is None and os.environ.get("QF_TPM_ATTESTATION_VERIFIED") == "1")
-            or (verified is None and os.environ.get("QF_HARDWARE_ATTESTATION") == "VERIFIED")
-            or (verified is None and os.environ.get("PIXEL_OPERATOR_KEY_ATTESTED") == "1")
-        )
+    """Report TPM quote attestation status.
+
+    Only an explicit result from a caller that has actually verified a quote (``verified=True``) counts.
+    Environment variables are NOT evidence: a flag such as QF_TPM_ATTESTATION_VERIFIED can be set by
+    anything that can set an environment, so it never marks attestation verified (fail closed).
+    """
+    is_verified = verified is True
     if is_verified:
-        provider = os.environ.get("PIXEL_ATTESTATION_PROVIDER")
-        measured = f"VERIFIED_{provider}_QUOTE" if provider else "VERIFIED_PLUTON_TPM2_QUOTE"
-        units = f"{provider}_OPERATOR_KEY" if provider else "PCR15_SIGNED_QUOTE"
+        measured = "VERIFIED_PLUTON_TPM2_QUOTE"
+        units = "PCR15_SIGNED_QUOTE"
         return {
             "domain": "cryptographic",
             "resource_type": "TPM_ATTESTATION",
@@ -308,8 +309,8 @@ def evaluate_invariant(payload: Dict[str, Any], evaluator: str = "invariant_gate
     """
     allow, verdict, reason = query_opa_invariant(payload)
     
-    # Audit log to PostgreSQL
-    log_invariant_audit(
+    # Audit log to PostgreSQL; report whether the row was actually written.
+    audit_committed = log_invariant_audit(
         domain=payload.get("domain", "unknown"),
         resource_type=payload.get("resource_type", "unknown"),
         reserve_measured=payload.get("reserve_measured", payload.get("hardware_anchor", payload.get("available"))),
@@ -326,6 +327,7 @@ def evaluate_invariant(payload: Dict[str, Any], evaluator: str = "invariant_gate
         "verdict": verdict,
         "reason": reason,
         "payload": payload,
+        "audit_committed": bool(audit_committed),
         "timestamp": int(time.time())
     }
 
@@ -486,7 +488,10 @@ def main():
     print(f"  Verdict:    {color}{BOLD}[{verdict}]{RESET}")
     print(f"  Condition:  {payload.get('condition', 'N/A')}")
     print(f"  Detail:     {reason}")
-    print(f"  Audit:      Committed to PostgreSQL (invariant_audit_ledger)")
+    if result.get("audit_committed"):
+        print(f"  Audit:      Committed to PostgreSQL (invariant_audit_ledger)")
+    else:
+        print(f"  Audit:      {RED}NOT committed{RESET} (invariant_audit_ledger write failed or database offline)")
     print(f"{BOLD}{CYAN}────────────────────────────────────────────────────────────{RESET}\n")
 
     # Solvency, Anchor, and PCR exit 0 when allowed; Attestation exits 0 if allowed or 1 if unverified
