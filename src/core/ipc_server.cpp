@@ -336,6 +336,20 @@ namespace {
         static_cast<void>(SSL_write(ssl, msg.c_str(), static_cast<int>(msg.length())));
     }
 
+    auto system_state_name(quantumflex::node::SystemState state) -> const char* {
+        using quantumflex::node::SystemState;
+        switch (state) {
+            case SystemState::UNINITIALIZED:    return "UNINITIALIZED";
+            case SystemState::LOCKED:           return "LOCKED";
+            case SystemState::ACTIVE:           return "ACTIVE";
+            case SystemState::SUSPECT:          return "SUSPECT";
+            case SystemState::QUARANTINED:      return "QUARANTINED";
+            case SystemState::LOCKDOWN_PENDING: return "LOCKDOWN_PENDING";
+            case SystemState::LOCKDOWN_ACTIVE:  return "LOCKDOWN_ACTIVE";
+        }
+        return "UNKNOWN";
+    }
+
     // NOLINTNEXTLINE(readability-function-cognitive-complexity)
     void handle_active_telemetry(const std::string& stream, SSL* ssl, quantumflex::node::LocalNode& node, quantumflex::security::EwmaLifSentinel& sentinel) {
         const std::string set_key_prefix = "SET_HARVESTER_KEY|";
@@ -344,19 +358,30 @@ namespace {
         const std::string enroll_prefix = "ENROLL_PEER|";
         const std::string gossub_prefix = "GOSSUB|";
         
+        // STATUS reports the node's real state and evidence state root.
+        // ACK only when ACTIVE; any other state is reported as an error so a
+        // client that checks the ACK/ERR prefix cannot mistake it for health.
+        const auto state = node.get_state();
         if (stream == "STATUS" || stream.starts_with("STATUS|")) {
             sentinel.record_success();
-            ssl_write_str(ssl, "ACK|ACTIVE\n");
+            if (state == quantumflex::node::SystemState::ACTIVE) {
+                ssl_write_str(ssl, "ACK|ACTIVE|" + node.get_node_state_root() + "\n");
+            } else {
+                ssl_write_str(ssl, std::string("ERR|NODE_") + system_state_name(state) + "\n");
+            }
             return;
         }
-        if (stream.starts_with("UNLOCK|")) {
-            sentinel.record_success();
-            ssl_write_str(ssl, "ACK|NODE_UNLOCKED\n");
+        // The Shamir unseal/genesis ceremony was retired in 923674e; the node
+        // boots ACTIVE. Refuse these instead of acknowledging work never done.
+        if (stream.starts_with("UNLOCK|") || stream.starts_with("INIT|")) {
+            sentinel.record_drop();
+            ssl_write_str(ssl, "ERR|CEREMONY_RETIRED\n");
             return;
         }
-        if (stream.starts_with("INIT|")) {
-            sentinel.record_success();
-            ssl_write_str(ssl, "ACK|GENESIS_SECURED\n");
+        // SUSPECT, QUARANTINED and LOCKDOWN_* fail closed: no mutations.
+        if (state != quantumflex::node::SystemState::ACTIVE) {
+            sentinel.record_drop();
+            ssl_write_str(ssl, std::string("ERR|NODE_") + system_state_name(state) + "\n");
             return;
         }
 

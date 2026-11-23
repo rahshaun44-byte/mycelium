@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import sys
+import re
 import socket
 import sqlite3
 import hashlib
@@ -54,7 +55,11 @@ def step_2_test_loopback_handshake(signature, body):
                 authenticate(peer, KEY_PATH, CLIENT_ID)
                 peer.sendall(b"STATUS\n")
                 response = peer.recv(1024).decode("ascii", errors="strict").strip()
-                if response != "ACK|ACTIVE":
+                # Engines since the IPC honesty fix answer ACK|ACTIVE|<state_root>;
+                # a bare ACK|ACTIVE is the pre-fix constant and proves nothing.
+                if response == "ACK|ACTIVE":
+                    print("[!] Legacy engine: constant ACK|ACTIVE, state unverified.")
+                elif not re.fullmatch(r"ACK\|ACTIVE\|[0-9a-f]{64}", response):
                     print(f"[-] Engine rejected authenticated status request: {response}")
                     return False
                 print("[+] TLS and Ed25519 challenge-response accepted.")

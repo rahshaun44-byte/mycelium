@@ -2,6 +2,7 @@
 """Verify the engine's TLS and Ed25519 challenge-response admission."""
 
 import os
+import re
 import socket
 import ssl
 import sys
@@ -36,7 +37,11 @@ def send_authenticated_status() -> int:
                 authenticate(tls_sock, KEY_PATH, CLIENT_ID)
                 tls_sock.sendall(b"STATUS\n")
                 response = tls_sock.recv(4096).decode("ascii", errors="strict").strip()
-                if response != "ACK|ACTIVE":
+                # Engines since the IPC honesty fix answer ACK|ACTIVE|<state_root>;
+                # a bare ACK|ACTIVE is the pre-fix constant and proves nothing.
+                if response == "ACK|ACTIVE":
+                    print("[!] Legacy engine: constant ACK|ACTIVE, state unverified.")
+                elif not re.fullmatch(r"ACK\|ACTIVE\|[0-9a-f]{64}", response):
                     print(f"[-] Engine rejected status request: {response}", file=sys.stderr)
                     return 1
                 print("[+] TLSv1.3 and Ed25519 challenge-response accepted.")

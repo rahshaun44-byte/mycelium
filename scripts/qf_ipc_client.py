@@ -11,6 +11,7 @@ Usage:
       --stdin --expect-response 'ACK|NODE_UNLOCKED'
 """
 import argparse
+import re
 import ssl
 import socket
 import sys
@@ -31,7 +32,11 @@ ERROR_CODES = {'ERR|UNAUTHORIZED_HARVESTER_MUTATION', 'ERR|HARVESTER_KEY_REJECTE
                'ERR|MALFORMED_ENROLL', 'ERR|GOSSUB_REJECTED', 'ERR|UNKNOWN_COMMAND',
                'ERR|UNAUTHORIZED_OPERATOR', 'ERR|GENESIS_NOT_ALLOWED', 'ERR|INIT_FAILED',
                'ERR|UNLOCK_LOCKED_OUT', 'ERR|UNLOCK_FAILED',
-               'ERR|NODE_UNINITIALIZED_CALL_INIT', 'ERR|NODE_LOCKED', 'ERR|INVALID_STATE'}
+               'ERR|NODE_UNINITIALIZED_CALL_INIT', 'ERR|NODE_LOCKED', 'ERR|INVALID_STATE',
+               'ERR|CEREMONY_RETIRED', 'ERR|NODE_SUSPECT', 'ERR|NODE_QUARANTINED',
+               'ERR|NODE_LOCKDOWN_PENDING', 'ERR|NODE_LOCKDOWN_ACTIVE'}
+# STATUS on an ACTIVE engine answers ACK|ACTIVE|<64-hex evidence state root>.
+STATUS_ACK = re.compile(r'ACK\|ACTIVE\|[0-9a-f]{64}')
 
 
 def transmit(
@@ -76,10 +81,11 @@ def transmit(
         if response in ERROR_CODES:
             print(response)
             return 1
-        if response not in ACK_CODES:
+        if response not in ACK_CODES and not STATUS_ACK.fullmatch(response):
             print('ERR|INVALID_RESPONSE')
             return 1
-        if expected is not None and response != expected:
+        if expected is not None and response != expected and not (
+                expected == 'ACK|ACTIVE' and STATUS_ACK.fullmatch(response)):
             print('ERR|UNEXPECTED_RESPONSE')
             return 1
         print(response)
