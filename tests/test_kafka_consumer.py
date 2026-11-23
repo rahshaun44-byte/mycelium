@@ -21,6 +21,8 @@ class _FakeCursor:
     def __exit__(self, *exc):
         return False
 
+    rowcount = 1
+
     def execute(self, sql, params=None):
         if self.fail:
             raise RuntimeError("telemetry db unavailable")
@@ -166,3 +168,61 @@ def test_process_pulse_drops_optout_and_nomap_pulses(monkeypatch):
         assert len(conn.cursor_obj.executed) == 0
         assert len(athena_calls) == 0
 
+
+def _pulse_with_event_id(event_id="7b0c1f8e-2d1a-4c55-9b1e-0f6a2c3d4e5f"):
+    data = json.loads(_sample_pulse())
+    data["event_id"] = event_id
+    return json.dumps(data)
+
+
+def test_process_pulse_stores_event_id_with_conflict_guard(monkeypatch):
+    """Phase 0: the forwarder's event_id reaches AMARA under ON CONFLICT DO NOTHING."""
+    conn = _FakeConn()
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: conn)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda payload: {"status": "ingested"})
+    assert kafka_consumer.process_pulse(_pulse_with_event_id("evt-1")) is True
+    sql, params = conn.cursor_obj.executed[0]
+    assert "event_id" in sql
+    # Bare form on purpose: a conflict target needs SELECT, and qf_writer is INSERT-only.
+    assert "ON CONFLICT DO NOTHING" in sql
+    assert "ON CONFLICT (" not in sql
+    assert params[-1] == "evt-1"
+
+
+def test_replayed_pulse_is_committed_without_second_athena_embed(monkeypatch):
+    """A replayed offset (rowcount 0) is a no-op: commit, but never embed twice."""
+    conn = _FakeConn()
+    conn.cursor_obj.rowcount = 0
+    embeds = []
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: conn)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda payload: embeds.append(payload) or {"status": "ingested"})
+    assert kafka_consumer.process_pulse(_pulse_with_event_id()) is True
+    assert embeds == []
+
+
+def test_pulse_without_event_id_still_ingests(monkeypatch):
+    """Legacy/spooled pulses with no event_id store NULL and are embedded as before."""
+    conn = _FakeConn()
+    embeds = []
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: conn)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda payload: embeds.append(payload) or {"status": "ingested"})
+    assert kafka_consumer.process_pulse(_sample_pulse()) is True
+    assert conn.cursor_obj.executed[0][1][-1] is None
+    assert len(embeds) == 1
+
+
+def test_consumer_starts_from_earliest_offset(monkeypatch):
+    """A lost group offset must replay retained pulses (made safe by event_id), not skip them."""
+    import sys
+    import types
+    captured = {}
+
+    class _FakeKafkaConsumer:
+        def __init__(self, *topics, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setitem(sys.modules, "kafka", types.SimpleNamespace(KafkaConsumer=_FakeKafkaConsumer))
+    monkeypatch.setattr(kafka_consumer, "consume_messages", lambda consumer: None)
+    kafka_consumer.main()
+    assert captured["auto_offset_reset"] == "earliest"
+    assert captured["enable_auto_commit"] is False

@@ -111,7 +111,12 @@ def _build_producer() -> "KafkaProducer":
         linger_ms=LINGER_MS,
         batch_size=BATCH_SIZE,
         request_timeout_ms=1500,
-        retries=1,
+        # Durability: wait for the full ISR, retry transient failures in order
+        # (one in-flight request) before falling back to the local spool.
+        acks="all",
+        retries=5,
+        retry_backoff_ms=200,
+        max_in_flight_requests_per_connection=1,
     )
 
 def get_system_vitals():

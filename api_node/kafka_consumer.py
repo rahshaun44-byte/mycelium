@@ -111,15 +111,26 @@ def process_pulse(msg_value):
         verdict = vitals.get("verdict", data.get("verdict", "ADMIT"))
 
         note = f"PQC KEM: {active_kem} | Temp: {temp_c}°C | Gate: {verdict}"
+        raw_event_id = data.get("event_id") if isinstance(data, dict) else None
+        event_id = str(raw_event_id) if raw_event_id else None
 
-        # 1. AMARA PostgreSQL Structured Insert
+        # 1. AMARA PostgreSQL Structured Insert. event_id is unique
+        # (scripts/sql/007), so a replayed offset inserts nothing. The conflict
+        # target is deliberately omitted: ON CONFLICT (event_id) needs SELECT on
+        # event_id, and qf_writer is INSERT-only.
         with get_amara_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
-                    INSERT INTO telemetry_log (node_id, cpu_load_1m, ram_used_pct, timestamp, status, note)
-                    VALUES (%s, %s, %s, %s, %s, %s)
-                """, (node_id, cpu_load, ram_used, timestamp, status, note))
+                    INSERT INTO telemetry_log (node_id, cpu_load_1m, ram_used_pct, timestamp, status, note, event_id)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT DO NOTHING
+                """, (node_id, cpu_load, ram_used, timestamp, status, note, event_id))
+                inserted = cur.rowcount != 0
             conn.commit()
+
+        if not inserted:
+            logger.info(f"[REPLAY] Pulse {event_id} from {node_id} already anchored; skipping.")
+            return True
 
         # 2. Athena ChromaDB Neural Embedding (best-effort; do not block AMARA commit)
         narrative = f"Host {node_id} telemetry pulse: RAM {ram_used}%, Temp {temp_c}°C, KEM {active_kem}, Gate: {verdict}"
@@ -155,7 +166,8 @@ def main():
         KAFKA_TOPIC,
         bootstrap_servers=[KAFKA_BROKER],
         group_id=KAFKA_GROUP,
-        auto_offset_reset='latest',
+        # A lost group offset replays retained pulses; event_id makes that a no-op.
+        auto_offset_reset='earliest',
         enable_auto_commit=False,
         value_deserializer=lambda x: x.decode('utf-8')
     )
