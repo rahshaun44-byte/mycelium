@@ -42,7 +42,21 @@ object ModelRegistry {
         sizeBytes = 2_110_160_272L
     )
 
-    val ALL: List<ModelSpec> = listOf(MOBILE_ACTIONS, GEMMA3_1B_G6)
+    /**
+     * Gemma 4 E2B IT, AOT-compiled for the Tensor G6 NPU. Validated on the NPU with LiteRT-LM
+     * 0.18.1 (branch exp/litertlm-0.18.1-npu, 3b3efae / 2c40645). Source:
+     * huggingface.co/litert-community/gemma-4-E2B-it-litert-lm at commit
+     * 2e12bfd869b2962984f97a1f2a26807316d534cc (Apache-2.0); digest and size are the published
+     * LFS values, re-verified against the downloaded file before staging.
+     */
+    val GEMMA4_E2B_G6 = ModelSpec(
+        id = "gemma4-e2b-g6",
+        stagingFileName = "gemma-4-E2B-it_Google_Tensor_G6.litertlm",
+        sha256 = "d6cbe8d625f4965a8c32565f65ae774d19598d0d967a4c2101a7e04988daaf58",
+        sizeBytes = 3_453_960_202L
+    )
+
+    val ALL: List<ModelSpec> = listOf(MOBILE_ACTIONS, GEMMA3_1B_G6, GEMMA4_E2B_G6)
 
     fun byId(id: String): ModelSpec? = ALL.firstOrNull { it.id == id }
 }

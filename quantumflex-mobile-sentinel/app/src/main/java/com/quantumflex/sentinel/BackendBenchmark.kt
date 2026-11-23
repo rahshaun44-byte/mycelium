@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.BatteryManager
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.benchmark
 import org.json.JSONObject
@@ -72,14 +71,13 @@ object BackendBenchmark {
             var initOk = false
             var error: String? = null
             try {
+                // LiteRT-LM 0.18.1 signature: (modelPath, backend, prefill, decode, cacheDir, prompt)
                 val info = benchmark(
                     file.absolutePath,
                     litertBackend(context, requested),
-                    null, null,
                     prefillTokens, decodeTokens,
                     context.cacheDir.absolutePath,
-                    Contents.of(PROMPT),
-                    null, null, null
+                    PROMPT
                 )
                 initOk = true
                 out.put("init_s", info.initTimeInSecond)

@@ -93,3 +93,18 @@ test('unreachable status endpoint shows unknown, never green', async () => {
   assert.equal(e.els.beaconDot.style.color, 'var(--text-dim)');
   assert.match(e.els.beaconStatusBadge.title, /status endpoint unreachable/);
 });
+
+test('on page load the cockpit only refreshes status; the native service is the sole sender', async () => {
+  const e = makeEnv({ postResp: resp({}, 202), statusResp: resp({ state: 'healthy', age_s: 5 }) });
+  const scheduled = [];
+  let onLoad = null;
+  e.ctx.setTimeout = (fn) => scheduled.push(fn);
+  e.ctx.setInterval = (fn) => scheduled.push(fn);
+  e.ctx.window.addEventListener = (ev, fn) => { if (ev === 'DOMContentLoaded') onLoad = fn; };
+  vm.runInContext(SRC, e.ctx);
+  assert.ok(onLoad, 'registers a DOMContentLoaded handler');
+  onLoad();
+  for (const fn of scheduled) await fn();
+  assert.equal(e.calls.filter(c => c.method === 'POST').length, 0, 'no signed POST from the WebView');
+  assert.ok(e.calls.some(c => c.method === 'GET'), 'status is still refreshed');
+});

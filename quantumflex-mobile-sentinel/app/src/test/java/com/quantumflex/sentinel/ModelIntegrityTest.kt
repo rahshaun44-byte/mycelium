@@ -98,7 +98,10 @@ class ModelIntegrityTest {
     }
 
     @Test fun registryPinsAreWellFormedAndUnique() {
-        assertEquals(2, ModelRegistry.ALL.size)
+        assertEquals(3, ModelRegistry.ALL.size)
+        // Gemma 4 E2B G6 is pinned to the published LFS digest re-verified on 2026-11-23.
+        assertEquals("d6cbe8d625f4965a8c32565f65ae774d19598d0d967a4c2101a7e04988daaf58",
+            ModelRegistry.byId("gemma4-e2b-g6")?.sha256)
         assertEquals(ModelRegistry.ALL.size, ModelRegistry.ALL.map { it.id }.toSet().size)
         ModelRegistry.ALL.forEach { assertTrue(it.id, ModelIntegrityManager.isWellFormedSha256(it.sha256)) }
     }

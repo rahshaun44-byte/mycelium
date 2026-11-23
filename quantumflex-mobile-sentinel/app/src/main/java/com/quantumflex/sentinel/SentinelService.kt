@@ -45,6 +45,10 @@ class SentinelService : Service() {
 
         NativeBridge.initialize()
 
+        // Telemetry beacon from the service, not the WebView: it must run while the cockpit
+        // is off screen, which is most of the time.
+        NativeBeacon.start(this)
+
         Thread {
             // Real state check first: records only if the operator key changed or
             // vanished since the last observation. Routine starts add nothing.
@@ -301,6 +305,7 @@ class SentinelService : Service() {
 
     override fun onDestroy() {
         Log.i(TAG, "Shutting down SentinelService...")
+        NativeBeacon.stop()
         NativeBridge.shutdown()
         super.onDestroy()
     }

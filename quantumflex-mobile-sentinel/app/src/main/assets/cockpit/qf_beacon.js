@@ -10,7 +10,6 @@
 //
 // Depends on app.js globals: hostNode, qfFetch, getNativeSigner, OPERATOR_HEADERS.
 (function () {
-  const BEACON_INTERVAL_MS = 30000;
   const STATUS_REFRESH_MS = 10000;
   const NODE_ID = 'qfx-pixel';
 
@@ -114,9 +113,11 @@
   window.qfBeacon = { emitBeacon, refreshBeaconStatus };
 
   window.addEventListener('DOMContentLoaded', () => {
+    // The beacon is sent by SentinelService (NativeBeacon.kt), which keeps running while this
+    // page is off screen; a WebView timer does not. The cockpit only shows the server's
+    // verdict. emitBeacon stays available for a manual send (window.qfBeacon.emitBeacon()).
     // app.js resolves hostNode asynchronously; give host detection a moment first.
-    setTimeout(emitBeacon, 3000);
-    setInterval(emitBeacon, BEACON_INTERVAL_MS);
+    setTimeout(refreshBeaconStatus, 3000);
     setInterval(refreshBeaconStatus, STATUS_REFRESH_MS);
   });
 })();

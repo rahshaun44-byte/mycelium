@@ -5,7 +5,11 @@ plugins {
 
 // One source of truth: the dependency below and BuildConfig.LITERT_LM_VERSION (which the
 // NPU evidence classifier keys on) are both derived from this value.
-def litertlmVersion = "0.19.1"
+def litertlmVersion = "0.18.1"
+// 0.18.1 is the newest LiteRT-LM whose core binds LiteRtDispatchGetApi, the only dispatch
+// symbol litert-npu-runtime-google-tensor 2.3.2 exports; 0.19.x needs
+// LiteRtDispatchQueryInterface and cannot reach the Tensor G6 NPU (BackendEvidence.kt).
+// Do not bump without repeating the on-device NPU validation.
 
 android {
     namespace 'com.quantumflex.sentinel'
@@ -30,8 +34,8 @@ android {
         applicationId "com.quantumflex.sentinel"
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName "0.4.0-rc3"
+        versionCode 7
+        versionName "0.4.0-rc4"
 
         ndk {
             abiFilters "arm64-v8a"
