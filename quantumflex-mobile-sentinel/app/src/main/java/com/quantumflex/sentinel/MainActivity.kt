@@ -572,6 +572,7 @@ class MainActivity : Activity() {
                     val out = signOperatorMessage(r.message).put("id", r.id)
                     runOnUiThread { replyTo(reply, out) }
                 }
+                is SigningChannelPolicy.Request.Settle -> confirmSettlement(r, reply)
             }
         }
     }
@@ -610,6 +611,86 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SIGN_FAILED,
                 InvariantDecision.DENY, "msg" to msgDigest)
+            obj.put("error", "signing failed: ${e.message}")
+        }
+    }
+
+    @Volatile private var settlementDialogOpen = false
+
+    /**
+     * Settlement approval. The page only proposes fields; the app checks them, computes the
+     * EIP-712 digest itself, shows what will be signed in a native dialog (which page script
+     * cannot draw over or click), and signs only on an explicit Approve. One at a time.
+     */
+    private fun confirmSettlement(r: SigningChannelPolicy.Request.Settle, reply: JavaScriptReplyProxy) {
+        val s = r.settlement
+        val now = System.currentTimeMillis() / 1000
+        val problems = SettlementDigest.problems(s, now)
+        val digest = SettlementDigest.digest(s)
+        val digestHex = SettlementDigest.hex(digest)
+        val tag = SecurityEventRecorder.digest16(digestHex)
+        if (problems.isNotEmpty() || settlementDialogOpen || !HardwareAdapter.isKeyEnrolled()) {
+            val why = when {
+                problems.isNotEmpty() -> problems.joinToString("; ")
+                settlementDialogOpen -> "another settlement is awaiting approval"
+                else -> "operator key not enrolled"
+            }
+            SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_REFUSED,
+                InvariantDecision.DENY, "digest" to tag, "reason" to why)
+            replyTo(reply, JSONObject().put("id", r.id).put("error", "refused: $why"))
+            return
+        }
+        settlementDialogOpen = true
+        val deadline = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+            .format(java.util.Date(s.deadline * 1000))
+        val text = """
+            Pay ${s.amountDisplay()} USDC
+            to ${s.recipient}
+
+            Network: ${SettlementDigest.ALLOWED_CHAINS[s.chainId]} (${s.chainId})
+            Settler: ${s.settler}
+            Job: ${s.jobId}
+            Valid until: $deadline
+
+            Digest: ${digestHex.take(18)}…
+        """.trimIndent()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Approve settlement?")
+            .setMessage(text)
+            .setCancelable(false)
+            .setNegativeButton("Decline") { _, _ ->
+                settlementDialogOpen = false
+                SecurityEventRecorder.record(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_DECLINED,
+                    InvariantDecision.DENY, "digest" to tag)
+                replyTo(reply, JSONObject().put("id", r.id).put("error", "declined by operator"))
+            }
+            .setPositiveButton("Approve") { _, _ ->
+                settlementDialogOpen = false
+                signingExecutor.execute {
+                    val out = signSettlement(digest, tag).put("id", r.id).put("digest", digestHex)
+                    runOnUiThread { replyTo(reply, out) }
+                }
+            }
+            .show()
+    }
+
+    /** Signs an operator-approved settlement digest. Runs on [signingExecutor]. */
+    private fun signSettlement(digest: ByteArray, tag: String): JSONObject {
+        val obj = JSONObject()
+        return try {
+            val xy = HardwareAdapter.getPublicKeyXY() ?: return obj.put("error", "operator key unreadable")
+            val raw = SettlementDigest.toLowSRaw(HardwareAdapter.signChallenge(digest))
+            // Fail closed, as for QF1: the signature leaves only once its use is on the ledger.
+            if (!SecurityEventRecorder.record(this, SecurityEventRecorder.OPERATOR_KEY_SETTLEMENT_SIGN,
+                    InvariantDecision.ALLOW, "digest" to tag)) {
+                return obj.put("error", "audit ledger unavailable; signature withheld")
+            }
+            obj.put("r", SettlementDigest.hex(raw.copyOfRange(0, 32)))
+                .put("s", SettlementDigest.hex(raw.copyOfRange(32, 64)))
+                .put("qx", xy.first).put("qy", xy.second)
+        } catch (e: Exception) {
+            SecurityEventRecorder.recordUntrusted(this, SecurityEventRecorder.OPERATOR_KEY_SIGN_FAILED,
+                InvariantDecision.DENY, "digest" to tag)
             obj.put("error", "signing failed: ${e.message}")
         }
     }

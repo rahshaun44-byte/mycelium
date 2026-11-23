@@ -31,6 +31,10 @@ object SecurityEventRecorder {
     const val OPERATOR_KEY_SIGN_FAILED = "OPERATOR_KEY_SIGN_FAILED"
     /** A request on the origin-bound key channel failed policy (wrong origin/frame, not QF1, malformed). */
     const val OPERATOR_KEY_REQUEST_REJECTED = "OPERATOR_KEY_REQUEST_REJECTED"
+    /** Settlement approval: operator approved and the key signed / operator declined / failed checks. */
+    const val OPERATOR_KEY_SETTLEMENT_SIGN = "OPERATOR_KEY_SETTLEMENT_SIGN"
+    const val OPERATOR_KEY_SETTLEMENT_DECLINED = "OPERATOR_KEY_SETTLEMENT_DECLINED"
+    const val OPERATOR_KEY_SETTLEMENT_REFUSED = "OPERATOR_KEY_SETTLEMENT_REFUSED"
 
     // Operator key lifecycle
     const val STRONGBOX_KEY_ENROLLED = "STRONGBOX_KEY_ENROLLED"

@@ -62,6 +62,20 @@ object HardwareAdapter {
         }
     }
 
+    /** (qx, qy) of the operator key as 0x-prefixed 32-byte hex, for the settler's attester format. */
+    fun getPublicKeyXY(): Pair<String, String>? {
+        return try {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val entry = keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.PrivateKeyEntry ?: return null
+            val w = (entry.certificate.publicKey as java.security.interfaces.ECPublicKey).w
+            fun h(v: java.math.BigInteger) = "0x" + v.toString(16).padStart(64, '0')
+            h(w.affineX) to h(w.affineY)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error reading public key coordinates: ${e.message}")
+            null
+        }
+    }
+
     @Synchronized
     fun signChallenge(data: ByteArray): ByteArray {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

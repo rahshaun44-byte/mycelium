@@ -11,6 +11,8 @@ package com.quantumflex.sentinel
  *
  * Wire format (page -> app):  "QFK1 <id> <op>\n<payload>"
  *   op = "status" (no payload) | "sign" (payload = QF1 message)
+ *      | "settle" (payload = settlement fields, see [parseSettlement]); the app computes the
+ *        EIP-712 digest itself and signs only after the operator approves a native dialog
  * Pure JVM: no Android APIs.
  */
 object SigningChannelPolicy {
@@ -29,6 +31,7 @@ object SigningChannelPolicy {
         abstract val id: String
         data class Status(override val id: String) : Request()
         data class Sign(override val id: String, val message: String) : Request()
+        data class Settle(override val id: String, val settlement: SettlementDigest.Settlement) : Request()
     }
 
     sealed class Decision {
@@ -56,6 +59,8 @@ object SigningChannelPolicy {
                         else Decision.Reject("malformed", id)
             "sign" -> if (isQf1Message(payload)) Decision.Accept(Request.Sign(id, payload))
                       else Decision.Reject("not_qf1", id)
+            "settle" -> parseSettlement(payload)?.let { Decision.Accept(Request.Settle(id, it)) }
+                        ?: Decision.Reject("not_settlement", id)
             else -> Decision.Reject("unknown_op", id)
         }
     }
@@ -70,5 +75,44 @@ object SigningChannelPolicy {
             TS_RE.matches(l[3]) &&
             NONCE_RE.matches(l[4]) &&
             SHA256_RE.matches(l[5])
+    }
+
+    val SETTLEMENT_KEYS = listOf(
+        "chainId", "settler", "blockHash", "jobId", "recipient",
+        "amountUSDC", "correlationBps", "witnessUcbBps", "deadline",
+    )
+    private val DEC_RE = Regex("^-?[0-9]{1,78}$")
+
+    /**
+     * Exactly the nine [SETTLEMENT_KEYS] as "key=value" lines, in that order, nothing else.
+     * Shape only; semantic checks (allowed chain, deadline window) are SettlementDigest.problems.
+     */
+    fun parseSettlement(payload: String): SettlementDigest.Settlement? {
+        val lines = payload.split('\n')
+        if (lines.size != SETTLEMENT_KEYS.size) return null
+        val v = HashMap<String, String>()
+        for ((i, line) in lines.withIndex()) {
+            val eq = line.indexOf('=')
+            if (eq < 0 || line.substring(0, eq) != SETTLEMENT_KEYS[i]) return null
+            v[SETTLEMENT_KEYS[i]] = line.substring(eq + 1)
+        }
+        for (k in listOf("chainId", "amountUSDC", "correlationBps", "witnessUcbBps", "deadline")) {
+            if (!DEC_RE.matches(v.getValue(k))) return null
+        }
+        return try {
+            SettlementDigest.Settlement(
+                chainId = v.getValue("chainId").toLong(),
+                settler = v.getValue("settler"),
+                blockHash = v.getValue("blockHash"),
+                jobId = v.getValue("jobId"),
+                recipient = v.getValue("recipient"),
+                amountUsdc6 = java.math.BigInteger(v.getValue("amountUSDC")),
+                correlationBps = java.math.BigInteger(v.getValue("correlationBps")),
+                witnessUcbBps = java.math.BigInteger(v.getValue("witnessUcbBps")),
+                deadline = v.getValue("deadline").toLong(),
+            )
+        } catch (e: NumberFormatException) {
+            null
+        }
     }
 }
