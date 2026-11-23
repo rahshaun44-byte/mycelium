@@ -93,7 +93,7 @@ def configure_signature_policy(env=None):
 
 
 def _admit(data):
-    """Return the pulse to store, or None to drop it. Signed envelopes must verify against a
+    """Return (pulse, verified envelope or None), or (None, None) to drop it. Signed envelopes must verify against a
     pinned key, always; unsigned pulses are accepted only while signatures are not required."""
     from src.telemetry_signing import TelemetrySignatureError, verify_envelope
     if isinstance(data, dict) and "signed" in data and "sig" in data:
@@ -104,14 +104,55 @@ def _admit(data):
             logger.warning(f"[SECURITY] Dropping telemetry with invalid signature "
                            f"(key_id={data.get('key_id')!r}): {e} "
                            f"[total bad={SIGNATURE_DROPS['bad_signature']}]")
-            return None
-        return v.pulse
+            return None, None
+        return v.pulse, data
     if _REQUIRE_SIGNED:
         SIGNATURE_DROPS["unsigned"] += 1
         logger.warning(f"[SECURITY] Dropping unsigned telemetry (signatures required) "
                        f"[total unsigned={SIGNATURE_DROPS['unsigned']}]")
+        return None, None
+    return data, None
+
+
+# ---- Phase 2 part 3: ledger bridge -----------------------------------------------------------
+# Verified, newly stored pulses are handed to the C++ evidence engine (src/ledger_bridge.py).
+# Off unless QF_LEDGER_BRIDGE=1; never blocks telemetry.
+_LEDGER_BRIDGE = None
+
+
+def _record_anchor(event_id, state_root):
+    with get_amara_connection() as conn:
+        with conn.cursor() as cur:
+            # Bare ON CONFLICT: qf_writer is INSERT-only (see scripts/sql/007 and 008).
+            cur.execute(
+                "INSERT INTO ledger_anchors (event_id, state_root) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                (event_id, state_root),
+            )
+        conn.commit()
+
+
+def configure_ledger_bridge(env=None):
+    global _LEDGER_BRIDGE
+    env = os.environ if env is None else env
+    if env.get("QF_LEDGER_BRIDGE", "").strip() not in {"1", "true", "yes"}:
+        _LEDGER_BRIDGE = None
         return None
-    return data
+    from src.engine_ipc import make_engine_sender
+    from src.ledger_bridge import LedgerBridge
+    outbox = env.get("QF_LEDGER_OUTBOX",
+                     os.path.expanduser("~/.local/share/quantum-flex-mycelium/ledger_outbox.jsonl"))
+    _LEDGER_BRIDGE = LedgerBridge(make_engine_sender(env), outbox, record_anchor=_record_anchor)
+    return _LEDGER_BRIDGE
+
+
+def _bridge(envelope):
+    if _LEDGER_BRIDGE is None or envelope is None:
+        return
+    try:
+        result = _LEDGER_BRIDGE.submit(envelope)
+        logger.info(f"[LEDGER] {envelope.get('event_id')} -> {result}")
+    except Exception as e:  # noqa: BLE001 - the ledger must never block telemetry
+        logger.error(f"[LEDGER] bridge error for {envelope.get('event_id')}: {type(e).__name__}: {e}")
 
 
 def process_pulse(msg_value):
@@ -129,7 +170,7 @@ def process_pulse(msg_value):
         logger.error(f"Pulse processing failure: dropping malformed payload: {e}")
         return True
 
-    data = _admit(data)
+    data, envelope = _admit(data)
     if data is None:
         return True   # never verifies: commit the offset, store nothing, embed nothing
 
@@ -198,6 +239,7 @@ def process_pulse(msg_value):
             logger.info(f"[INGESTED] Pulse from {node_id} anchored in AMARA and embedded in Athena.")
         else:
             logger.warning(f"[INGESTED] Pulse from {node_id} anchored in AMARA; Athena embedding skipped.")
+        _bridge(envelope)
         return True
 
     except Exception as e:
@@ -217,6 +259,8 @@ def main():
     from src.kafka_security import kafka_security_kwargs
 
     pins, require = configure_signature_policy()
+    bridge = configure_ledger_bridge()
+    logger.info(f"Ledger bridge: {'ON' if bridge else 'OFF'}")
     logger.info(f"Telemetry signature policy: pinned={sorted(pins)} require_signed={require}")
     logger.info(f"Initializing Gatekeeper Ingestion Membrane on {KAFKA_BROKER}")
     consumer = KafkaConsumer(

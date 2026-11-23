@@ -332,3 +332,49 @@ def test_unsigned_pulse_still_accepted_during_rollout(tmp_path, monkeypatch):
 def test_require_signed_without_pinned_keys_refuses_to_start():
     with _pytest.raises(RuntimeError):
         kafka_consumer.configure_signature_policy({"QF_TELEMETRY_REQUIRE_SIGNED": "1"})
+
+
+# ---- Phase 2 part 3: ledger bridge -----------------------------------------------------------
+
+class _FakeBridge:
+    def __init__(self, fail=False):
+        self.submitted, self.fail = [], fail
+
+    def submit(self, env):
+        if self.fail:
+            raise RuntimeError("bridge exploded")
+        self.submitted.append(env)
+        return "anchored"
+
+
+def test_verified_new_pulse_goes_to_the_ledger(tkey, monkeypatch):
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    bridge = _FakeBridge(); monkeypatch.setattr(kafka_consumer, "_LEDGER_BRIDGE", bridge)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-ledger")) is True
+    assert [e["event_id"] for e in bridge.submitted] == ["ev-ledger"]
+
+
+def test_replayed_pulse_is_not_resubmitted_to_the_ledger(tkey, monkeypatch):
+    conn = _FakeConn(); conn.cursor_obj.rowcount = 0; _wire(monkeypatch, conn)
+    bridge = _FakeBridge(); monkeypatch.setattr(kafka_consumer, "_LEDGER_BRIDGE", bridge)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-dup")) is True
+    assert bridge.submitted == []
+
+
+def test_unsigned_legacy_pulse_never_reaches_the_ledger(tmp_path, monkeypatch):
+    kafka_consumer.configure_signature_policy({})
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    bridge = _FakeBridge(); monkeypatch.setattr(kafka_consumer, "_LEDGER_BRIDGE", bridge)
+    assert kafka_consumer.process_pulse(_pulse_with_event_id("ev-legacy-2")) is True
+    assert bridge.submitted == []
+
+
+def test_bridge_failure_never_blocks_telemetry(tkey, monkeypatch):
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    monkeypatch.setattr(kafka_consumer, "_LEDGER_BRIDGE", _FakeBridge(fail=True))
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-bridge-down")) is True
+    assert conn.committed is True
+
+
+def test_bridge_is_off_unless_enabled():
+    assert kafka_consumer.configure_ledger_bridge({}) is None
