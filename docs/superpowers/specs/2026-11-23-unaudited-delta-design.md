@@ -84,6 +84,11 @@ determinism, no LLM, bubblewrap, and human-authored fuzz tests.
   autopilot, so the engine file stays small.
 - Ambiguity threshold: a rename candidate under 50% similarity, or several candidates for one
   path, is `Unresolved`.
-- For QF-AUDIT-010, `scope_paths = ["src/adapters/midnight", "src/adapters"]`, so that moved files are
-  matched to their audited paths. Only items whose new path is under `src/adapters/midnight` are
-  ranked as in scope.
+- The primary name-status diff runs over the whole repo so that git can pair files moved into scope
+  with their old paths outside it. Entries are then filtered to scope by new path (old path for
+  deletions). Only in-scope files are read, parsed or ranked, so out-of-scope trees are never
+  analysed. Passing `scope_paths` as git pathspecs instead would hide `src/adapters/MidnightAdapter.sol`
+  and label the moved adapter Net-New.
+- For QF-AUDIT-010, `scope_paths = ["src/adapters/midnight"]`.
+- The head side is the goal's `pinned_ref`, not the checkout's HEAD, so runs are reproducible.
+- The JSON output contains no timestamps, which keeps T10 byte-identical.
