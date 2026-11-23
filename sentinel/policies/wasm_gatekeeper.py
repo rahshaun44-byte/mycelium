@@ -1,4 +1,3 @@
-import threading
 #!/usr/bin/env python3
 """
 =====================================================================
@@ -12,6 +11,7 @@ Supports:
   - membrane_health.wasm (CycloneDX CBOM compliance & threat flags)
   - reserve_invariant.wasm (R >= O Universal Solvency Gate)
 """
+import threading
 
 import os
 import sys
