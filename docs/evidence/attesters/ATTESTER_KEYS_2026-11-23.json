@@ -1,0 +1,68 @@
+{
+  "created": "2026-11-23",
+  "contract": "QuantumFlexUSDCSettler (SEC-02 M-of-N)",
+  "threshold": 2,
+  "attesters": [
+    {
+      "node": "qfx-yoga",
+      "hardware": "AMD Pluton TPM 2.0",
+      "tpm_handle": "0x81000010",
+      "qx": "0xf5c54347850ae8d8ed0c1ef3da4e0a36b4ec52abce633392c516012a3dec5011",
+      "qy": "0xc875c2d30451308ec0f2bd7b6a3a72cbf6fdfa8b37f59a83cd9dde883b194c87",
+      "attributes": [
+        "fixedtpm",
+        "fixedparent",
+        "sensitivedataorigin",
+        "userwithauth",
+        "sign"
+      ]
+    },
+    {
+      "node": "g6pro",
+      "hardware": "HP ProBook 450 G6 TPM 2.0",
+      "tpm_handle": "0x81000010",
+      "qx": "0x0c09de8eefaea9409c02203a2a897ffcaa1d921a1cdfc785dbbf9c0fa160efcd",
+      "qy": "0x57c6e56302476ef0005e77f1552a2caaf920b8fe9ea433d681b690043196dd5b",
+      "attributes": [
+        "fixedtpm",
+        "fixedparent",
+        "sensitivedataorigin",
+        "userwithauth",
+        "sign"
+      ]
+    },
+    {
+      "node": "qfx-pixel",
+      "hardware": "Titan M3 StrongBox (qf-operator-key)",
+      "qx": "0x1f575d4139e0f640ead503abda4cfde24dc962c9edc541ba55277ee1d6078a9b",
+      "qy": "0xc0da8c65f2b7a78d8ba4b039ca566150f0e0b16f2df89a3a8a19bf5c4bd51593",
+      "source": "~/.config/quantumflex/devices/pixel-11-pro.pem"
+    }
+  ],
+  "verification": [
+    "scripts/tpm_quorum_anvil_e2e.py --tcti-a device --tcti-b ssh:g6pro -> RESULT: PASS (local anvil, 2026-11-23)",
+    "Arc testnet: first 2-of-3 TPM-signed settlement, block 73742580"
+  ],
+  "arc_testnet_deployment": {
+    "chain_id": 5042002,
+    "settler": "0x885cb5dF9c45f74AeF596f3B160a788dAe35e561",
+    "owner": "0x5F327864f032c7A91B0D0cB30F2Dad06829eC274 (foundry keystore qf_quorum_testnet, testnet only)",
+    "deploy_block": 73742269,
+    "threshold": 2,
+    "max_payout_usdc_6dp": 1000000,
+    "legacy_settlement_allowed": true,
+    "first_settlement": {
+      "job_id": "qf-tpm-quorum-arc-001",
+      "signers": [
+        "qfx-yoga TPM",
+        "g6pro TPM"
+      ],
+      "amount_usdc_6dp": 10000,
+      "recipient": "0x2d7318a69b61bf914b300faedbee1bc8f0f5765a",
+      "deposit_tx": "0x25395f79839b491f960930dab17d3411b98ca61193f524c737220aa93a156569",
+      "settlement_tx": "0x0f328ec6581670e38b605788cfe49e27f5ff5b937a51bfc5244432b810f95a78",
+      "block": 73742580,
+      "verified": "recipient +0.01 USDC; isProofExecuted=true; replay, single-signature and duplicate-signature submissions refused (eth_call)"
+    }
+  }
+}
