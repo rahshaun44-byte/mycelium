@@ -154,7 +154,9 @@ IGNORE_DIRS = {
     ".git", "node_modules", "venv", "__pycache__", ".venv", "build", "build_check",
     "dist", "qf-audit-output", "reports", "research_notes", ".gemini", ".agents",
     ".vscode", ".pytest_cache", ".cache", ".idea", "target", "out",
-    "quarantine", "archive"
+    "quarantine", "archive",
+    # Gitignored third-party clones under audit; their crypto is not ours.
+    "audit_targets",
 }
 IGNORE_EXTS = {
     ".png", ".jpg", ".jpeg", ".ico", ".pdf", ".bin", ".o", ".so", ".a",
