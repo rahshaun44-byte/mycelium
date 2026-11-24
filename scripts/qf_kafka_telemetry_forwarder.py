@@ -156,6 +156,15 @@ def _close_quietly(producer) -> None:
         pass
 
 
+# The broker (g6pro) is reached over Wi-Fi/Tailscale. 1.5 s expired while acks were
+# still in flight and the client re-sent records that had already been written
+# (~0.7% duplicates, 2026-11-24). kafka-python 2.2.3 has no idempotent producer, so
+# give the ack room instead, and make each send wait longer than the request timeout
+# so a late ack is never mistaken for a failure and spooled for a later re-send.
+REQUEST_TIMEOUT_MS = 10000
+SEND_WAIT_S = 12
+
+
 def _build_producer() -> "KafkaProducer":
     """Construct a KafkaProducer with configured compression and batching."""
     compression_type = _resolve_compression_type(COMPRESSION_ENV)
@@ -165,7 +174,7 @@ def _build_producer() -> "KafkaProducer":
         compression_type=compression_type,
         linger_ms=LINGER_MS,
         batch_size=BATCH_SIZE,
-        request_timeout_ms=1500,
+        request_timeout_ms=REQUEST_TIMEOUT_MS,
         # Durability: wait for the full ISR, retry transient failures in order
         # (one in-flight request) before falling back to the local spool.
         acks="all",
@@ -282,7 +291,7 @@ def replay_spool(
             continue
         try:
             fut = producer.send(topic, payload)
-            fut.get(timeout=3)
+            fut.get(timeout=SEND_WAIT_S)
             if event_id:
                 seen.add(event_id)
             replayed += 1
@@ -356,7 +365,7 @@ def main():
             if producer is not None:
                 try:
                     future = producer.send(TOPIC_NAME, payload)
-                    record = future.get(timeout=3)
+                    record = future.get(timeout=SEND_WAIT_S)
 
                     if consecutive_failures > 0:
                         logger.info("Kafka connection recovered after %d consecutive failure(s).", consecutive_failures)

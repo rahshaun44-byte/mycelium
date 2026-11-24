@@ -79,3 +79,22 @@ def test_reconnect_backoff_is_time_based_and_capped():
     assert b.delay == 120                # capped
     b.succeeded()
     assert b.delay == 15
+
+
+def test_ack_timeouts_leave_room_for_a_slow_link(monkeypatch):
+    """2026-11-24: request_timeout_ms=1500 expired while g6pro was still acknowledging
+    over Wi-Fi/Tailscale; the client retried an already-written record, duplicating
+    ~0.7% of pulses (offsets 10970/10971). The request timeout must allow a slow ack,
+    and each send's future.get() wait must outlast it so a late ack is not spooled
+    and replayed later by a new producer (which idempotence could not dedupe either)."""
+    captured = {}
+
+    class _FakeKafkaProducer:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(fwd, "KafkaProducer", _FakeKafkaProducer, raising=False)
+    fwd._build_producer()
+    assert captured["request_timeout_ms"] >= 10000
+    assert fwd.SEND_WAIT_S * 1000 > captured["request_timeout_ms"]
+    assert fwd.SEND_WAIT_S < 15  # still inside one 15 s telemetry interval
