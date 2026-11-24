@@ -126,25 +126,35 @@ def test_process_pulse_drops_malformed_payload_so_it_cannot_stall_the_partition(
 
 
 def test_consume_messages_commits_only_on_success(monkeypatch):
+    """No offset is committed for a pulse that was not stored; it is retried first.
+    (Before 2026-11-24 this test expected the failed pulse to be skipped.)"""
+    monkeypatch.setattr(kafka_consumer, "_retry_sleep", lambda s: None)
     decisions = iter([False, True])
-    commits = []
-
+    commits, seeks = [], []
     monkeypatch.setattr(kafka_consumer, "process_pulse", lambda value: next(decisions))
 
     class FakeConsumer:
         def __init__(self):
-            self.messages = [
-                SimpleNamespace(value=_sample_pulse()),
-                SimpleNamespace(value=_sample_pulse()),
-            ]
+            self.queue = [0]
 
         def __iter__(self):
-            return iter(self.messages)
+            return self
+
+        def __next__(self):
+            if not self.queue:
+                raise StopIteration
+            off = self.queue.pop(0)
+            return SimpleNamespace(value=_sample_pulse(), topic="qf-telemetry", partition=0, offset=off)
+
+        def seek(self, tp, offset):
+            seeks.append(offset)
+            self.queue.insert(0, offset)
 
         def commit(self):
             commits.append(True)
 
     kafka_consumer.consume_messages(FakeConsumer())
+    assert seeks == [0]
     assert commits == [True]
 
 
@@ -466,3 +476,48 @@ def test_consumer_uses_rebalance_tolerant_session_settings(monkeypatch):
     assert captured["session_timeout_ms"] == 30000
     assert captured["heartbeat_interval_ms"] * 3 <= captured["session_timeout_ms"]
     assert captured["enable_auto_commit"] is False
+
+
+def test_failed_pulse_is_retried_not_skipped(monkeypatch):
+    """2026-11-24: process_pulse() returning False (AMARA down) used to move on to the
+    next message; the next successful commit() then committed past the failed pulse and
+    it was lost. The consumer must seek back to the failed offset and retry it before
+    anything later can be committed."""
+    monkeypatch.setattr(kafka_consumer, "_retry_sleep", lambda s: None)
+    outcomes = {10: iter([False, False, True]), 11: iter([True])}
+    processed, commits, seeks = [], [], []
+
+    class Msg(SimpleNamespace):
+        pass
+
+    class FakeConsumer:
+        def __init__(self):
+            self.queue = [10, 11]
+
+        def __iter__(self):
+            return self
+
+        def __next__(self):
+            if not self.queue:
+                raise StopIteration
+            off = self.queue.pop(0)
+            return Msg(value=off, topic="qf-telemetry", partition=0, offset=off)
+
+        def seek(self, tp, offset):
+            seeks.append(offset)
+            self.queue = [offset] + [o for o in self.queue if o != offset]
+
+        def commit(self):
+            commits.append(processed[-1])
+
+    def fake_process(value):
+        ok = next(outcomes[value])
+        if ok:
+            processed.append(value)
+        return ok
+
+    monkeypatch.setattr(kafka_consumer, "process_pulse", fake_process)
+    kafka_consumer.consume_messages(FakeConsumer())
+    assert seeks == [10, 10]          # rewound to the failed pulse twice
+    assert processed == [10, 11]      # failed pulse stored before the later one
+    assert commits == [10, 11]        # nothing committed past an unstored pulse

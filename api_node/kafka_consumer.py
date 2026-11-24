@@ -257,6 +257,13 @@ except ImportError:  # pragma: no cover
 # times on 2026-11-23/24 and the broker evicted the member. 30 s rides out short blips;
 # heartbeats stay at <= 1/3 of the session as Kafka requires.
 SESSION_TIMEOUT_MS = 30000
+RETRY_BACKOFF_START_S = 1.0
+RETRY_BACKOFF_MAX_S = 30.0
+
+
+def _retry_sleep(seconds):
+    import time
+    time.sleep(seconds)
 HEARTBEAT_INTERVAL_MS = 10000
 
 
@@ -268,15 +275,29 @@ def consume_messages(consumer):
     skipped by the event_id conflict guard, so log it and keep consuming: the client
     rejoins the group on its next poll. Crashing here only bounced the service.
     """
+    backoff = RETRY_BACKOFF_START_S
     for message in consumer:
-        if process_pulse(message.value):
-            try:
-                consumer.commit()
-            except _CommitFailedError as exc:
-                logger.warning(
-                    f"[KAFKA] offset commit failed after a group rebalance ({type(exc).__name__}); "
-                    "rejoining, the pulse will be redelivered and skipped as a replay"
-                )
+        if not process_pulse(message.value):
+            # Transient failure (AMARA/DB down). Do NOT move on: a later successful
+            # commit() would commit past this offset and the pulse would be lost.
+            # Rewind to it and retry with capped exponential backoff.
+            from kafka import TopicPartition
+            logger.warning(
+                f"[KAFKA] pulse at {message.topic}[{message.partition}]@{message.offset} not stored; "
+                f"retrying in {backoff:.0f}s"
+            )
+            consumer.seek(TopicPartition(message.topic, message.partition), message.offset)
+            _retry_sleep(backoff)
+            backoff = min(backoff * 2, RETRY_BACKOFF_MAX_S)
+            continue
+        backoff = RETRY_BACKOFF_START_S
+        try:
+            consumer.commit()
+        except _CommitFailedError as exc:
+            logger.warning(
+                f"[KAFKA] offset commit failed after a group rebalance ({type(exc).__name__}); "
+                "rejoining, the pulse will be redelivered and skipped as a replay"
+            )
 
 
 def connect_with_retry(factory, attempts=6, delay=2.0, retry_on=(), sleep=None):
