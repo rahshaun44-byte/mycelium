@@ -226,3 +226,37 @@ def test_arp_collision_never_records_a_household_device_mac(monkeypatch):
     blob = repr(rec) + repr(absorbed)
     assert family_mac not in blob.lower()
     assert "aabbccddeeff" not in blob.lower().replace(":", "")
+
+
+def test_guard_assert_authorized_node_matches_router_semantics():
+    """2026-11-24 review: the guard's assert_authorized_node() still admitted the
+    quarantined qfx-pavilion while the router-level wrapper of the same name blocked
+    it. One name must mean one thing: both block quarantined hosts. Inventory
+    membership (quarantine-agnostic) is the separately named assert_enrolled_host()."""
+    from mcp_layer import mesh_router
+    guard = IPCollisionGuard()
+    for target in ("http://100.78.1.94:11434", "qfx-pavilion", "192.168.4.142"):
+        with pytest.raises(SecurityPerimeterViolation):
+            guard.assert_authorized_node(target)
+        with pytest.raises(SecurityPerimeterViolation):
+            mesh_router.assert_authorized_node(target)
+    # Trusted nodes still pass through both.
+    assert guard.assert_authorized_node("100.110.134.92") == "100.110.134.92"
+    # Inventory check still sees the quarantined node (needed for collision tracking).
+    assert guard.assert_enrolled_host("100.78.1.94") == "100.78.1.94"
+    with pytest.raises(SecurityPerimeterViolation):
+        guard.assert_enrolled_host("192.168.1.99")
+
+
+def test_collision_tracking_still_covers_the_quarantined_node():
+    """Quarantine blocks dispatch, not visibility: a duplicate claim on the
+    Pavilion's address must still trip the collision breaker."""
+    guard = IPCollisionGuard()
+    monkey_absorbed = []
+    guard.ghost_sink.absorb_anomaly = lambda **kw: monkey_absorbed.append(kw)
+    guard.claim_active_ip("qfx-pavilion", "100.78.1.94")
+    try:
+        guard.claim_active_ip("qfx-yoga", "100.78.1.94")
+    except Exception:
+        pass
+    assert guard.is_ip_collided("100.78.1.94")
