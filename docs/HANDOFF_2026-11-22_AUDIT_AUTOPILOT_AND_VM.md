@@ -176,7 +176,7 @@ networkd config pinned to a passt-assigned address (libvirt `<ip address=… pre
 - [agent] Stop Antigravity running audit harnesses unsandboxed (Uniswap v4-core has `ffi = true`).
 - [agent] Morpho in-scope code changed upstream 2026-11-09 (after the reviewed version) — candidate for a fresh look once facts are recorded.
 - [agent] Measure goals whose harness sits beside the clone (eigenlayer, sky-dss).
-- [user] Epic Games R27508 / NobleReach drafts: confirm credentials (ISC2 Associate, CEH) and graduation date before submitting.
+- [user] Epic Games R27508 / NobleReach drafts: the owner holds NO certifications (confirmed 2026-11-24). Remove any credential claim from those drafts and confirm the graduation date (2027) before submitting. qf-allow-credential-mention
 
 ## 8. Where things are
 
