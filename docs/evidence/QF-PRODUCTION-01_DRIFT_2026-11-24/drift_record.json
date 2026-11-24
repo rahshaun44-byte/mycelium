@@ -46,7 +46,21 @@
       "tests/test_milestone_d28_hardware_attestation_and_mesh_enforcement.py::test_failure_test_4_signing_key_substitution": "artifacts/qf_admission_receipt_v1.json.qfproof.json (signed 2026-11-21) fails Ed25519 against the manifest re-signed 2026-11-23 (69d0e59). Reproduced at 98eb2ce (before today's changes): InvalidSignature. Needs the bundle regenerated in the reseal ceremony.",
       "tests/test_qf_m6_d_independent_assurance.py::test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding": "NLnet corpus Merkle root mismatch. None of the 7 corpus files changed today; pqc-immune-daemon/immune_daemon.py last changed 2026-11-23 (d9af181). Pre-existing; the dossier slot needs re-binding."
     },
-    "C_flaky": "First run reported 10 failures, second run 9 (the first run's full list was truncated, so the extra one is unidentified)."
+    "C_flaky": "Run 1 (seal test deselected): 10 failed, but only the last 4 log lines were kept, so the 10th name is lost. Run 2 (same selection): 9 failed, all identified. Run 3 after the fixes (seal test included, full log kept in full_suite_run3.log): 6 failed, 1781 passed, 3 skipped. The 6 are exactly the expected set (4 seal + d28 + NLnet). The extra run-1 failure did not reproduce in two later runs; recorded as non-reproducible, details unrecoverable."
   },
-  "aria_context_review": "The 4000-char cap applies only to prior chat history. System prompts are prepended separately (teammates.py: prompt = 'System: ...') and authority is checked server-side (get_request_authority), so truncation cannot drop instructions or permissions; it can drop older user context."
+  "aria_context_review": "The 4000-char cap applies only to prior chat history. System prompts are prepended separately (teammates.py: prompt = 'System: ...') and authority is checked server-side (get_request_authority), so truncation cannot drop instructions or permissions; it can drop older user context.",
+  "final_suite_2026-11-24": {
+    "passed": 1781,
+    "failed": 6,
+    "skipped": 3,
+    "failed_all_expected": true,
+    "log": "full_suite_run3.log"
+  },
+  "kafka_consumer_review": {
+    "lag": "0 on 3 authenticated read-only readings (offsets 10831-10833), group qf-amara-athena-group, topic qf-telemetry, 1 partition",
+    "latency": "~0.06 s publish->ingest",
+    "instability": "3 CommitFailedError crash/restarts in 24 h after heartbeat session expiry (20:47, 12:14, 13:08); systemd restart <5 s",
+    "idempotency": "AMARA insert ON CONFLICT on event_id runs first; replays return before Athena and ledger. 1/3/2 replays skipped after the restarts. 0 of 4066 stored pulses since 2026-11-23 17:30 lack a ledger anchor",
+    "proposed_fix_not_applied": "catch CommitFailedError and rejoin; session_timeout_ms 10s->30s; on replay, anchor if missing. Separate reviewed change; kafka_consumer.py is not sealed"
+  }
 }
