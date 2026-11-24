@@ -1,0 +1,30 @@
+--- sealed/mcp_layer/qf_bot/bot_server.py (reconstructed, sha256 bd090063…)
++++ current/mcp_layer/qf_bot/bot_server.py (sha256 9423d7d8…)
+@@ -360,6 +360,16 @@
+     """Returns the caller's verified hardware role and mutation permissions."""
+     return await get_request_authority(request)
+ 
++MAX_TRANSCRIPT_CHARS = 4000
++
++
++def build_transcript(previous: list) -> str:
++    """Recent conversation history, capped so local inference fits its timeout."""
++    return "\n".join(
++        f"{item['sender_type']}: {item['content']}" for item in previous[-20:]
++    )[-MAX_TRANSCRIPT_CHARS:]
++
++
+ @app.post("/api/chat")
+ async def chat_endpoint(req: ChatRequest, request: Request):
+     """Dispatch an authenticated message backed by the durable Context API."""
+@@ -402,9 +412,7 @@
+             )
+             previous = []
+ 
+-        transcript = "\n".join(
+-            f"{item['sender_type']}: {item['content']}" for item in previous[-20:]
+-        )[-16000:]
++        transcript = build_transcript(previous)
+         result = await orchestrator.handle_message(
+             req.message,
+             target_bot=req.target_bot,

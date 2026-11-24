@@ -21,5 +21,12 @@
     "mcp_layer/qf_bot/bot_server.py": "ARIA transcript cap (build_transcript, MAX_TRANSCRIPT_CHARS=4000), approved by owner 2026-11-24; file is gitignored, tests in a78a91d"
   },
   "provenance_gate": "verify-provenance VERDICT: TRUSTED (separate control; does not cover these two files)",
-  "status": "DRIFT EXPLAINED, NOT RESEALED. Reseal requires the release key (offline USB) in an owner ceremony."
+  "status": "DRIFT EXPLAINED, NOT RESEALED. Reseal requires the release key (offline USB) in an owner ceremony.",
+  "review": {
+    "unchanged_artifacts_verified": "21 of 23 match the sealed hashes exactly (compute_artifact_inventory vs artifacts/qf_production_01_manifest.json)",
+    "gatekeeper_attestation.rego": "Diff = commit 37d67d5 only (parent 37d67d5~1 hashes to the sealed 9bd4512a\u2026). 55 insertions, 4 deletions: malformed-input normalisation helpers + ghost_node_manifest always defined when not allow. See gatekeeper_attestation.rego.diff",
+    "bot_server.py": "Gitignored, no git history. Sealed version reconstructed by reversing the exact recorded edit; reconstruction hashes to the sealed bd090063\u2026 byte-for-byte. Diff: transcript cap 16000 -> 4000 chars via build_transcript(). See bot_server.py.diff",
+    "tests": "Rego 12/12, Rust ghost_dispatch 5/5, ARIA/teammate 6/6. Full pytest suite: classification of 10 failures pending (see follow-up).",
+    "reviewed_by": "Claude Code session 2026-11-24 (prepared); owner review + reseal ceremony still required"
+  }
 }
