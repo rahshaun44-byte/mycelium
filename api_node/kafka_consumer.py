@@ -155,6 +155,23 @@ def _bridge(envelope):
         logger.error(f"[LEDGER] bridge error for {envelope.get('event_id')}: {type(e).__name__}: {e}")
 
 
+def _describe_kem(vitals, data):
+    """KEM label for the AMARA note and Athena narrative.
+
+    The forwarder sends configured_kem / runtime_kem / runtime_kem_verified (checked
+    against a live pulse 2026-11-24); the old 'active_kem' key no longer exists, which
+    made every record say 'KEM NULL'. A runtime KEM is only reported as such when the
+    producer verified it; otherwise the configured value is labelled as unverified."""
+    def get(key):
+        return vitals.get(key, data.get(key) if isinstance(data, dict) else None)
+    runtime, configured = get("runtime_kem"), get("configured_kem")
+    if runtime and get("runtime_kem_verified") is True:
+        return runtime
+    if configured or runtime:
+        return f"{configured or runtime} (configured, runtime unverified)"
+    return get("active_kem") or "NULL"  # legacy producers
+
+
 def process_pulse(msg_value):
     """Persist one telemetry pulse.
 
@@ -202,7 +219,7 @@ def process_pulse(msg_value):
         timestamp = vitals.get("timestamp", data.get("timestamp"))
         status = vitals.get("status", data.get("status", "PULSE_OK"))
         temp_c = vitals.get("temp_c", data.get("temp_c", "N/A"))
-        active_kem = vitals.get("active_kem", data.get("active_kem", "NULL"))
+        active_kem = _describe_kem(vitals, data)
         verdict = vitals.get("verdict", data.get("verdict", "ADMIT"))
 
         note = f"PQC KEM: {active_kem} | Temp: {temp_c}°C | Gate: {verdict}"

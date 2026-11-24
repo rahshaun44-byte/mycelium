@@ -521,3 +521,42 @@ def test_failed_pulse_is_retried_not_skipped(monkeypatch):
     assert seeks == [10, 10]          # rewound to the failed pulse twice
     assert processed == [10, 11]      # failed pulse stored before the later one
     assert commits == [10, 11]        # nothing committed past an unstored pulse
+
+
+def _producer_shaped_pulse(runtime_verified):
+    """The schema the forwarder actually sends (checked against a live pulse on
+    2026-11-24): vitals nested under "data", KEM as configured_kem/runtime_kem."""
+    return json.dumps({
+        "event": "telemetry", "event_id": "evt-kem-1", "schema_version": 2,
+        "sequence_id": 1, "source": "qfx-yoga", "timestamp": "2026-11-24T18:00:00Z",
+        "producer_session": "s1",
+        "data": {
+            "hostname": "qfx-yoga", "load_1m": 0.5, "ram_used_pct": 60.0, "temp_c": 55.0,
+            "timestamp": "2026-11-24T18:00:00Z",
+            "configured_kem": "ML-KEM-768", "runtime_kem": "ML-KEM-768",
+            "runtime_kem_verified": runtime_verified,
+        },
+    })
+
+
+def _captured_outputs(monkeypatch, pulse):
+    conn = _FakeConn()
+    sent = []
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: conn)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda payload: sent.append(payload) or {"status": "ingested"})
+    assert kafka_consumer.process_pulse(pulse) is True
+    return " ".join(repr(x) for x in conn.cursor_obj.executed), sent[0]["text"]
+
+
+def test_kem_is_read_from_the_real_producer_schema(monkeypatch):
+    """2026-11-24: every AMARA note and Athena narrative said 'KEM NULL' because the
+    consumer read 'active_kem', a field the forwarder no longer sends."""
+    sql, narrative = _captured_outputs(monkeypatch, _producer_shaped_pulse(True))
+    assert "ML-KEM-768" in narrative and "NULL" not in narrative
+    assert "ML-KEM-768" in sql
+
+
+def test_unverified_runtime_kem_is_labelled_honestly(monkeypatch):
+    """runtime_kem_verified=False must not be reported as if it were verified."""
+    sql, narrative = _captured_outputs(monkeypatch, _producer_shaped_pulse(False))
+    assert "ML-KEM-768 (configured, runtime unverified)" in narrative
