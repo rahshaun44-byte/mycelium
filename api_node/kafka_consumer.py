@@ -247,11 +247,36 @@ def process_pulse(msg_value):
         return False
 
 
+try:  # a stubbed kafka module (tests) may lack kafka.errors
+    from kafka.errors import CommitFailedError as _CommitFailedError
+except ImportError:  # pragma: no cover
+    class _CommitFailedError(Exception):
+        pass
+
+# Heartbeats on a Wi-Fi/Tailscale link to g6pro: the 10 s client default expired three
+# times on 2026-11-23/24 and the broker evicted the member. 30 s rides out short blips;
+# heartbeats stay at <= 1/3 of the session as Kafka requires.
+SESSION_TIMEOUT_MS = 30000
+HEARTBEAT_INTERVAL_MS = 10000
+
+
 def consume_messages(consumer):
-    """Commit offsets only after AMARA persistence succeeds (or a poison pill)."""
+    """Process each pulse, then commit its offset.
+
+    A commit can fail with CommitFailedError when the group rebalanced (for example
+    after a missed heartbeat). The pulse is already stored, and a redelivered pulse is
+    skipped by the event_id conflict guard, so log it and keep consuming: the client
+    rejoins the group on its next poll. Crashing here only bounced the service.
+    """
     for message in consumer:
         if process_pulse(message.value):
-            consumer.commit()
+            try:
+                consumer.commit()
+            except _CommitFailedError as exc:
+                logger.warning(
+                    f"[KAFKA] offset commit failed after a group rebalance ({type(exc).__name__}); "
+                    "rejoining, the pulse will be redelivered and skipped as a replay"
+                )
 
 
 def connect_with_retry(factory, attempts=6, delay=2.0, retry_on=(), sleep=None):
@@ -296,6 +321,8 @@ def main():
         # A lost group offset replays retained pulses; event_id makes that a no-op.
         auto_offset_reset='earliest',
         enable_auto_commit=False,
+        session_timeout_ms=SESSION_TIMEOUT_MS,
+        heartbeat_interval_ms=HEARTBEAT_INTERVAL_MS,
         value_deserializer=lambda x: x.decode('utf-8'),
         # SASL_SSL + SCRAM when the unit provides credentials; refuses partial config.
         **kafka_security_kwargs(),

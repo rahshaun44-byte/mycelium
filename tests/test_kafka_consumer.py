@@ -423,3 +423,46 @@ def test_connect_with_retry_does_not_retry_unrelated_errors():
         pass
     else:
         raise AssertionError("configuration errors must fail immediately")
+
+
+def test_commit_failed_after_rebalance_does_not_crash(monkeypatch):
+    """2026-11-24: three heartbeat-expiry rebalances made commit() raise
+    CommitFailedError, which killed the process. The pulse was already stored
+    (and is replay-safe), so the loop must log and keep consuming."""
+    from kafka.errors import CommitFailedError
+    monkeypatch.setattr(kafka_consumer, "process_pulse", lambda value: True)
+    commits = []
+
+    class FakeConsumer:
+        def __iter__(self):
+            return iter([SimpleNamespace(value=_sample_pulse()) for _ in range(3)])
+
+        def commit(self):
+            commits.append(True)
+            if len(commits) == 1:
+                raise CommitFailedError("group rebalanced")
+
+    kafka_consumer.consume_messages(FakeConsumer())
+    assert len(commits) == 3  # kept consuming after the failed commit
+
+
+def test_consumer_uses_rebalance_tolerant_session_settings(monkeypatch):
+    import sys, types
+    captured = {}
+
+    class FakeKafkaConsumer:
+        def __init__(self, *topics, **kwargs):
+            captured.update(kwargs)
+
+    fake = types.ModuleType("kafka")
+    fake.KafkaConsumer = FakeKafkaConsumer
+    monkeypatch.setitem(sys.modules, "kafka", fake)
+    monkeypatch.setattr(kafka_consumer, "configure_signature_policy", lambda: ({}, False))
+    monkeypatch.setattr(kafka_consumer, "configure_ledger_bridge", lambda: None)
+    monkeypatch.setattr(kafka_consumer, "consume_messages", lambda c: None)
+    import src.kafka_security as ks
+    monkeypatch.setattr(ks, "kafka_security_kwargs", lambda: {})
+    kafka_consumer.main()
+    assert captured["session_timeout_ms"] == 30000
+    assert captured["heartbeat_interval_ms"] * 3 <= captured["session_timeout_ms"]
+    assert captured["enable_auto_commit"] is False
