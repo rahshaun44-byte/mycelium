@@ -1,7 +1,7 @@
 {
   "$schema": "https://quantumflex.io/schemas/rfc6962-proof-v1.json",
   "proof_version": "qf-rfc6962-proof-v1",
-  "created_at_utc": "2026-11-21T23:40:20.564261+00:00",
+  "created_at_utc": "2026-11-24T20:42:04.384809+00:00",
   "target_artifact": {
     "relative_path": "artifacts/qf_admission_receipt_v1.json",
     "byte_length": 2189,
@@ -12,7 +12,7 @@
   "merkle_verification": {
     "tree_size": 23,
     "leaf_index": 22,
-    "merkle_root": "349f4c554841a07ad9b0f83dadc741b1b0273239753054d14633e6740477b903",
+    "merkle_root": "6282910975d5bc22f25b6fea8a49e95240b047dd2571c87824a97e3d9f11ad0f",
     "domain_separation": {
       "leaf_prefix": "0x00",
       "node_prefix": "0x01",
@@ -37,7 +37,7 @@
       },
       {
         "position": "left",
-        "hash": "6109d33cdfb1af62fe330d1b9c44d698bf2dc2eec1bed88f26017121f63383af"
+        "hash": "6d209060eaf5c39bf1a7960b3d5d3d57e18be36f08f501b10b2b30c881b86cb6"
       }
     ]
   },
@@ -45,9 +45,9 @@
     "system": "QuantumFlex",
     "ceremony": "QF-PRODUCTION-01",
     "environment": "production",
-    "git_commit": "0092a623f7909da6cfa1ee96782b0ef7f53874b1",
+    "git_commit": "1f13aeb99ebb2ae0cc6bd246bda72764ccb1cce4",
     "sealed": true,
-    "production_signature": "galwIbwrrwBSQXje89jwCLoJEuA6cgkVpZnHswx/N/mpTpZoibZpeEkKwAqdzUjYCzD87UX8fzuc8eCh3C0/CQ==",
+    "production_signature": "5mnhSXW+BXhsmrHInnfH0zfK6EdWSpYro1yZNDKzs/dFJ0dkPv5QkpBv1Hc3xhrkPlwr7Ja7cfIbYIcGVk6CCw==",
     "public_key_fingerprint_sha256": "de10dfb0b9aca07d71dc1572bde051761bbe5d087ea4bee484e72f81711b5c25"
   },
   "zero_dependency_verification_cli": "tools/standalone_merkle_verifier.sh artifacts/qf_admission_receipt_v1.json artifacts/qf_admission_receipt_v1.json.qfproof.json"

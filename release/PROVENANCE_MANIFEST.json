@@ -48,6 +48,12 @@
       "sha256": "bc29ad141bc73b6dc440ac89b07a557e419eee3adb75fecf22095e9439e1cb8b",
       "size_bytes": 3451
     },
+    "mcp_layer/qf_bot/bot_server.py": {
+      "assurance_level": "QF-A1",
+      "description": "qf-bot API server (Pixel cockpit, ARIA transcript cap)",
+      "sha256": "9423d7d8c5535b231f47c408217d60124e2ca6998b8e451d875f6fc26573e10a",
+      "size_bytes": 84723
+    },
     "pqc-immune-daemon/membrane_health.rego": {
       "assurance_level": "QF-A2",
       "description": "Source Rego membrane policy",
@@ -59,6 +65,12 @@
       "description": "Rego unit test assertions",
       "sha256": "32c6137a4d377b8c160461b552c568242da0aacd61b49b8cd25856682d54f63c",
       "size_bytes": 9683
+    },
+    "sentinel/policies/gatekeeper_attestation.rego": {
+      "assurance_level": "QF-A2",
+      "description": "PCR10/IMA Gatekeeper OPA policy",
+      "sha256": "fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add",
+      "size_bytes": 5400
     },
     "sentinel/policies/membrane_health.wasm": {
       "assurance_level": "QF-A2",
@@ -105,11 +117,11 @@
     },
     "source": {
       "branch": "feat/qf-autopilot-ops-ipc-honesty",
-      "commit": "0662209225d14b26d04ce63d813ff0f15645c824",
+      "commit": "1f13aeb99ebb2ae0cc6bd246bda72764ccb1cce4",
       "dirty_working_tree": true,
       "repository": "quantumflex"
     },
-    "timestamp_utc": "2026-11-23T18:26:32.906008+00:00"
+    "timestamp_utc": "2026-11-24T20:41:42.772689+00:00"
   },
   "predicate_type": "https://slsa.dev/provenance/v1",
   "schema_version": "2.2.0",

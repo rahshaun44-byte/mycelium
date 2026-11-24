@@ -48,6 +48,9 @@ TARGET_FILES = [
     ("sentinel/policies/reserve_invariant.wasm", "QF-A2", "Compiled reserve invariant policy"),
     ("pqc-immune-daemon/membrane_health.rego", "QF-A2", "Source Rego membrane policy"),
     ("pqc-immune-daemon/membrane_health_test.rego", "QF-A1", "Rego unit test assertions"),
+    # Added 2026-11-24 (QF-PRODUCTION-01 drift review): sealed artifacts the gate did not cover
+    ("sentinel/policies/gatekeeper_attestation.rego", "QF-A2", "PCR10/IMA Gatekeeper OPA policy"),
+    ("mcp_layer/qf_bot/bot_server.py", "QF-A1", "qf-bot API server (Pixel cockpit, ARIA transcript cap)"),
     # Canonical Protocol & Security Documentation
     ("docs/QFXK_WIRE_PROTOCOL_SPEC.md", "SPEC", "Binary wire protocol specification"),
     ("docs/INDEPENDENT_ASSESSMENT_GUIDE.md", "DOC", "Third-party audit and reproduction guide"),

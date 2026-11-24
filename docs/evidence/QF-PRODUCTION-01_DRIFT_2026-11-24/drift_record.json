@@ -21,7 +21,7 @@
     "mcp_layer/qf_bot/bot_server.py": "ARIA transcript cap (build_transcript, MAX_TRANSCRIPT_CHARS=4000), approved by owner 2026-11-24; file is gitignored, tests in a78a91d"
   },
   "provenance_gate": "verify-provenance VERDICT: TRUSTED (separate control; does not cover these two files)",
-  "status": "DRIFT EXPLAINED, NOT RESEALED. Reseal requires the release key (offline USB) in an owner ceremony.",
+  "status": "RESOLVED 2026-11-24: owner-authorized reseal with the offline A5 key (qfvault USB).",
   "review": {
     "unchanged_artifacts_verified": "21 of 23 match the sealed hashes exactly (compute_artifact_inventory vs artifacts/qf_production_01_manifest.json)",
     "gatekeeper_attestation.rego": "Diff = commit 37d67d5 only (parent 37d67d5~1 hashes to the sealed 9bd4512a\u2026). 55 insertions, 4 deletions: malformed-input normalisation helpers + ghost_node_manifest always defined when not allow. See gatekeeper_attestation.rego.diff",
@@ -62,5 +62,17 @@
     "instability": "3 CommitFailedError crash/restarts in 24 h after heartbeat session expiry (20:47, 12:14, 13:08); systemd restart <5 s",
     "idempotency": "AMARA insert ON CONFLICT on event_id runs first; replays return before Athena and ledger. 1/3/2 replays skipped after the restarts. 0 of 4066 stored pulses since 2026-11-23 17:30 lack a ledger anchor",
     "proposed_fix_not_applied": "catch CommitFailedError and rejoin; session_timeout_ms 10s->30s; on replay, anchor if missing. Separate reviewed change; kafka_consumer.py is not sealed"
+  },
+  "reseal_2026-11-24": {
+    "authorization": "Owner: 'the usb is connected and unlocked ... fully proceed' (2026-11-24).",
+    "pre_checks": "qfvault SHA256SUMS OK; release key matches repo pin and libexec pin.",
+    "backup": "/home/quant/.local/share/quantum-flex-mycelium/resign-backup-20261124T204129Z",
+    "provenance": "generate_provenance_manifest.py now also binds sentinel/policies/gatekeeper_attestation.rego and mcp_layer/qf_bot/bot_server.py; signed mycelium-a5-ed25519-v1; judge: 15/15 byte-accurate, TRUSTED.",
+    "production_seal": "--generate-manifest + --seal; new Merkle root 6282910975d5bc22f25b6fea8a49e95240b047dd2571c87824a97e3d9f11ad0f (equals the reviewed 'current_merkle_root'); --verify-seal: Ed25519 valid, 23 artifacts. Old root a3209110... preserved above. Key copied to the hard-coded path only for --seal, then shred -u.",
+    "proof_bundle": "artifacts/qf_admission_receipt_v1.json.qfproof.json regenerated; --verify-proof PASS; --verify-all-production: 100% bit-exact with signed seal.",
+    "engine_boot": "Restart through ExecStartPre gate: 15/15 TRUSTED, evidence journal replayed 4841 entries, Engine ACTIVE on Pluton TPM host; post-restart root equals newest ledger anchor.",
+    "full_suite": "1792 passed, 1 failed, 3 skipped (full_suite_post_reseal.log). The 4 seal tests and d28 now pass. Remaining: NLnet dossier cross-binding (pre-existing; intentionally not re-bound, see note).",
+    "nlnet_note": "The NLnet slot records the corpus submitted with grant 2026-11-4af. Re-binding it to today's files would misstate what was submitted. Needs an owner decision: record a new versioned slot, or mark the test as pinned to the submitted corpus.",
+    "usb": "Unmounted and locked after the ceremony; no private key left on disk."
   }
 }
