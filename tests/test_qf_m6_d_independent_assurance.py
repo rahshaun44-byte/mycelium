@@ -488,7 +488,13 @@ def test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding():
         "scripts/verify_dossier_independent.py",
     ]
 
-    hashes = [hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in corpus_files]
+    # Pinned to the corpus actually SUBMITTED (grant 2026-11-4af), not today's tree.
+    # sovereign_missions/ is gitignored, so the dossier .md/.pdf are read from disk
+    # (the PDF is already checked against its recorded SHA-256 above); the five tracked
+    # files are read from the commit that reproduces the recorded root byte-for-byte.
+    # Never rewrite the recorded root to match later code: see
+    # test_qf_m6_d_nlnet_corpus_post_submission_changes_are_documented for today's files.
+    hashes = [_submitted_corpus_bytes_sha256(p) for p in corpus_files]
     computed_root = compute_merkle_root(hashes)
 
     assert computed_root == slot2["corpus_merkle_root_sha256"]
@@ -497,3 +503,53 @@ def test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding():
     tampered_hashes = list(hashes)
     tampered_hashes[0] = hashlib.sha256(b"CORRUPTED_DOSSIER").hexdigest()
     assert compute_merkle_root(tampered_hashes) != slot2["corpus_merkle_root_sha256"]
+
+
+# Commit whose tracked corpus files reproduce the recorded NLnet corpus root
+# (f66b636d...) together with the on-disk dossier .md/.pdf. Found 2026-11-24 by
+# scanning history; it is the parent of d9af181 (immune_daemon fix, 2026-11-23).
+NLNET_SUBMITTED_CORPUS_COMMIT = "696db1cc6561ed7314317af8cc3b08c377acabac"
+NLNET_UNTRACKED_CORPUS = {
+    "sovereign_missions/02_NLNET_PUBLIC_GOOD_GRANT_DOSSIER.md",
+    "sovereign_missions/02_NLNET_PUBLIC_GOOD_GRANT_DOSSIER.pdf",
+}
+# Every change to a corpus file after submission must be listed here with its commit.
+NLNET_DOCUMENTED_POST_SUBMISSION_CHANGES = {
+    "pqc-immune-daemon/immune_daemon.py": "d9af181 fix(immune): report Wasm map failures instead of swallowing them",
+}
+
+
+def _submitted_corpus_bytes_sha256(rel_path):
+    import hashlib
+    import subprocess
+    if rel_path in NLNET_UNTRACKED_CORPUS:
+        return hashlib.sha256(Path(rel_path).read_bytes()).hexdigest()
+    try:
+        blob = subprocess.run(
+            ["git", "show", f"{NLNET_SUBMITTED_CORPUS_COMMIT}:{rel_path}"],
+            capture_output=True, check=True,
+        ).stdout
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        pytest.skip("git history for the submitted NLnet corpus is not available (shallow clone?)")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def test_qf_m6_d_nlnet_corpus_post_submission_changes_are_documented():
+    """Today's corpus may differ from what NLnet received, but only by documented
+    changes: an undocumented edit to any corpus file fails here."""
+    import hashlib
+    corpus = [
+        "sovereign_missions/02_NLNET_PUBLIC_GOOD_GRANT_DOSSIER.md",
+        "sovereign_missions/02_NLNET_PUBLIC_GOOD_GRANT_DOSSIER.pdf",
+        "pqc-immune-daemon/README.md",
+        "pqc-immune-daemon/immune_daemon.py",
+        "pqc-immune-daemon/membrane_health.rego",
+        "scripts/verify_formal_core.sh",
+        "scripts/verify_dossier_independent.py",
+    ]
+    changed = {
+        p for p in corpus
+        if hashlib.sha256(Path(p).read_bytes()).hexdigest() != _submitted_corpus_bytes_sha256(p)
+    }
+    undocumented = changed - set(NLNET_DOCUMENTED_POST_SUBMISSION_CHANGES)
+    assert not undocumented, f"corpus files changed since NLnet submission without a record: {sorted(undocumented)}"
