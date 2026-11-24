@@ -248,220 +248,233 @@ async def probe_ollama() -> dict:
 
 
 def get_live_mesh_nodes() -> list:
-    """Returns live telemetry from Tailscale for verified nodes: Lenovo Yoga 7, HP Pavilion Aero 13, Pixel 11 Pro, and HP ProBook G6."""
-    nodes = []
+    """Returns live mesh posture separating Connectivity, Identity, Authorization, and Trust across all 4 enrolled nodes."""
+    from mcp_layer.ip_collision_guard import ENROLLED_MESH_IDENTITIES, ip_collision_guard
+
+    catalog = {
+        "qfx-yoga": {
+            "name": "Lenovo Yoga 7 (Primary Sovereign Engine)",
+            "ip": "100.72.3.123",
+            "role": "Primary Sovereign Host Engine & Local AI",
+            "hardware_trust": "Pluton TPM 2.0 Matched (0x1c00010)",
+            "solvency": "ADMIT (R >= O)",
+            "pqc_cipher": "ML-KEM-768 / ML-DSA-65",
+        },
+        "g6pro": {
+            "name": "HP ProBook 450 G6 (Kafka Broker & Worker)",
+            "ip": "100.110.134.92",
+            "role": "Dedicated Kafka 4.3.1 KRaft Broker & Secondary Worker",
+            "hardware_trust": "TPM 2.0 Attested Secondary Infrastructure",
+            "solvency": "ADMIT (Telemetry & Stream Processing)",
+            "pqc_cipher": "SASL_SSL + WireGuard / ML-KEM-768 Stream",
+        },
+        "qfx-pixel": {
+            "name": "Pixel 11 Pro (Mobile Tactical Cockpit)",
+            "ip": "100.108.225.93",
+            "serial": "65290DLKX002JD",
+            "role": "Chief Architect Tactical HUD & Titan-M3 StrongBox",
+            "hardware_trust": "Google Titan-M3 StrongBox HSM (Signed Beacon)",
+            "solvency": "ADMIT (R >= O)",
+            "pqc_cipher": "ML-KEM-768 / StrongBox P-256",
+        },
+        "qfx-pavilion": {
+            "name": "HP Pavilion p7-1010t (Quarantined Legacy Sandbox)",
+            "ip": "100.78.1.94",
+            "role": "Quarantined Legacy Worker (Sandbox Only, Zero Inbound Rights)",
+            "hardware_trust": "LEGACY_SOFTWARE_TRUST (Celeron 450, 2 GB RAM, Legacy BIOS, No TPM — UNVERIFIED)",
+            "solvency": "QUARANTINED (Zero Inbound Rights to Yoga/Pixel)",
+            "pqc_cipher": "Standard WireGuard",
+        },
+    }
+
+    def _build_entry(
+        nid: str,
+        *,
+        online: bool,
+        observed_ip: Optional[str],
+        observed_pubkey: Optional[str],
+        latency: str,
+    ) -> dict:
+        meta = dict(catalog[nid])
+        enrolled = ENROLLED_MESH_IDENTITIES.get(nid)
+        ip_val = observed_ip or meta["ip"]
+
+        key_matches = bool(
+            enrolled
+            and observed_pubkey
+            and observed_pubkey == enrolled.tailscale_pubkey
+            and ip_val == enrolled.tailscale_ip
+            and not ip_collision_guard.is_ip_collided(ip_val)
+        )
+        is_quarantined = bool(enrolled and enrolled.is_quarantined)
+
+        connectivity = "ONLINE" if online else "OFFLINE"
+        identity = "VERIFIED" if key_matches else "UNVERIFIED"
+        hardware_integrity = "ATTESTED" if (key_matches and not is_quarantined) else "UNVERIFIED"
+        identity_scope = (
+            "TAILSCALE_NODEKEY_ONLY_NO_HW_ATTESTATION"
+            if (key_matches and is_quarantined)
+            else ("TAILSCALE_NODEKEY_AND_ENROLLED_HW" if key_matches else "UNVERIFIED")
+        )
+        authorization = "AUTHORIZED" if (key_matches and not is_quarantined) else "RESTRICTED"
+        trust = "TRUSTED" if (key_matches and not is_quarantined) else "QUARANTINED"
+
+        entry = {
+            "id": nid,
+            **meta,
+            "ip": ip_val,
+            "status": connectivity,
+            "connectivity": connectivity,
+            "identity": identity,
+            "identity_scope": identity_scope,
+            "hardware_integrity": hardware_integrity,
+            "authorization": authorization,
+            "trust": trust,
+            "latency": latency,
+        }
+        return entry
+
+    observed: dict[str, dict] = {}
     try:
         res = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=1.5)
         if res.returncode == 0:
             data = json.loads(res.stdout)
-            self_node = data.get("Self", {})
-            self_ips = self_node.get("TailscaleIPs", ["100.72.3.123"])
-            nodes.append({
-                "id": "qfx-yoga",
-                "name": "Lenovo Yoga 7 (Primary Sovereign Engine)",
-                "ip": self_ips[0] if self_ips else "100.72.3.123",
-                "role": "Primary Sovereign Host Engine & Local AI",
-                "status": "ONLINE",
-                "latency": "0.1ms (Host Local)",
-                "hardware_trust": "Pluton TPM 2.0 Matched (0x1c00010)",
-                "solvency": "ADMIT (R >= O)",
-                "pqc_cipher": "ML-KEM-768 / ML-DSA-65"
-            })
+            backend_running = data.get("BackendState", "Running") == "Running"
+            if backend_running:
+                self_node = data.get("Self", {})
+                self_ips = [ip for ip in self_node.get("TailscaleIPs", []) if ":" not in ip]
+                self_ip = self_ips[0] if self_ips else catalog["qfx-yoga"]["ip"]
+                # Fail closed: never substitute enrolled key if Tailscale omits Self.PublicKey
+                self_pub = self_node.get("PublicKey") or None
+                self_online = bool(self_node.get("Online", False))
+                observed["qfx-yoga"] = _build_entry(
+                    "qfx-yoga",
+                    online=self_online,
+                    observed_ip=self_ip,
+                    observed_pubkey=self_pub,
+                    latency="0.1ms (Host Local)" if self_online else "Offline",
+                )
 
-            peers = data.get("Peer", {})
-            for pkey, peer in peers.items():
-                hostname = peer.get("HostName", "")
-                dnsname = peer.get("DNSName", "").rstrip(".")
-                ips = peer.get("TailscaleIPs", [])
-                primary_ip = ips[0] if ips else "Unknown"
-                is_online = peer.get("Online", False)
-                active = peer.get("Active", False)
+                peers = data.get("Peer", {})
+                for _pkey, peer in peers.items():
+                    hostname = (peer.get("HostName") or "").lower()
+                    dnsname = (peer.get("DNSName") or "").rstrip(".").lower()
+                    v4_ips = [ip for ip in peer.get("TailscaleIPs", []) if ":" not in ip]
+                    primary_ip = v4_ips[0] if v4_ips else None
+                    pub_key = peer.get("PublicKey") or None
+                    is_online = bool(peer.get("Online", False))
+                    cur_addr = peer.get("CurAddr") or ""
 
-                if "pixel" in hostname.lower() or "pixel" in dnsname.lower():
-                    existing_pixel_idx = next((i for i, n in enumerate(nodes) if n["id"] == "qfx-pixel"), None)
-                    if existing_pixel_idx is not None:
-                        nodes.pop(existing_pixel_idx)
+                    matched_nid = None
+                    for cand_nid, enr in ENROLLED_MESH_IDENTITIES.items():
+                        if cand_nid == "qfx-yoga":
+                            continue
+                        if primary_ip == enr.tailscale_ip:
+                            matched_nid = cand_nid
+                            break
+                    if matched_nid is None:
+                        if "pixel" in hostname or "pixel" in dnsname:
+                            matched_nid = "qfx-pixel"
+                        elif "pavilion" in hostname or "pavilion" in dnsname:
+                            matched_nid = "qfx-pavilion"
+                        elif "g6" in hostname or "g6" in dnsname:
+                            matched_nid = "g6pro"
 
-                    pixel_status = "ONLINE" if (is_online or active) else "STANDBY / DIRECT"
-                    pixel_latency = "WireGuard Direct" if (is_online or active) else "0.5ms (Mesh)"
-                    nodes.append({
-                        "id": "qfx-pixel",
-                        "name": "Pixel 11 Pro (Mobile Tactical Cockpit)",
-                        "ip": primary_ip if primary_ip != "Unknown" else "100.108.225.93",
-                        "serial": "65290DLKX002JD",
-                        "role": "Chief Architect Tactical HUD & Titan-M3 StrongBox",
-                        "status": pixel_status,
-                        "latency": pixel_latency,
-                        "hardware_trust": "Google Titan-M3 StrongBox HSM (Verified)",
-                        "solvency": "ADMIT (R >= O)",
-                        "pqc_cipher": "ML-KEM-768 / StrongBox P-256"
-                    })
-                elif "pavilion" in hostname.lower() or "pavilion" in dnsname.lower():
-                    existing_pav_idx = next((i for i, n in enumerate(nodes) if n["id"] == "qfx-pavilion"), None)
-                    if existing_pav_idx is not None:
-                        nodes.pop(existing_pav_idx)
-                    pav_status = "ONLINE" if (is_online or active) else "OFFLINE"
-                    pav_latency = "WireGuard Direct" if (is_online or active) else "Standby / Quarantined"
-                    nodes.append({
-                        "id": "qfx-pavilion",
-                        "name": "HP Pavilion Aero 13 (Worker & Attestation Judge)",
-                        "ip": primary_ip if primary_ip != "Unknown" else "100.78.1.94",
-                        "role": "Quarantined Remote Worker & Independent Pluton TPM 2.0 Judge",
-                        "status": pav_status,
-                        "latency": pav_latency,
-                        "hardware_trust": "Microsoft Pluton TPM 2.0 (Verified via QF-A8.3 & QF-A8.5)",
-                        "solvency": "QUARANTINED (Zero Inbound Rights to Yoga/Pixel)",
-                        "pqc_cipher": "ML-KEM-768 / Standard WireGuard"
-                    })
-                elif "g6" in hostname.lower() or "g6" in dnsname.lower():
-                    nodes.append({
-                        "id": "g6pro",
-                        "name": "HP ProBook 450 G6",
-                        "ip": primary_ip,
-                        "role": "Auxiliary Compute Node (RETIRED - Pending OS Reinstall)",
-                        "status": "RETIRED_MAINTENANCE",
-                        "latency": "N/A",
-                        "hardware_trust": "Standby / Quorum Reallocated to Yoga",
-                        "solvency": "DUTIES REALLOCATED TO YOGA",
-                        "pqc_cipher": "Standard WireGuard"
-                    })
+                    if matched_nid is None:
+                        continue
 
-            if not any(n["id"] == "qfx-pixel" for n in nodes):
-                nodes.append({
-                    "id": "qfx-pixel",
-                    "name": "Pixel 11 Pro (Mobile Tactical Cockpit)",
-                    "ip": "100.108.225.93",
-                    "serial": "65290DLKX002JD",
-                    "role": "Chief Architect Tactical HUD & Titan-M3 StrongBox",
-                    "status": "ONLINE",
-                    "latency": "WireGuard Direct",
-                    "hardware_trust": "Google Titan-M3 StrongBox HSM (Verified)",
-                    "solvency": "ADMIT (R >= O)",
-                    "pqc_cipher": "ML-KEM-768 / StrongBox P-256"
-                })
-            if not any(n["id"] == "qfx-pavilion" for n in nodes):
-                nodes.append({
-                    "id": "qfx-pavilion",
-                    "name": "HP Pavilion Aero 13 (Worker & Attestation Judge)",
-                    "ip": "100.78.1.94",
-                    "role": "Quarantined Remote Worker & Independent Pluton TPM 2.0 Judge",
-                    "status": "OFFLINE",
-                    "latency": "Standby / Quarantined",
-                    "hardware_trust": "Microsoft Pluton TPM 2.0 (Verified via QF-A8.3 & QF-A8.5)",
-                    "solvency": "QUARANTINED (Zero Inbound Rights to Yoga/Pixel)",
-                    "pqc_cipher": "ML-KEM-768 / Standard WireGuard"
-                })
-            if not any(n["id"] == "g6pro" for n in nodes):
-                nodes.append({
-                    "id": "g6pro",
-                    "name": "HP ProBook 450 G6",
-                    "ip": "100.117.194.89",
-                    "role": "Auxiliary Compute Node (RETIRED - Pending OS Reinstall)",
-                    "status": "RETIRED_MAINTENANCE",
-                    "latency": "N/A",
-                    "hardware_trust": "Standby / Quorum Reallocated to Yoga",
-                    "solvency": "DUTIES REALLOCATED TO YOGA",
-                    "pqc_cipher": "Standard WireGuard"
-                })
+                    if is_online:
+                        lat = "WireGuard Direct" if cur_addr else "DERP Relay"
+                    else:
+                        lat = "Offline"
+
+                    observed[matched_nid] = _build_entry(
+                        matched_nid,
+                        online=is_online,
+                        observed_ip=primary_ip,
+                        observed_pubkey=pub_key,
+                        latency=lat,
+                    )
     except Exception:
         pass
 
-    if not nodes:
-        nodes = [
-            {
-                "id": "qfx-yoga",
-                "name": "Lenovo Yoga 7 (Primary Sovereign Engine)",
-                "ip": "100.72.3.123",
-                "role": "Primary Sovereign Host Engine & Local AI",
-                "status": "ONLINE",
-                "latency": "0.1ms (Host Local)",
-                "hardware_trust": "Pluton TPM 2.0 Matched (0x1c00010)",
-                "solvency": "ADMIT (R >= O)",
-                "pqc_cipher": "ML-KEM-768 / ML-DSA-65"
-            },
-            {
-                "id": "qfx-pixel",
-                "name": "Pixel 11 Pro (Mobile Tactical Cockpit)",
-                "ip": "100.108.225.93",
-                "serial": "65290DLKX002JD",
-                "role": "Chief Architect Tactical HUD & Titan-M3 StrongBox",
-                "status": "ONLINE",
-                "latency": "WireGuard Direct",
-                "hardware_trust": "Google Titan-M3 StrongBox HSM (Verified)",
-                "solvency": "ADMIT (R >= O)",
-                "pqc_cipher": "ML-KEM-768 / StrongBox P-256"
-            },
-            {
-                "id": "qfx-pavilion",
-                "name": "HP Pavilion Aero 13 (Worker & Attestation Judge)",
-                "ip": "100.78.1.94",
-                "role": "Quarantined Remote Worker & Independent Pluton TPM 2.0 Judge",
-                "status": "OFFLINE",
-                "latency": "Standby / Quarantined",
-                "hardware_trust": "Microsoft Pluton TPM 2.0 (Verified via QF-A8.3 & QF-A8.5)",
-                "solvency": "QUARANTINED (Zero Inbound Rights to Yoga/Pixel)",
-                "pqc_cipher": "ML-KEM-768 / Standard WireGuard"
-            },
-            {
-                "id": "g6pro",
-                "name": "HP ProBook 450 G6",
-                "ip": "100.117.194.89",
-                "role": "Auxiliary Compute Node (RETIRED - Pending OS Reinstall)",
-                "status": "RETIRED_MAINTENANCE",
-                "latency": "N/A",
-                "hardware_trust": "Standby / Quorum Reallocated to Yoga",
-                "solvency": "DUTIES REALLOCATED TO YOGA",
-                "pqc_cipher": "Standard WireGuard"
-            }
-        ]
+    # Fail-closed fallback: any node not observed from a live Running tailscale daemon
+    # (including qfx-yoga when Tailscale is down) defaults to OFFLINE / UNVERIFIED / RESTRICTED / QUARANTINED.
+    ordered_ids = ("qfx-yoga", "g6pro", "qfx-pixel", "qfx-pavilion")
+    nodes = []
+    for nid in ordered_ids:
+        if nid in observed:
+            nodes.append(observed[nid])
+        else:
+            nodes.append(
+                _build_entry(
+                    nid,
+                    online=False,
+                    observed_ip=catalog[nid]["ip"],
+                    observed_pubkey=None,
+                    latency="Tailscale Unavailable (Fail-Closed)",
+                )
+            )
     return nodes
+
+
+def _pill_style(kind: str, val: str) -> tuple[str, str]:
+    if val in ("ONLINE", "VERIFIED", "ATTESTED", "AUTHORIZED", "TRUSTED"):
+        return "var(--green)", "rgba(0,255,136,0.12)"
+    if val in ("QUARANTINED", "RESTRICTED"):
+        return "var(--yellow)", "rgba(255,204,0,0.14)"
+    if val == "UNVERIFIED":
+        return "var(--red, #ff5566)", "rgba(255,85,102,0.14)"
+    return "var(--text-muted)", "rgba(255,255,255,0.06)"
 
 
 def generate_mesh_nodes_html(nodes: list) -> str:
     html_out = ""
+    icons = {"qfx-yoga": "💻", "qfx-pixel": "📱", "qfx-pavilion": "🛰️", "g6pro": "🖥️"}
     for n in nodes:
         nid = n.get("id", "")
-        status = n.get("status", "OFFLINE")
+        conn = n.get("connectivity", n.get("status", "OFFLINE"))
+        ident = n.get("identity", "UNVERIFIED")
+        hw_int = n.get("hardware_integrity", "UNVERIFIED")
+        authz = n.get("authorization", "RESTRICTED")
+        trust = n.get("trust", "QUARANTINED")
         ip = n.get("ip", "")
         name = n.get("name", "")
         role = n.get("role", "")
-        trust = n.get("hardware_trust", "")
-        if nid == "qfx-yoga":
-            icon = "💻"
+        hw_trust = n.get("hardware_trust", "")
+        icon = icons.get(nid, "🖥️")
+
+        # Primary indicator never shows green for a QUARANTINED node, even if ONLINE
+        if trust == "QUARANTINED":
+            dot_col = "var(--yellow)"
+        elif conn == "ONLINE" and trust == "TRUSTED":
             dot_col = "var(--green)"
-            badge_col = "var(--green)"
-            badge_bg = "rgba(0,255,136,0.12)"
-        elif nid == "qfx-pixel":
-            icon = "📱"
-            dot_col = "var(--green)"
-            badge_col = "var(--green)"
-            badge_bg = "rgba(0,255,136,0.12)"
-        elif nid == "qfx-pavilion":
-            icon = "🛰️"
-            if status == "ONLINE":
-                dot_col = "var(--green)"
-                badge_col = "var(--green)"
-                badge_bg = "rgba(0,255,136,0.12)"
-            else:
-                dot_col = "var(--yellow)"
-                badge_col = "var(--yellow)"
-                badge_bg = "rgba(255,204,0,0.12)"
-        else: # g6pro
-            icon = "🖥️"
+        else:
             dot_col = "var(--text-muted)"
-            badge_col = "var(--text-muted)"
-            badge_bg = "rgba(255,255,255,0.05)"
-        
+
+        c_fg, c_bg = _pill_style("conn", conn)
+        i_fg, i_bg = _pill_style("id", ident)
+        h_fg, h_bg = _pill_style("hw", hw_int)
+        a_fg, a_bg = _pill_style("auth", authz)
+        t_fg, t_bg = _pill_style("trust", trust)
+        pill_css = "font-size:0.60rem; font-weight:700; padding:2px 6px; border-radius:4px; font-family:'JetBrains Mono',monospace;"
+
         html_out += f"""
         <div class="node-card">
           <div class="node-icon">{icon}</div>
           <div class="node-info" style="flex:1;">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
               <div class="node-name" style="margin:0;">{name}</div>
-              <span style="font-size:0.65rem; font-weight:700; color:{badge_col}; background:{badge_bg}; padding:2px 8px; border-radius:4px; font-family:'JetBrains Mono',monospace;">{status}</span>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <span style="{pill_css} color:{c_fg}; background:{c_bg};" title="Network Connectivity">CONN:{conn}</span>
+                <span style="{pill_css} color:{i_fg}; background:{i_bg};" title="Tailscale Enrolled Key Match (does not imply hardware attestation)">KEY-ID:{ident}</span>
+                <span style="{pill_css} color:{h_fg}; background:{h_bg};" title="Hardware Integrity Attestation">HW:{hw_int}</span>
+                <span style="{pill_css} color:{a_fg}; background:{a_bg};" title="QuantumFlex Authorization">AUTH:{authz}</span>
+                <span style="{pill_css} color:{t_fg}; background:{t_bg};" title="Zero-Trust Posture">TRUST:{trust}</span>
+              </div>
             </div>
             <div class="node-detail" style="margin-bottom:2px;"><span style="color:var(--accent);">{ip}</span> · {role}</div>
-            <div class="node-detail" style="color:var(--text-muted); font-size:0.65rem;">Trust: {trust}</div>
+            <div class="node-detail" style="color:var(--text-muted); font-size:0.65rem;">Attestation: {hw_trust}</div>
           </div>
           <div class="node-status-dot" style="background:{dot_col}; box-shadow: 0 0 8px {dot_col};"></div>
         </div>"""
@@ -1589,6 +1602,19 @@ async def index():
   setTimeout(() => location.reload(), 30000);
 
   // ── Live Mesh Nodes Polling (Always Updated) ──
+  function pillColors(val) {{
+    if (val === 'ONLINE' || val === 'VERIFIED' || val === 'ATTESTED' || val === 'AUTHORIZED' || val === 'TRUSTED') {{
+      return ['var(--green)', 'rgba(0,255,136,0.12)'];
+    }}
+    if (val === 'QUARANTINED' || val === 'RESTRICTED') {{
+      return ['var(--yellow)', 'rgba(255,204,0,0.14)'];
+    }}
+    if (val === 'UNVERIFIED') {{
+      return ['var(--red, #ff5566)', 'rgba(255,85,102,0.14)'];
+    }}
+    return ['var(--text-muted)', 'rgba(255,255,255,0.06)'];
+  }}
+
   async function updateMeshNodesLive() {{
     try {{
       const res = await fetch('/api/mesh/nodes');
@@ -1597,50 +1623,44 @@ async def index():
         const container = document.getElementById('mesh-nodes-grid');
         if (!container) return;
         container.innerHTML = '';
+        const icons = {{'qfx-yoga': '💻', 'qfx-pixel': '📱', 'qfx-pavilion': '🛰️', 'g6pro': '🖥️'}};
+        const pillCss = "font-size:0.60rem; font-weight:700; padding:2px 6px; border-radius:4px; font-family:'JetBrains Mono',monospace;";
         (data.nodes || []).forEach(n => {{
+          const conn = n.connectivity || n.status || 'OFFLINE';
+          const ident = n.identity || 'UNVERIFIED';
+          const hwInt = n.hardware_integrity || 'UNVERIFIED';
+          const authz = n.authorization || 'RESTRICTED';
+          const trust = n.trust || 'QUARANTINED';
+          const icon = icons[n.id] || '🖥️';
           let dotCol = 'var(--text-muted)';
-          let badgeCol = 'var(--text-muted)';
-          let badgeBg = 'rgba(255,255,255,0.05)';
-          let icon = '💻';
-          if (n.id === 'qfx-yoga') {{
-            icon = '💻';
+          if (trust === 'QUARANTINED') {{
+            dotCol = 'var(--yellow)';
+          }} else if (conn === 'ONLINE' && trust === 'TRUSTED') {{
             dotCol = 'var(--green)';
-            badgeCol = 'var(--green)';
-            badgeBg = 'rgba(0,255,136,0.12)';
-          }} else if (n.id === 'qfx-pavilion') {{
-            icon = '🛰️';
-            if (n.status === 'ONLINE') {{
-              dotCol = 'var(--green)';
-              badgeCol = 'var(--green)';
-              badgeBg = 'rgba(0,255,136,0.12)';
-            }} else {{
-              dotCol = 'var(--yellow)';
-              badgeCol = 'var(--yellow)';
-              badgeBg = 'rgba(255,204,0,0.12)';
-            }}
-          }} else if (n.id === 'qfx-pixel') {{
-            icon = '📱';
-            dotCol = 'var(--green)';
-            badgeCol = 'var(--green)';
-            badgeBg = 'rgba(0,255,136,0.12)';
-          }} else if (n.id === 'g6pro') {{
-            icon = '🖥️';
-            dotCol = 'var(--text-muted)';
-            badgeCol = 'var(--text-muted)';
-            badgeBg = 'rgba(255,255,255,0.05)';
           }}
-          
+          const [cFg, cBg] = pillColors(conn);
+          const [iFg, iBg] = pillColors(ident);
+          const [hFg, hBg] = pillColors(hwInt);
+          const [aFg, aBg] = pillColors(authz);
+          const [tFg, tBg] = pillColors(trust);
+
           const card = document.createElement('div');
           card.className = 'node-card';
           card.innerHTML = `
             <div class="node-icon">${{icon}}</div>
             <div class="node-info" style="flex:1;">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
                 <div class="node-name" style="margin:0;">${{n.name}}</div>
-                <span style="font-size:0.65rem; font-weight:700; color:${{badgeCol}}; background:${{badgeBg}}; padding:2px 8px; border-radius:4px; font-family:'JetBrains Mono',monospace;">${{n.status}}</span>
+                <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                  <span style="${{pillCss}} color:${{cFg}}; background:${{cBg}};" title="Network Connectivity">CONN:${{conn}}</span>
+                  <span style="${{pillCss}} color:${{iFg}}; background:${{iBg}};" title="Tailscale Enrolled Key Match (does not imply hardware attestation)">KEY-ID:${{ident}}</span>
+                  <span style="${{pillCss}} color:${{hFg}}; background:${{hBg}};" title="Hardware Integrity Attestation">HW:${{hwInt}}</span>
+                  <span style="${{pillCss}} color:${{aFg}}; background:${{aBg}};" title="QuantumFlex Authorization">AUTH:${{authz}}</span>
+                  <span style="${{pillCss}} color:${{tFg}}; background:${{tBg}};" title="Zero-Trust Posture">TRUST:${{trust}}</span>
+                </div>
               </div>
               <div class="node-detail" style="margin-bottom:2px;"><span style="color:var(--accent);">${{n.ip}}</span> · ${{n.role}}</div>
-              <div class="node-detail" style="color:var(--text-muted); font-size:0.65rem;">Trust: ${{n.hardware_trust}}</div>
+              <div class="node-detail" style="color:var(--text-muted); font-size:0.65rem;">Attestation: ${{n.hardware_trust}}</div>
             </div>
             <div class="node-status-dot" style="background:${{dotCol}}; box-shadow: 0 0 8px ${{dotCol}};"></div>
           `;
