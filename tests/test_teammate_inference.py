@@ -51,3 +51,40 @@ def test_chat_transcript_is_capped():
     assert len(transcript) <= bot_server.MAX_TRANSCRIPT_CHARS
     assert bot_server.MAX_TRANSCRIPT_CHARS <= 4000
     assert transcript.endswith('x')
+
+def test_transcript_cap_keeps_newest_and_drops_oldest():
+    from mcp_layer.qf_bot import bot_server
+    previous = [{'sender_type': 'USER', 'content': f'MSG{i:02d} ' + 'y' * 2995} for i in range(20)]
+    transcript = bot_server.build_transcript(previous)
+    assert len(transcript) == bot_server.MAX_TRANSCRIPT_CHARS
+    assert 'MSG19' in transcript          # newest message survives
+    assert 'MSG00' not in transcript      # oldest history is what gets dropped
+    assert transcript.endswith('y')       # cut happens at the old end, never the new end
+
+
+def test_system_prompt_survives_huge_history(monkeypatch):
+    """The cap only touches chat history; ARIA's system prompt and the current
+    directive always reach the model in full."""
+    from mcp_layer.qf_bot import bot_server
+    sent = {}
+
+    class Client:
+        def __init__(self, **kwargs): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def post(self, url, json=None, **kwargs):
+            sent.update(json)
+            class R:
+                status_code = 200
+                def json(self): return {'response': 'ok'}
+            return R()
+
+    monkeypatch.setattr(teammates.httpx, 'AsyncClient', Client)
+    aria = teammates.AriaTeammate()
+    huge = [{'sender_type': 'USER', 'content': 'h' * 3000} for _ in range(20)]
+    history = bot_server.build_transcript(huge)
+    asyncio.run(aria.generate_response('DIRECTIVE-XYZ', context=history))
+    prompt = sent['prompt']
+    assert prompt.startswith(f"System: {aria.system_prompt}\n\n")
+    assert 'DIRECTIVE-XYZ' in prompt
+    assert prompt.count('h') <= bot_server.MAX_TRANSCRIPT_CHARS + aria.system_prompt.count('h') + 100
