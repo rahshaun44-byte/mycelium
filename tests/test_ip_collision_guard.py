@@ -205,3 +205,24 @@ def test_router_prevents_dispatch_to_collided_ip():
 
     # Cleanup
     ip_collision_guard.clear_collision("100.110.134.92")
+
+
+def test_arp_collision_never_records_a_household_device_mac(monkeypatch):
+    """The LAN is shared with family devices (2026-11-24). If DHCP hands an enrolled
+    node's address to someone else's phone or tablet, the guard must still detect the
+    mismatch but must not store that device's MAC (or anything identifying it) in the
+    collision record, the Ghost sink, or the log."""
+    guard = IPCollisionGuard()
+    absorbed = []
+    monkeypatch.setattr(guard.ghost_sink, "absorb_anomaly", lambda **kw: absorbed.append(kw))
+    family_mac = "aa:bb:cc:dd:ee:ff"
+    fake_arp_table = f"""
+    IP address       HW type     Flags       HW address            Mask     Device
+    192.168.4.148    0x1         0x2         {family_mac}     *        wlp3s0
+    """
+    collided = guard.verify_arp_neighbor_table(fake_arp_table)
+    assert "192.168.4.148" in collided          # still detected
+    rec = guard._quarantined_collisions["192.168.4.148"]
+    blob = repr(rec) + repr(absorbed)
+    assert family_mac not in blob.lower()
+    assert "aabbccddeeff" not in blob.lower().replace(":", "")
