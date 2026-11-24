@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-11-22T03:34:22Z",
-  "health_score_pct": 95.23809523809523,
-  "passed_count": 20,
-  "failed_count": 1,
+  "timestamp": "2026-11-22T04:05:44Z",
+  "health_score_pct": 100.0,
+  "passed_count": 21,
+  "failed_count": 0,
   "results": [
     {
       "category": "Hardware",
@@ -15,8 +15,8 @@
       "category": "Hardware",
       "test": "TPM NV 0x1c00010 Match",
       "passed": true,
-      "detail": "Anchor tip: ecaf3cb1a30281ae...",
-      "duration_ms": 599.6
+      "detail": "Anchor tip: 6ae8c6af05afc3a4...",
+      "duration_ms": 488.13
     },
     {
       "category": "Hardware",
@@ -30,77 +30,77 @@
       "test": "PostgreSQL (Native 5432)",
       "passed": true,
       "detail": "Accepting TCP connections",
-      "duration_ms": 0.11
+      "duration_ms": 0.07
     },
     {
       "category": "Database",
       "test": "PostgreSQL (Logistics 5433)",
       "passed": true,
       "detail": "Consolidated on 5432 container",
-      "duration_ms": 0.06
+      "duration_ms": 0.04
     },
     {
       "category": "APIs",
       "test": "QF-Bot Status (Local)",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 519.7
+      "duration_ms": 699.94
     },
     {
       "category": "APIs",
       "test": "Live Telemetry Stream",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 540.73
+      "duration_ms": 491.85
     },
     {
       "category": "APIs",
       "test": "Mesh Nodes API",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 15.19
+      "duration_ms": 13.51
     },
     {
       "category": "APIs",
       "test": "Services Registry API",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 31.83
+      "duration_ms": 26.66
     },
     {
       "category": "APIs",
       "test": "Action Drafts API",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 1.2
+      "duration_ms": 1.22
     },
     {
       "category": "APIs",
       "test": "AMARA Dashboard (Local)",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 313.19
+      "duration_ms": 229.56
     },
     {
       "category": "APIs",
       "test": "API Gateway (Port 8080)",
       "passed": true,
       "detail": "HTTP 200 OK",
-      "duration_ms": 158.02
+      "duration_ms": 142.5
     },
     {
       "category": "Local AI",
       "test": "Ollama Cluster (11434)",
       "passed": true,
       "detail": "12 models loaded (qwen7b=True, embed=True)",
-      "duration_ms": 3.86
+      "duration_ms": 5.27
     },
     {
       "category": "Athena RAG",
       "test": "Athena Memory Health",
       "passed": true,
-      "detail": "Vectors indexed: 1744",
-      "duration_ms": 1.56
+      "detail": "Vectors indexed: 1783",
+      "duration_ms": 1.81
     },
     {
       "category": "Athena RAG",
@@ -114,42 +114,42 @@
       "test": "Athena Vector Query",
       "passed": true,
       "detail": "Synthesized answer (sources=1, retrieval=MATCHES_FOUND)",
-      "duration_ms": 7884.65
+      "duration_ms": 7744.46
     },
     {
       "category": "Governance",
       "test": "Invariant Gateway Auth Gate",
       "passed": true,
       "detail": "Fail-closed: unsigned POST rejected (HTTP 401)",
-      "duration_ms": 1.41
+      "duration_ms": 1.82
     },
     {
       "category": "Governance",
       "test": "Universal Invariant (R >= O)",
       "passed": true,
       "detail": "Verdict: ALLOW (4/4 passed)",
-      "duration_ms": 140.67
+      "duration_ms": 174.51
     },
     {
       "category": "Mesh",
       "test": "Tailscale Serve HTTPS (443)",
       "passed": true,
       "detail": "Encrypted mesh gateway verified",
-      "duration_ms": 485.73
+      "duration_ms": 468.52
     },
     {
       "category": "Mesh",
       "test": "Pixel 11 Pro (100.108.225.93)",
-      "passed": false,
-      "detail": "Node sleeping/offline",
-      "duration_ms": 1510.14
+      "passed": true,
+      "detail": "WireGuard direct response",
+      "duration_ms": 327.66
     },
     {
       "category": "Mesh",
       "test": "g6pro (Kafka Broker) (100.110.134.92)",
       "passed": true,
       "detail": "WireGuard direct response",
-      "duration_ms": 364.49
+      "duration_ms": 12.92
     }
   ]
 }

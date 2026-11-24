@@ -197,3 +197,8 @@ lib/
 
 # Audit goal-engine runtime state (0600, rewritten every autopilot run)
 docs/evidence/audits/QF_GOAL_ENGINE_STATE.json
+
+# Foundry deploy logs (kept local, testnet receipts)
+broadcast/
+# USDT0 bounty research: kept on disk (goal engine uses the dossier as its completion marker), never committed
+docs/evidence/audits/USDT0_AUDIT_*
