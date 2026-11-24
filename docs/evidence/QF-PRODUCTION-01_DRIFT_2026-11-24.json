@@ -1,0 +1,25 @@
+{
+  "recorded_at": "2026-11-24T19:22:41+00:00",
+  "seal": "QF-PRODUCTION-01",
+  "sealed_manifest": "artifacts/qf_production_01_manifest.json",
+  "sealed_manifest_sha256": "ac54c4fa0fc56ae49587f8c9284e81559c2762292fdc0cb7fe595dca79d935e6",
+  "saved_merkle_root": "a32091109daad343956ae5595ba7a7ffbef41afccd1f75bf531059a2f6c0f105",
+  "current_merkle_root": "6282910975d5bc22f25b6fea8a49e95240b047dd2571c87824a97e3d9f11ad0f",
+  "artifacts_checked": 23,
+  "changed_artifacts": {
+    "mcp_layer/qf_bot/bot_server.py": {
+      "sealed_sha256": "bd090063d60cb7223543d3c98d90ee32cd5877a9ce315147ea1be94b29a259b3",
+      "current_sha256": "9423d7d8c5535b231f47c408217d60124e2ca6998b8e451d875f6fc26573e10a"
+    },
+    "sentinel/policies/gatekeeper_attestation.rego": {
+      "sealed_sha256": "9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48",
+      "current_sha256": "fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add"
+    }
+  },
+  "cause": {
+    "sentinel/policies/gatekeeper_attestation.rego": "commit 37d67d5 (malformed-input forensic manifest fix), approved by owner 2026-11-24, Rego 12/12 + Rust 5/5",
+    "mcp_layer/qf_bot/bot_server.py": "ARIA transcript cap (build_transcript, MAX_TRANSCRIPT_CHARS=4000), approved by owner 2026-11-24; file is gitignored, tests in a78a91d"
+  },
+  "provenance_gate": "verify-provenance VERDICT: TRUSTED (separate control; does not cover these two files)",
+  "status": "DRIFT EXPLAINED, NOT RESEALED. Reseal requires the release key (offline USB) in an owner ceremony."
+}
