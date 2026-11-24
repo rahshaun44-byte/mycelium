@@ -1,0 +1,61 @@
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+..............................................s......................... [ 16%]
+........................................................................ [ 20%]
+...................................s.................................... [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+......................................F................................. [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+..................................................s..................... [ 92%]
+........................................................................ [ 96%]
+....................................................................     [100%]/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bcda80>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bcec50>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bced40>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bce4d0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bceb60>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bcef20>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bcf010>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bcf100>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7be391bce200>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+=================================== FAILURES ===================================
+E   AssertionError: assert '0da023077b65...cd3fa8d1720f7' == 'f66b636daff4...279d599176fdb'
+      
+      - f66b636daff461de811ea8f8201b773b961831313a2e1f584cd279d599176fdb
+      + 0da023077b6543149de467ed52698ad54512c2d22b2a2fe3414cd3fa8d1720f7
+/home/quant/mycelium/tests/test_qf_m6_d_independent_assurance.py:494: AssertionError: assert '0da023077b65...cd3fa8d1720f7' == 'f66b636daff4...279d599176fdb'
+=========================== short test summary info ============================
+FAILED tests/test_qf_m6_d_independent_assurance.py::test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding
+1 failed, 1792 passed, 3 skipped in 430.21s (0:07:10)

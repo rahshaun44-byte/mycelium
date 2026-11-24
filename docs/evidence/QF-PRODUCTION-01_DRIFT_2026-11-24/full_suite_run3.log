@@ -1,0 +1,88 @@
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+..............................................s......................... [ 16%]
+........................................................................ [ 20%]
+...................................s...................FFFF............. [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+.....................................................F.................. [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 48%]
+........................................................................ [ 52%]
+........................................................................ [ 56%]
+........................................................................ [ 60%]
+..................................F..................................... [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+............................................s........................... [ 92%]
+........................................................................ [ 96%]
+..............................................................           [100%]/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e622f0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e631f0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e632e0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e62b60>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e63100>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e635b0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e636a0>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e63790>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/quant/mycelium/venv/lib/python3.14/site-packages/_pytest/unraisableexception.py:33: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7505c2e63010>
+  gc.collect()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+
+=================================== FAILURES ===================================
+E   assert False is True
+     +  where False = verify_all_production_artifacts()
+----------------------------- Captured stdout call -----------------------------
+=================================================================
+  QUANTUMFLEX IVE: FULL PRODUCTION MERKLE VERIFICATION
+=================================================================
+  Target Root: a32091109daad343956ae5595ba7a7ffbef41afccd1f75bf531059a2f6c0f105
+  Total Critical Artifacts: 23
+-----------------------------------------------------------------
+[-] Digest mismatch for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+/home/quant/mycelium/tests/test_independent_verification_engine.py:46: assert False is True
+E   ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+/home/quant/mycelium/scripts/assurance/qf_independent_verification_engine.py:229: ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+E   ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+/home/quant/mycelium/scripts/assurance/qf_independent_verification_engine.py:229: ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+E   ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+/home/quant/mycelium/scripts/assurance/qf_independent_verification_engine.py:229: ValueError: Hash mismatch on disk for sentinel/policies/gatekeeper_attestation.rego: fd34f1d25f32b8e83067f3e6944778743963ba655ed8ea6a414128868cb55add != 9bd4512ab5fc45c60eec6de086c2e0ad493f107a98336b257c1baa7ac43d3f48
+E   AssertionError: assert False is True
+     +  where False = verify_proof_bundle(PosixPath('/home/quant/mycelium/artifacts/qf_admission_receipt_v1.json.qfproof.json'))
+----------------------------- Captured stdout call -----------------------------
+[-] Ed25519 manifest signature verification failed: InvalidSignature
+/home/quant/mycelium/tests/test_milestone_d28_hardware_attestation_and_mesh_enforcement.py:321: AssertionError: assert False is True
+E   AssertionError: assert '0da023077b65...cd3fa8d1720f7' == 'f66b636daff4...279d599176fdb'
+      
+      - f66b636daff461de811ea8f8201b773b961831313a2e1f584cd279d599176fdb
+      + 0da023077b6543149de467ed52698ad54512c2d22b2a2fe3414cd3fa8d1720f7
+/home/quant/mycelium/tests/test_qf_m6_d_independent_assurance.py:494: AssertionError: assert '0da023077b65...cd3fa8d1720f7' == 'f66b636daff4...279d599176fdb'
+=========================== short test summary info ============================
+FAILED tests/test_independent_verification_engine.py::test_verify_all_production_artifacts
+FAILED tests/test_independent_verification_engine.py::test_inclusion_proof_generation_and_verification
+FAILED tests/test_independent_verification_engine.py::test_inclusion_proof_tamper_detection
+FAILED tests/test_independent_verification_engine.py::test_standalone_shell_verifier_negative_cases
+FAILED tests/test_milestone_d28_hardware_attestation_and_mesh_enforcement.py::test_failure_test_4_signing_key_substitution
+FAILED tests/test_qf_m6_d_independent_assurance.py::test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding
+6 failed, 1781 passed, 3 skipped in 451.83s (0:07:31)

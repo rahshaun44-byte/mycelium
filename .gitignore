@@ -202,3 +202,6 @@ docs/evidence/audits/QF_GOAL_ENGINE_STATE.json
 broadcast/
 # USDT0 bounty research: kept on disk (goal engine uses the dossier as its completion marker), never committed
 docs/evidence/audits/USDT0_AUDIT_*
+
+# Test-run logs are evidence for the 2026-11-24 seal drift review (scanned: no secrets)
+!docs/evidence/QF-PRODUCTION-01_DRIFT_2026-11-24/*.log
