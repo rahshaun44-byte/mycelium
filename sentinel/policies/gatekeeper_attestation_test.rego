@@ -84,3 +84,59 @@ test_unregistered_binary if {
 test_missing_nonce_table_fail_closed if {
 	not gk.allow with input as clean_input with data.golden_manifest as golden with data.active_epoch_nonces as {}
 }
+
+# ------------------------------------------------------------------------------
+# Malformed input: must route to Ghost AND carry a forensic manifest the
+# dispatcher can deserialize (strings for ids, usize count, array of violations).
+# Before 2026-11-24 the manifest was undefined here, so the dispatcher raised
+# "missing manifest" and the evidence was dropped.
+# ------------------------------------------------------------------------------
+
+assert_malformed_manifest(inp) if {
+	not gk.allow with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	gk.route_to_ghost with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	m := gk.ghost_node_manifest with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	is_string(m.node_uuid)
+	is_string(m.timestamp_epoch_nonce)
+	is_array(m.execution_violations)
+	is_number(m.raw_records_count)
+	m.entropy_action == "ABSORB_INTO_GHOST_SINK"
+	m.h_attack == 0
+	m.structural_anomaly.reason == "malformed_input"
+	count(m.structural_anomaly.problems) > 0
+}
+
+test_empty_input_keeps_evidence if {
+	assert_malformed_manifest({})
+	m := gk.ghost_node_manifest with input as {} with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	m.node_uuid == "<missing>"
+	m.raw_records_count == 0
+}
+
+test_wrong_types_keep_evidence if {
+	inp := {"pcr_matches": "yes", "ima_records": "x", "node_uuid": 7}
+	assert_malformed_manifest(inp)
+	m := gk.ghost_node_manifest with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	m.node_uuid == "<invalid:number>"
+	"pcr_matches:not_boolean" in m.structural_anomaly.problems
+	"ima_records:not_array" in m.structural_anomaly.problems
+}
+
+test_non_object_input_keeps_evidence if {
+	assert_malformed_manifest("garbage")
+	assert_malformed_manifest([1, 2, 3])
+}
+
+test_malformed_keeps_reported_anomaly if {
+	inp := {"anomaly": {"reason": "hash chain broken"}}
+	m := gk.ghost_node_manifest with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	m.structural_anomaly.reported_anomaly == {"reason": "hash chain broken"}
+}
+
+test_well_formed_anomaly_unchanged if {
+	inp := object.union(clean_input, {"anomaly": {"reason": "hash chain broken"}})
+	m := gk.ghost_node_manifest with input as inp with data.golden_manifest as golden with data.active_epoch_nonces as nonces
+	m.structural_anomaly == {"reason": "hash chain broken"}
+	m.node_uuid == "node-a"
+	m.raw_records_count == 2
+}

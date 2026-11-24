@@ -1,0 +1,63 @@
+{
+  "_in": {
+    "ima_records": "x",
+    "node_uuid": 7,
+    "pcr_matches": "yes"
+  },
+  "_records_count": 0,
+  "_string_fields": [
+    "node_uuid",
+    "epoch_nonce",
+    "replayed_pcr10",
+    "expected_pcr10"
+  ],
+  "_structural_anomaly": {
+    "problems": [
+      "epoch_nonce:missing",
+      "expected_pcr10:missing",
+      "ima_records:not_array",
+      "node_uuid:not_string",
+      "pcr_matches:not_boolean",
+      "replayed_pcr10:missing"
+    ],
+    "reason": "malformed_input",
+    "reported_anomaly": null
+  },
+  "allow": false,
+  "ghost_node_manifest": {
+    "entropy_action": "ABSORB_INTO_GHOST_SINK",
+    "execution_violations": [],
+    "h_attack": 0,
+    "node_uuid": "<invalid:number>",
+    "nonce_freshness_pass": false,
+    "pcr_integrity_pass": false,
+    "raw_records_count": 0,
+    "structural_anomaly": {
+      "problems": [
+        "epoch_nonce:missing",
+        "expected_pcr10:missing",
+        "ima_records:not_array",
+        "node_uuid:not_string",
+        "pcr_matches:not_boolean",
+        "replayed_pcr10:missing"
+      ],
+      "reason": "malformed_input",
+      "reported_anomaly": null
+    },
+    "timestamp_epoch_nonce": "<missing>"
+  },
+  "malformed_input_problems": [
+    "epoch_nonce:missing",
+    "expected_pcr10:missing",
+    "ima_records:not_array",
+    "node_uuid:not_string",
+    "pcr_matches:not_boolean",
+    "replayed_pcr10:missing"
+  ],
+  "route_to_ghost": true,
+  "runtime_execution_violations": [],
+  "unauthorized_entries": [],
+  "unregistered_binaries": [],
+  "valid_attestation_nonce": false,
+  "valid_pcr_replay": false
+}

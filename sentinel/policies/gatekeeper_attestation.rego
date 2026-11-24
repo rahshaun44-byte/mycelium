@@ -83,16 +83,67 @@ allow if {
 	count(runtime_execution_violations) == 0
 }
 
+# ------------------------------------------------------------------------------
+# 4. Malformed-input normalisation (forensics only, never grants allow)
+# ------------------------------------------------------------------------------
+# Missing or mistyped fields used to leave ghost_node_manifest undefined, so the
+# dispatcher raised "missing manifest" and the evidence was dropped. These helpers
+# only shape the Ghost payload; allow still reads raw input and stays false.
+
+_in := input if {
+	is_object(input)
+} else := {}
+
+_string_fields := ["node_uuid", "epoch_nonce", "replayed_pcr10", "expected_pcr10"]
+
+_field(key) := v if {
+	v := object.get(_in, key, null)
+	is_string(v)
+} else := "<missing>" if {
+	object.get(_in, key, null) == null
+} else := sprintf("<invalid:%s>", [type_name(object.get(_in, key, null))])
+
+malformed_input_problems contains "input:not_object" if not is_object(input)
+
+malformed_input_problems contains sprintf("%s:missing", [key]) if {
+	some key in _string_fields
+	object.get(_in, key, null) == null
+}
+
+malformed_input_problems contains sprintf("%s:not_string", [key]) if {
+	some key in _string_fields
+	v := object.get(_in, key, null)
+	v != null
+	not is_string(v)
+}
+
+malformed_input_problems contains "pcr_matches:not_boolean" if not is_boolean(object.get(_in, "pcr_matches", null))
+
+malformed_input_problems contains "ima_records:not_array" if not is_array(object.get(_in, "ima_records", null))
+
+_records_count := count(_in.ima_records) if {
+	is_array(_in.ima_records)
+} else := 0
+
+_structural_anomaly := {
+	"reason": "malformed_input",
+	"problems": sort([p | some p in malformed_input_problems]),
+	"reported_anomaly": object.get(_in, "anomaly", null),
+} if {
+	count(malformed_input_problems) > 0
+} else := object.get(_in, "anomaly", null)
+
 # Forensic payload for the Ghost entropy sink. Undefined when allow.
+# Always defined when not allow, including malformed input.
 # Do not feed this object into f. Do not credit it as KEM entropy.
 ghost_node_manifest := {
-	"node_uuid": input.node_uuid,
-	"timestamp_epoch_nonce": input.epoch_nonce,
+	"node_uuid": _field("node_uuid"),
+	"timestamp_epoch_nonce": _field("epoch_nonce"),
 	"pcr_integrity_pass": valid_pcr_replay,
 	"nonce_freshness_pass": valid_attestation_nonce,
-	"structural_anomaly": object.get(input, "anomaly", null),
+	"structural_anomaly": _structural_anomaly,
 	"execution_violations": runtime_execution_violations,
-	"raw_records_count": count(input.ima_records),
+	"raw_records_count": _records_count,
 	"entropy_action": "ABSORB_INTO_GHOST_SINK",
 	"h_attack": 0,
 } if not allow

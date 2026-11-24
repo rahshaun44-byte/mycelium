@@ -180,3 +180,53 @@ async fn test_retry_on_server_error_then_absorb() {
     }
     assert_eq!(hits.load(Ordering::SeqCst), 2);
 }
+
+/// Regression (2026-11-24): malformed input used to leave `ghost_node_manifest`
+/// undefined in OPA, so dispatch failed with "missing manifest" and the evidence
+/// was dropped. The fixture is the real `opa eval` output of the policy package
+/// for `{"pcr_matches":"yes","ima_records":"x","node_uuid":7}`.
+#[tokio::test]
+async fn test_malformed_input_manifest_reaches_ghost_sink() {
+    let received = Arc::new(std::sync::Mutex::new(None::<GhostNodeManifest>));
+    let received_h = received.clone();
+    let app = Router::new().route(
+        "/v1/sink/anomaly",
+        post(move |Json(p): Json<GhostNodeManifest>| {
+            let received_h = received_h.clone();
+            async move {
+                *received_h.lock().unwrap() = Some(p);
+                (
+                    axum::http::StatusCode::CREATED,
+                    Json(json!({
+                        "status": "ABSORBED",
+                        "sequence_number": 7,
+                        "payload_sha256": "00",
+                        "record_hash": "00"
+                    })),
+                )
+            }
+        }),
+    );
+    let addr = spawn_mock(app).await;
+    let dispatcher = dispatcher_for(addr);
+
+    let raw = include_str!("fixtures/opa_malformed_wrong_types.json");
+    let decision: OpaGatekeeperResult =
+        serde_json::from_str(raw).expect("OPA output must deserialize into OpaGatekeeperResult");
+    assert!(!decision.allow);
+    assert!(decision.route_to_ghost);
+
+    let outcome = dispatcher.dispatch_verdict(decision, None).await.unwrap();
+    assert!(matches!(outcome, DispatchOutcome::AbsorbedByGhostNode(_)));
+
+    let got = received.lock().unwrap().clone().expect("sink received a manifest");
+    assert_eq!(got.node_uuid, "<invalid:number>");
+    assert_eq!(got.raw_records_count, 0);
+    let anomaly = got.structural_anomaly.expect("structural_anomaly present");
+    assert_eq!(anomaly["reason"], "malformed_input");
+    assert!(anomaly["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p == "pcr_matches:not_boolean"));
+}
