@@ -111,6 +111,16 @@ test_empty_input_keeps_evidence if {
 	m := gk.ghost_node_manifest with input as {} with data.golden_manifest as golden with data.active_epoch_nonces as nonces
 	m.node_uuid == "<missing>"
 	m.raw_records_count == 0
+
+	# Exact list: a missing field is "missing", never also "not_string".
+	m.structural_anomaly.problems == [
+		"epoch_nonce:missing",
+		"expected_pcr10:missing",
+		"ima_records:not_array",
+		"node_uuid:missing",
+		"pcr_matches:not_boolean",
+		"replayed_pcr10:missing",
+	]
 }
 
 test_wrong_types_keep_evidence if {

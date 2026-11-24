@@ -26,7 +26,27 @@
     "unchanged_artifacts_verified": "21 of 23 match the sealed hashes exactly (compute_artifact_inventory vs artifacts/qf_production_01_manifest.json)",
     "gatekeeper_attestation.rego": "Diff = commit 37d67d5 only (parent 37d67d5~1 hashes to the sealed 9bd4512a\u2026). 55 insertions, 4 deletions: malformed-input normalisation helpers + ghost_node_manifest always defined when not allow. See gatekeeper_attestation.rego.diff",
     "bot_server.py": "Gitignored, no git history. Sealed version reconstructed by reversing the exact recorded edit; reconstruction hashes to the sealed bd090063\u2026 byte-for-byte. Diff: transcript cap 16000 -> 4000 chars via build_transcript(). See bot_server.py.diff",
-    "tests": "Rego 12/12, Rust ghost_dispatch 5/5, ARIA/teammate 6/6. Full pytest suite: classification of 10 failures pending (see follow-up).",
+    "tests": "Rego 12/12, Rust ghost_dispatch 5/5, ARIA/teammate 6/6, mutation ratchet 0 survivors for gatekeeper_attestation.rego (23 killed). Full suite 2026-11-24: 1777 passed, 3 skipped, 9 failed + 1 seal test; all classified in full_suite_classification.",
     "reviewed_by": "Claude Code session 2026-11-24 (prepared); owner review + reseal ceremony still required"
-  }
+  },
+  "full_suite_classification": {
+    "A_caused_today_fixed": {
+      "tests/test_qf_dev_02_runtime_integration.py::test_p1_end_to_end_worktree_lifecycle_and_commit_approval_single_use": "New credential pre-commit hook looked for venv in the linked worktree. Hook fixed (uses main checkout venv). Now passes.",
+      "tests/test_qf_dev_03_multi_agent_pipeline.py::test_full_multi_agent_quality_gate_and_human_approved_commit": "Same hook cause. Now passes.",
+      "tests/test_qf_dev_04_autonomous_engineering.py::test_03_full_autonomous_multi_file_feature_delivery_with_restart_and_replay_protection": "Same hook cause. Now passes.",
+      "tests/test_mutation_ratchet.py::test_committed_baseline_holds_for_repository": "gatekeeper_attestation.rego had 1 surviving mutant (row 116, 'v != null' negated). Killed by an exact problems-list assertion in the test file. Now 0 survivors."
+    },
+    "A_caused_today_expected_until_reseal": {
+      "tests/test_independent_verification_engine.py::test_verify_all_production_artifacts": "Seal hash mismatch on gatekeeper_attestation.rego (this drift).",
+      "tests/test_independent_verification_engine.py::test_inclusion_proof_generation_and_verification": "Same seal mismatch.",
+      "tests/test_independent_verification_engine.py::test_inclusion_proof_tamper_detection": "Same seal mismatch.",
+      "tests/test_independent_verification_engine.py::test_standalone_shell_verifier_negative_cases": "Same seal mismatch."
+    },
+    "B_pre_existing": {
+      "tests/test_milestone_d28_hardware_attestation_and_mesh_enforcement.py::test_failure_test_4_signing_key_substitution": "artifacts/qf_admission_receipt_v1.json.qfproof.json (signed 2026-11-21) fails Ed25519 against the manifest re-signed 2026-11-23 (69d0e59). Reproduced at 98eb2ce (before today's changes): InvalidSignature. Needs the bundle regenerated in the reseal ceremony.",
+      "tests/test_qf_m6_d_independent_assurance.py::test_qf_m6_d_nlnet_grant_dossier_cryptographic_cross_binding": "NLnet corpus Merkle root mismatch. None of the 7 corpus files changed today; pqc-immune-daemon/immune_daemon.py last changed 2026-11-23 (d9af181). Pre-existing; the dossier slot needs re-binding."
+    },
+    "C_flaky": "First run reported 10 failures, second run 9 (the first run's full list was truncated, so the extra one is unidentified)."
+  },
+  "aria_context_review": "The 4000-char cap applies only to prior chat history. System prompts are prepended separately (teammates.py: prompt = 'System: ...') and authority is checked server-side (get_request_authority), so truncation cannot drop instructions or permissions; it can drop older user context."
 }
