@@ -59,6 +59,18 @@ Done with the offline release key (LUKS-encrypted USB) after I had reviewed the 
 
 **Grant-dossier binding:** the last failing test compared today's files with the corpus submitted to a grant program. Instead of rewriting the recorded hash, I searched git history for the commit that reproduces it byte-for-byte and **pinned the test to the submitted corpus**. A second test fails if any corpus file changes later without a documented reason.
 
+## 5b. Follow-up the same evening: upgrading the Kafka client for idempotent producing
+
+The trace in §3 left one root cause partly open. A longer timeout makes producer retries rarer, but it cannot rule them out. Kafka's **idempotent producer** fixes this on the broker side: each producer gets an ID and sequence numbers, and the broker drops retried copies. The installed client (the `kafka-python-ng` 2.2.3 fork) did not support it, so I checked that before proposing it.
+
+1. **Isolated first.** I installed `kafka-python` 3.0.13 in a throwaway virtual environment and ran the 48 Kafka tests against it. All passed.
+2. **Real broker, read-only.** Ran the seek-rewind probe and a committed-offset probe against Kafka 4.3.1 over SASL_SSL/SCRAM, both without joining the live consumer group. One API change surfaced: the admin call for group offsets was renamed and its result is now nested by group. Only my probe used it, not production code.
+3. **Swapped live with a written rollback.** The fork and the original share the `kafka` module name, so the fork had to be uninstalled first. The forwarder was restarted first, because if the broker's ACL had refused idempotent writes, pulses would have gone to the local spool rather than being lost.
+4. **Result.** The log showed `Instantiated an idempotent producer` and the broker **granted a producer ID**, so the ACL allows it. The consumer rejoined its group, signature enforcement was unchanged, and lag stayed at 0. Every production service checked healthy afterwards.
+5. **Full regression on the new library: 1,794 passed, 0 failed.**
+
+Idempotent producing removes retry duplicates *inside Kafka*. It does not make Kafka plus PostgreSQL exactly-once. The consumer's `event_id` conflict guard and transaction ordering are still what make processing safe.
+
 ## 6. What I would do differently
 
 - Check the sealed-file list **before** editing. I now do, and a note enforces it.
@@ -68,7 +80,6 @@ Done with the offline release key (LUKS-encrypted USB) after I had reviewed the 
 ## 7. Open items (deliberately not done)
 
 - **Signed-envelope persistence**, designed but not applied (`docs/design/SIGNED_ENVELOPE_PERSISTENCE.md`). It closes the theoretical "stored but never anchored" window and flags same-ID/different-content replays. It needs an integrity review before any migration.
-- An idempotent producer requires a Kafka client upgrade, which is a separate change.
 - The telemetry signing key is a file, not hardware-backed, and there is no revocation list.
 
 ## Skills shown
