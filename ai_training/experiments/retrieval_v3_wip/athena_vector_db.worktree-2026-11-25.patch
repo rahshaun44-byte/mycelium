@@ -1,0 +1,202 @@
+diff --git a/sentinel/intelligence/athena_vector_db.py b/sentinel/intelligence/athena_vector_db.py
+index 6479342..cfac36f 100644
+--- a/sentinel/intelligence/athena_vector_db.py
++++ b/sentinel/intelligence/athena_vector_db.py
+@@ -451,7 +451,15 @@ class AthenaVectorStore:
+         query: str,
+         top_k: int = 4,
+         allowed_roles: List[str] = None,
++        source: Optional[str] = None,
++        date: Optional[str] = None,
++        event_id: Optional[str] = None,
++        evidence_type: Optional[str] = None,
++        metadata_filters: Optional[Dict[str, Any]] = None,
++        prioritize_verified: bool = True,
+     ) -> List[Dict[str, Any]]:
++        import re
++
+         query_emb = get_embedding(query)
+         if not query_emb:
+             return []
+@@ -461,33 +469,90 @@ class AthenaVectorStore:
+         if not records:
+             return []
+ 
++        tokens = re.findall(r"[\w\d]+", query)
++        stopwords = {
++            "what", "is", "the", "in", "of", "and", "or", "to", "a", "an",
++            "for", "on", "with", "as", "by", "at", "from", "that", "this",
++            "it", "are", "was", "were", "be", "been", "being", "have", "has",
++            "had", "do", "does", "did", "can", "could", "should", "would",
++            "how", "why", "when", "where", "who", "which", "some", "many",
++            "most", "more", "into", "across", "about", "under", "between",
++        }
++        content_tokens = [t for t in tokens if t.lower() not in stopwords and len(t) > 1]
++        target_tokens = (content_tokens if content_tokens else [t for t in tokens if len(t) > 2])[:10]
++        lower_content_tokens = {t.lower() for t in target_tokens if len(t) >= 3}
++
+         # Lexical search via SQLite FTS5
+         lexical_ranks = {}
+-        import re
+-        tokens = re.findall(r'[\w\d]+', query)
+-        if tokens:
+-            non_trivial = [t for t in tokens if len(t) > 2][:8]
+-            if non_trivial:
+-                fts_query = ' OR '.join([f'"{t}"' for t in non_trivial])
+-                conn = sqlite3.connect(self.db_path)
+-                try:
+-                    cur = conn.cursor()
+-                    cur.execute(
+-                        "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 50",
+-                        (fts_query,)
+-                    )
+-                    for l_rank, (rowid, _bm) in enumerate(cur.fetchall(), start=1):
+-                        lexical_ranks[rowid] = l_rank
+-                except Exception:
+-                    pass
+-                finally:
+-                    conn.close()
++        if target_tokens:
++            fts_query = " OR ".join([f'"{t}"' for t in target_tokens])
++            conn = sqlite3.connect(self.db_path)
++            try:
++                cur = conn.cursor()
++                cur.execute(
++                    "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 120",
++                    (fts_query,),
++                )
++                for l_rank, (rowid, _bm) in enumerate(cur.fetchall(), start=1):
++                    lexical_ranks[rowid] = l_rank
++            except Exception:
++                pass
++            finally:
++                conn.close()
++
++        effective_filters = dict(metadata_filters or {})
++        if date:
++            effective_filters["date"] = date
++        if event_id:
++            effective_filters["event_id"] = event_id
++        if evidence_type:
++            effective_filters["evidence_type"] = evidence_type
++
++        has_filters = bool(source or effective_filters)
++
++        def passes_filters(r_source: str, meta: Dict[str, Any]) -> bool:
++            if source and source.lower() not in r_source.lower():
++                return False
++            for k, expected_v in effective_filters.items():
++                if k in ("kind", "evidence_type"):
++                    actual_v = meta.get("kind") or meta.get("evidence_type") or meta.get("type")
++                    if str(expected_v).lower() != str(actual_v).lower():
++                        return False
++                else:
++                    if str(meta.get(k, "")).lower() != str(expected_v).lower():
++                        return False
++            return True
++
++        def compute_evidence_boost(r_source: str, meta: Dict[str, Any]) -> float:
++            if not prioritize_verified:
++                return 1.0
++            boost = 1.0
++            if meta.get("kind") == "correction" or "qf-correction-notice" in r_source:
++                boost *= 2.25
++            if meta.get("signed") or meta.get("signature") or meta.get("runtime_kem_verified") is True:
++                boost *= 1.45
++            elif meta.get("status") == "VERIFIED" or meta.get("epistemic_tier") in ("T1_VERIFIED", "EMPIRICAL"):
++                boost *= 1.35
++            if r_source == "qf-telemetry-stream":
++                boost *= 0.45
++            elif "TRUTH_LOG_MASTER.md" in r_source:
++                boost *= 0.86
++            if lower_content_tokens:
++                src_tokens = {t.lower() for t in re.findall(r"[A-Za-z0-9]+", r_source) if len(t) >= 3}
++                overlap = len(lower_content_tokens & src_tokens)
++                if overlap:
++                    boost *= 1.0 + min(0.36, 0.12 * overlap)
++            return boost
+ 
+         matrix = cached.get("matrix")
+         if matrix is not None:
+             import numpy as np
+-            if allowed_roles is not None:
+-                indices = [i for i, r in enumerate(records) if r[4] in allowed_roles]
++            if allowed_roles is not None or has_filters:
++                indices = [
++                    i
++                    for i, r in enumerate(records)
++                    if (allowed_roles is None or r[4] in allowed_roles) and passes_filters(r[1], r[3])
++                ]
+                 if not indices:
+                     return []
+                 active_records = [records[i] for i in indices]
+@@ -505,39 +570,59 @@ class AthenaVectorStore:
+             dense_order = np.argsort(cos_scores)[::-1]
+             scored_candidates = []
+             for d_rank, idx in enumerate(dense_order, start=1):
+-                r_id, source, content, meta = active_records[idx][:4]
++                r_id, r_source, content, meta = active_records[idx][:4]
+                 cos_sim = float(cos_scores[idx])
+                 l_rank = lexical_ranks.get(r_id)
+-                # Reciprocal Rank Fusion (RRF) with lexical boost for exact keyword/hash hits
+-                rrf_score = (1.0 / (60.0 + d_rank)) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++                base_rrf = (
++                    (1.0 / (60.0 + d_rank))
++                    + ((1.45 / (60.0 + l_rank)) if l_rank else 0.0)
++                    + (0.018 * max(0.0, cos_sim))
++                )
++                boost = compute_evidence_boost(r_source, meta)
+                 scored_candidates.append({
+                     "id": r_id,
+-                    "source": source,
++                    "source": r_source,
+                     "content": content,
+                     "metadata": meta,
+                     "score": cos_sim,
+-                    "rrf_score": rrf_score,
++                    "rrf_score": base_rrf * boost,
+                 })
+ 
+             scored_candidates.sort(key=lambda x: x["rrf_score"], reverse=True)
+-            return scored_candidates[:top_k]
++
++            source_seen: Dict[str, int] = {}
++            diversified = []
++            for item in scored_candidates[: max(top_k * 8, 60)]:
++                src = item["source"]
++                seen = source_seen.get(src, 0)
++                source_seen[src] = seen + 1
++                penalty = 1.0 if seen == 0 else (0.76 if seen == 1 else 0.58)
++                adj = dict(item)
++                adj["rrf_score"] = item["rrf_score"] * penalty
++                diversified.append(adj)
++
++            diversified.sort(key=lambda x: x["rrf_score"], reverse=True)
++            return diversified[:top_k]
+ 
+         # Fallback when numpy is unavailable
+         raw_embs = cached.get("raw_embs", [])
+         scored = []
+-        for (r_id, source, content, meta, doc_role), emb in zip(records, raw_embs):
++        for (r_id, r_source, content, meta, doc_role), emb in zip(records, raw_embs):
+             if allowed_roles is not None and doc_role not in allowed_roles:
+                 continue
++            if not passes_filters(r_source, meta):
++                continue
+             score = cosine_similarity(query_emb, emb)
+             l_rank = lexical_ranks.get(r_id)
+-            rrf_score = (1.0 / 61.0) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++            base_rrf = (1.0 / 61.0) + ((1.45 / (60.0 + l_rank)) if l_rank else 0.0) + (0.018 * max(0.0, score))
++            boost = compute_evidence_boost(r_source, meta)
+             scored.append({
+                 "id": r_id,
+-                "source": source,
++                "source": r_source,
+                 "content": content,
+                 "metadata": meta,
+                 "score": score,
+-                "rrf_score": rrf_score,
++                "rrf_score": base_rrf * boost,
+             })
+ 
+         scored.sort(key=lambda x: x.get("rrf_score", x["score"]), reverse=True)
