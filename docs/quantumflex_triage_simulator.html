@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuantumFlex — Sovereign Edge Triage &amp; Surge Capacity Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --secondary: #f1f5f9;
+      --secondary-fg: #1e293b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+    }
+    html.dark {
+      --bg: #090d16;
+      --card: #111827;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #1e293b;
+      --secondary: #1e293b;
+      --secondary-fg: #e2e8f0;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.35);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.14);
+    }
+    .toggle-track { transition: background-color 0.18s ease; }
+    .toggle-thumb { transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1); }
+  </style>
+</head>
+<body class="antialiased p-4 md:p-6 select-none min-h-screen"><div style="background:#fef3c7;color:#78350f;padding:10px 16px;font:13px/1.45 system-ui;border-bottom:1px solid #f59e0b"><b>What is measured and what is not.</b> Measured on qfx-yoga (Ryzen AI 5 340, no discrete GPU) on 2026-11-24: model latencies (athena 3.6 s, qwen3 4B 3.5 s, amara 39.5 s for a short triage reply), Athena retrieval ~2.1 s, OPA 0.5 ms, Kafka send→stored 83 ms, ledger anchor 136 ms, and live load of about 5.6k pulses a day. <b>Not measured, illustrative only:</b> triage accuracy, the Ghost sink (not running), surge rates, power draw and cloud prices. Do not quote the illustrative figures as performance.</div>
+  <div class="max-w-7xl mx-auto space-y-5">
+
+    <!-- Header & Scenario Presets -->
+    <div class="rounded-2xl p-5 shadow-sm border" style="background:var(--card); border-color:var(--border)">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full border tracking-wide uppercase" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              QuantumFlex Stratum-0
+            </span>
+            <span id="posture-badge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full border">
+              LEDGER-ANCHORED · SIGNED TELEMETRY
+            </span>
+            <button id="theme-toggle" class="ml-auto lg:ml-1 px-2.5 py-0.5 text-xs font-medium rounded-full border hover:opacity-80 transition" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              Toggle Light/Dark
+            </button>
+          </div>
+          <h1 class="text-xl md:text-2xl font-bold mt-2 tracking-tight">
+            Sovereign Edge Triage &amp; Surge Capacity Simulator
+          </h1>
+          <p class="text-sm mt-1 max-w-3xl" style="color:var(--muted)">
+            Drag sliders and flip architectural toggles to test how telemetry surges, Ghost Sink C++ anomaly absorption, Ollama model tiers, and worker concurrency impact your projected finish time and budget before deployment.
+          </p>
+        </div>
+
+        <!-- Scenario Presets -->
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-medium uppercase tracking-wider" style="color:var(--muted)">Quick Scenario Presets</span>
+          <div class="flex flex-wrap gap-2">
+            <button data-preset="nominal" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 transition" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              Nominal Ops
+            </button>
+            <button data-preset="ddos" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 transition" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              Adversarial Surge (50% Noise)
+            </button>
+            <button data-preset="deep7b" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 transition" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              Deep Audit (Qwen 7B)
+            </button>
+            <button data-preset="edge" class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium border hover:opacity-90 transition" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+              Constrained Edge (2 Workers)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Hero Metrics ("Projected Finish Time" + Key Outcomes) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div class="rounded-2xl p-4 shadow-sm border flex flex-col justify-between" style="background:var(--card); border-color:var(--border)">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">Projected Surge Finish Time</span>
+          <span id="sla-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border">SLA MET</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpi-finish-time" class="text-3xl font-bold tracking-tight">15.0 min</span>
+          <span class="text-xs font-medium" style="color:var(--muted)">for 15m wave</span>
+        </div>
+        <div class="mt-2 text-xs flex items-center justify-between border-t pt-2" style="color:var(--muted); border-color:var(--border)">
+          <span>Without Ghost Sink:</span>
+          <span id="kpi-baseline-finish" class="font-semibold" style="color:var(--fg)">18.5 min</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl p-4 shadow-sm border flex flex-col justify-between" style="background:var(--card); border-color:var(--border)">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">P95 Triage Latency</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+            Send→stored: <span id="kpi-http202">83 ms</span>
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpi-p95-latency" class="text-3xl font-bold tracking-tight">260 ms</span>
+          <span id="kpi-utilization" class="text-xs font-medium" style="color:var(--muted)">28% surge load</span>
+        </div>
+        <div class="mt-2 text-xs flex items-center justify-between border-t pt-2" style="color:var(--muted); border-color:var(--border)">
+          <span>Effective Swarm Cap:</span>
+          <span id="kpi-capacity" class="font-semibold" style="color:var(--fg)">1,650 events/min</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl p-4 shadow-sm border flex flex-col justify-between" style="background:var(--card); border-color:var(--border)">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">Triage Precision &amp; Safety</span>
+          <span id="containment-pill" class="text-[11px] font-semibold px-2 py-0.5 rounded-full border">NOMINAL</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpi-accuracy" class="text-3xl font-bold tracking-tight">93.2%</span><span class="text-[10px] block" style="color:var(--muted)">assumed, not measured</span>
+          <span class="text-xs font-medium" style="color:var(--muted)">automated score</span>
+        </div>
+        <div class="mt-2 text-xs flex items-center justify-between border-t pt-2" style="color:var(--muted); border-color:var(--border)">
+          <span>MANUAL_REVIEW_REQUIRED:</span>
+          <span id="kpi-manual-rate" class="font-semibold" style="color:var(--fg)">0.6%</span>
+        </div>
+      </div>
+
+      <div class="rounded-2xl p-4 shadow-sm border flex flex-col justify-between" style="background:var(--card); border-color:var(--border)">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">12-Mo Cloud Savings (assumed prices)</span>
+          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border" style="background:var(--secondary); color:var(--secondary-fg); border-color:var(--border)">
+            0 B Egress
+          </span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpi-savings" class="text-3xl font-bold tracking-tight">$14,700</span>
+          <span class="text-xs font-medium" style="color:var(--muted)">net / yr</span>
+        </div>
+        <div class="mt-2 text-xs flex items-center justify-between border-t pt-2" style="color:var(--muted); border-color:var(--border)">
+          <span>VRAM Footprint:</span>
+          <span id="kpi-vram" class="font-semibold" style="color:var(--fg)">2.4 GB local</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Interactive Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Left Column: Sliders & Toggles -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="rounded-2xl p-5 shadow-sm border space-y-5" style="background:var(--card); border-color:var(--border)">
+          <div class="flex items-center justify-between border-b pb-3" style="border-color:var(--border)">
+            <div>
+              <h2 class="text-base font-semibold">1. Workload &amp; Capacity Sliders</h2>
+              <p class="text-xs" style="color:var(--muted)">Drag sliders to stress-test intake surge and worker scaling</p>
+            </div>
+            <button id="reset-btn" class="text-xs font-medium px-2.5 py-1 rounded-md border hover:opacity-80 transition" style="border-color:var(--border); color:var(--muted)">
+              Reset
+            </button>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-sm">
+              <label for="slider-rate" class="font-medium">Incoming Telemetry Surge</label>
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded" style="background:var(--secondary); color:var(--secondary-fg)">
+                <span id="val-rate">600</span> events/min
+              </span>
+            </div>
+            <input id="slider-rate" type="range" min="100" max="2400" step="50" value="600" class="w-full" />
+            <div class="flex justify-between text-[11px]" style="color:var(--muted)">
+              <span>100/m (Quiet)</span>
+              <span id="val-total-wave">9,000 events in 15m burst</span>
+              <span>2,400/m (Peak Flood)</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-sm">
+              <label for="slider-anomaly" class="font-medium">Untrusted / Anomaly Share</label>
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded" style="background:var(--secondary); color:var(--secondary-fg)">
+                <span id="val-anomaly">25</span>% noise
+              </span>
+            </div>
+            <input id="slider-anomaly" type="range" min="0" max="65" step="1" value="25" class="w-full" />
+            <div class="flex justify-between text-[11px]" style="color:var(--muted)">
+              <span>0% Clean</span>
+              <span>Absorbed pre-LLM if Ghost Sink ON</span>
+              <span>65% Hostile</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-sm">
+              <label for="slider-workers" class="font-medium">Postgres Swarm Workers (<code class="text-xs">--workers</code>)</label>
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded" style="background:var(--secondary); color:var(--secondary-fg)">
+                <span id="val-workers">6</span> workers
+              </span>
+            </div>
+            <input id="slider-workers" type="range" min="1" max="16" step="1" value="6" class="w-full" />
+            <div class="flex justify-between text-[11px]" style="color:var(--muted)">
+              <span>1 Worker</span>
+              <span>SKIP LOCKED atomic claim</span>
+              <span>16 Workers</span>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-sm">
+              <label for="slider-timeout" class="font-medium">Fail-Closed Containment Timeout</label>
+              <span class="font-mono text-xs font-semibold px-2 py-0.5 rounded" style="background:var(--secondary); color:var(--secondary-fg)">
+                <span id="val-timeout">900</span> ms
+              </span>
+            </div>
+            <input id="slider-timeout" type="range" min="300" max="2500" step="50" value="900" class="w-full" />
+            <div class="flex justify-between text-[11px]" style="color:var(--muted)">
+              <span>300ms (Strict)</span>
+              <span>Routes tail to MANUAL_REVIEW</span>
+              <span>2,500ms (Lenient)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-5 shadow-sm border space-y-4" style="background:var(--card); border-color:var(--border)">
+          <div class="border-b pb-3" style="border-color:var(--border)">
+            <h2 class="text-base font-semibold">2. Neural Model &amp; Defense Toggles</h2>
+            <p class="text-xs" style="color:var(--muted)">Flip QuantumFlex subsystems to observe latency vs. accuracy tradeoffs</p>
+          </div>
+
+          <div class="space-y-2">
+            <label class="text-xs font-semibold uppercase tracking-wider" style="color:var(--muted)">Local Ollama Model ("The Claw")</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button data-model="athena" class="model-btn p-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">athena (Qwen2 1.5B)</div>
+                <div class="text-[11px] opacity-80 mt-0.5">3.6 s measured · Fast</div>
+              </button>
+              <button data-model="gemma" class="model-btn p-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">qwen3 4B instruct</div>
+                <div class="text-[11px] opacity-80 mt-0.5">3.5 s measured · Balanced</div>
+              </button>
+              <button data-model="qwen7b" class="model-btn p-2.5 rounded-xl border text-left transition">
+                <div class="text-xs font-bold">amara (Qwen2 7.6B)</div>
+                <div class="text-[11px] opacity-80 mt-0.5">39.5 s measured · Deep</div>
+              </button>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-1">
+            <div class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="background:var(--bg); border-color:var(--border)" data-toggle="ghostSink">
+              <div class="pr-3">
+                <div class="text-sm font-medium">Ghost Sink Shock Absorber (<code class="text-xs">:19443</code>)</div>
+                <div class="text-xs" style="color:var(--muted)">ASSUMED, not deployed: the Ghost sink (:19443) is not running on this host; its effect here is illustrative</div>
+              </div>
+              <button type="button" role="switch" id="toggle-ghostSink" aria-checked="true" class="toggle-track relative inline-flex h-6 w-11 shrink-0 rounded-full border items-center" style="border-color:var(--border)">
+                <span class="toggle-thumb inline-block h-4 w-4 rounded-full bg-white shadow transform translate-x-6"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="background:var(--bg); border-color:var(--border)" data-toggle="athenaRag">
+              <div class="pr-3">
+                <div class="text-sm font-medium">Athena Vector RAG Vault (<code class="text-xs">nomic-embed</code>)</div>
+                <div class="text-xs" style="color:var(--muted)">Retrieval adds ~2.1 s per event (measured); the +4.2% precision gain is ASSUMED, not measured</div>
+              </div>
+              <button type="button" role="switch" id="toggle-athenaRag" aria-checked="true" class="toggle-track relative inline-flex h-6 w-11 shrink-0 rounded-full border items-center" style="border-color:var(--border)">
+                <span class="toggle-thumb inline-block h-4 w-4 rounded-full bg-white shadow transform translate-x-6"></span>
+              </button>
+            </div>
+
+            <div class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="background:var(--bg); border-color:var(--border)" data-toggle="opaTpm">
+              <div class="pr-3">
+                <div class="text-sm font-medium">OPA Rego + Pluton TPM 2.0 Gatekeeper</div>
+                <div class="text-xs" style="color:var(--muted)">OPA decision 0.5 ms (measured); ledger anchor 136 ms p50 (measured)</div>
+              </div>
+              <button type="button" role="switch" id="toggle-opaTpm" aria-checked="true" class="toggle-track relative inline-flex h-6 w-11 shrink-0 rounded-full border items-center" style="border-color:var(--border)">
+                <span class="toggle-thumb inline-block h-4 w-4 rounded-full bg-white shadow transform translate-x-6"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Charts & Verdict -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="rounded-2xl p-5 shadow-sm border" style="background:var(--card); border-color:var(--border)">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-semibold">Surge Queue Backlog &amp; Projected Finish Trajectory</h2>
+              <p class="text-xs" style="color:var(--muted)">15-minute incoming surge wave followed by drain phase (hover chart to inspect minute-by-minute)</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs">
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block w-3 h-1 rounded bg-blue-500"></span>
+                <span>Active Config</span>
+              </span>
+              <span class="flex items-center gap-1.5" style="color:var(--muted)">
+                <span class="inline-block w-3 h-0.5 border-t-2 border-dashed border-current"></span>
+                <span>No Ghost Sink</span>
+              </span>
+            </div>
+          </div>
+          <div class="relative w-full h-64">
+            <canvas id="backlog-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+            <div id="chart-tooltip" class="hidden pointer-events-none absolute z-10 border rounded-lg px-3 py-2 text-xs shadow-md" style="background:var(--card); border-color:var(--border)"></div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl p-5 shadow-sm border space-y-4" style="background:var(--card); border-color:var(--border)">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-semibold">Per-Event Latency Budget Waterfall</h2>
+              <p class="text-xs" style="color:var(--muted)">Stage-by-stage P95 latency compared against your Fail-Closed Containment Timeout</p>
+            </div>
+            <span id="budget-headroom" class="text-xs font-mono font-semibold px-2.5 py-1 rounded-md">
+              +658 ms headroom
+            </span>
+          </div>
+          <div class="space-y-2">
+            <div class="relative h-9 w-full rounded-xl overflow-hidden border flex" id="waterfall-bar" style="background:var(--secondary); border-color:var(--border)"></div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]" id="waterfall-legend"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="rounded-2xl p-5 shadow-sm border flex flex-col justify-between space-y-3" style="background:var(--card); border-color:var(--border)">
+            <div>
+              <h3 class="text-sm font-semibold">Monthly Operating Cost Tradeoff</h3>
+              <p class="text-xs" style="color:var(--muted)">At sustained <span id="cost-vol-label">600</span> events/min workload</p>
+            </div>
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span style="color:var(--muted)">External Cloud LLM API + Egress</span>
+                  <span id="cost-cloud" class="font-mono font-semibold">$1,348 / mo</span>
+                </div>
+                <div class="h-3 w-full rounded-full overflow-hidden" style="background:var(--secondary)">
+                  <div id="bar-cloud" class="h-full rounded-full bg-rose-500 transition-all duration-200" style="width: 85%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-medium">QuantumFlex Local Edge (Power + Host)</span>
+                  <span id="cost-local" class="font-mono font-semibold">$122 / mo</span>
+                </div>
+                <div class="h-3 w-full rounded-full overflow-hidden" style="background:var(--secondary)">
+                  <div id="bar-local" class="h-full rounded-full bg-emerald-500 transition-all duration-200" style="width: 10%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="text-[11px] border-t pt-2" style="color:var(--muted); border-color:var(--border)">
+              Zero outbound transmission invariant preserved: all drafts &amp; embeddings stay on <code class="text-[10px]">127.0.0.1</code>.
+            </div>
+          </div>
+
+          <div class="rounded-2xl p-5 shadow-sm border flex flex-col justify-between space-y-3" style="background:var(--card); border-color:var(--border)">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold">Decision Advisor Verdict</h3>
+              <span id="verdict-tag" class="text-[11px] font-bold px-2 py-0.5 rounded uppercase tracking-wider">OPTIMAL</span>
+            </div>
+            <p id="verdict-body" class="text-xs leading-relaxed" style="color:var(--muted)"></p>
+            <div class="rounded-xl p-2.5 text-[11px] font-mono overflow-x-auto" style="background:var(--secondary); color:var(--secondary-fg)">
+              <span id="cli-preview"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const MODELS = {
+      athena: { name: 'athena:latest', inferenceMs: 3643, baseAccuracy: 89.0, vramGb: 1.6, powerWatts: 45, cloudEquivPer1k: 0.13 },
+      gemma:  { name: 'qf-qwen3-4b-instruct-16k', inferenceMs: 3482, baseAccuracy: 92.4, vramGb: 2.8, powerWatts: 65, cloudEquivPer1k: 0.18 },
+      qwen7b: { name: 'amara:latest (Qwen2 7.6B)', inferenceMs: 39489, baseAccuracy: 95.6, vramGb: 6.2, powerWatts: 115, cloudEquivPer1k: 0.32 }
+    };
+
+    const PRESETS = {
+      nominal: { rate: 600, anomaly: 25, workers: 6, timeout: 900, model: 'athena', ghostSink: true, athenaRag: true, opaTpm: true },
+      ddos:    { rate: 1650, anomaly: 50, workers: 6, timeout: 900, model: 'athena', ghostSink: true, athenaRag: true, opaTpm: true },
+      deep7b:  { rate: 550, anomaly: 20, workers: 8, timeout: 1400, model: 'qwen7b', ghostSink: true, athenaRag: true, opaTpm: true },
+      edge:    { rate: 450, anomaly: 20, workers: 2, timeout: 800, model: 'gemma', ghostSink: true, athenaRag: false, opaTpm: true }
+    };
+
+    const state = { ...PRESETS.nominal };
+    let simData = {};
+
+    const elRate = document.getElementById('slider-rate');
+    const elAnomaly = document.getElementById('slider-anomaly');
+    const elWorkers = document.getElementById('slider-workers');
+    const elTimeout = document.getElementById('slider-timeout');
+    const canvas = document.getElementById('backlog-canvas');
+    const tooltip = document.getElementById('chart-tooltip');
+
+    function simulateTrajectory(incomingPerMin, anomalyPct, workers, perTaskMs, useGhostSink) {
+      const surgeDuration = 15;
+      const horizon = 60;
+      const absorbedFraction = useGhostSink ? 0.985 : 0.0;
+      const effectiveArrivalDuringSurge = incomingPerMin * (1 - (anomalyPct / 100) * absorbedFraction);
+      const postSurgeBackground = incomingPerMin * 0.12 * (1 - (anomalyPct / 100) * absorbedFraction);
+      const capacityPerMin = (workers * 60000) / perTaskMs;
+
+      let queue = 0;
+      const series = [];
+      let finishMin = null;
+
+      for (let t = 0; t <= horizon; t++) {
+        series.push({ t, queue: Math.round(queue) });
+        const arrival = t < surgeDuration ? effectiveArrivalDuringSurge : postSurgeBackground;
+        queue = Math.max(0, queue + arrival - capacityPerMin);
+        if (t >= surgeDuration && queue <= 5 && finishMin === null) {
+          const prevQ = series[series.length - 1].queue;
+          const netDrain = Math.max(1, capacityPerMin - postSurgeBackground);
+          finishMin = t + Math.min(1, prevQ / netDrain);
+        }
+      }
+
+      if (finishMin === null) {
+        const netDrain = capacityPerMin - postSurgeBackground;
+        finishMin = netDrain > 0 ? horizon + queue / netDrain : Infinity;
+      }
+      return { series, finishMin, capacityPerMin, effectiveArrivalDuringSurge };
+    }
+
+    function computeMetrics() {
+      const m = MODELS[state.model];
+      const intakeHttp202Ms = 83; // measured: Kafka send -> stored p50, 2026-11-24 (not an HTTP 202)
+      const ghostMs = state.ghostSink ? 1.5 : 0; // ASSUMED: Ghost sink :19443 is not running on this host
+      const opaMs = state.opaTpm ? 0.5 : 0; // measured: OPA decision p50 0.53 ms (TPM quote not timed)
+      const ragMs = state.athenaRag ? 2100 : 0; // measured: Athena similarity_search ~2.0-2.3 s over 13k chunks
+
+      const gpuContention = 1 + Math.max(0, state.workers - 4) * 0.045;
+      const workerServiceMs = (m.inferenceMs * gpuContention) + ragMs;
+
+      const activeSim = simulateTrajectory(state.rate, state.anomaly, state.workers, workerServiceMs, state.ghostSink);
+      const noGhostSim = simulateTrajectory(state.rate, state.anomaly, state.workers, workerServiceMs, false);
+
+      const loadRatio = activeSim.effectiveArrivalDuringSurge / Math.max(1, activeSim.capacityPerMin);
+      let queueWaitMs = loadRatio < 0.95
+        ? workerServiceMs * 0.35 * (loadRatio / (1 - loadRatio + 0.08))
+        : workerServiceMs * (2.2 + (loadRatio - 0.95) * 8.5);
+      queueWaitMs = Math.min(3500, Math.round(queueWaitMs));
+
+      const p95TotalMs = Math.round(intakeHttp202Ms + ghostMs + opaMs + queueWaitMs + workerServiceMs);
+
+      let manualRate = p95TotalMs > state.timeout
+        ? Math.min(68, 4.5 + ((p95TotalMs - state.timeout) / state.timeout) * 42)
+        : Math.max(0.6, +(0.6 + Math.pow(p95TotalMs / state.timeout, 4) * 3.8).toFixed(1));
+
+      let accuracy = m.baseAccuracy + (state.athenaRag ? 4.2 : 0);
+      if (!state.ghostSink && state.anomaly > 15) accuracy -= (state.anomaly - 15) * 0.14;
+      accuracy = Math.min(99.4, Math.max(72.0, accuracy));
+
+      const monthlyEvents = state.rate * 0.4 * 60 * 24 * 30;
+      const cloudMonthly = Math.round((monthlyEvents / 1000) * m.cloudEquivPer1k);
+      const localMonthly = Math.round(85 + (m.powerWatts * 0.35) + state.workers * 3.5);
+      const annualSavings = Math.max(0, (cloudMonthly - localMonthly) * 12);
+      const vramTotal = +(m.vramGb + state.workers * 0.09 + (state.athenaRag ? 0.25 : 0)).toFixed(1);
+
+      simData = {
+        activeSeries: activeSim.series,
+        baselineSeries: noGhostSim.series,
+        finishMin: activeSim.finishMin,
+        baselineFinishMin: noGhostSim.finishMin,
+        intakeHttp202Ms, ghostMs, opaMs, ragMs, queueWaitMs,
+        inferenceMs: Math.round(m.inferenceMs * gpuContention),
+        p95TotalMs, loadRatio,
+        capacityPerMin: Math.round(activeSim.capacityPerMin),
+        manualRate: +manualRate.toFixed(1),
+        accuracy: +accuracy.toFixed(1),
+        cloudMonthly, localMonthly, annualSavings, vramTotal
+      };
+    }
+
+    function updateUI() {
+      computeMetrics();
+
+      document.getElementById('val-rate').textContent = state.rate.toLocaleString();
+      document.getElementById('val-total-wave').textContent = `${(state.rate * 15).toLocaleString()} events in 15m burst`;
+      document.getElementById('val-anomaly').textContent = state.anomaly;
+      document.getElementById('val-workers').textContent = state.workers;
+      document.getElementById('val-timeout').textContent = state.timeout;
+
+      document.querySelectorAll('.model-btn').forEach(btn => {
+        const active = btn.dataset.model === state.model;
+        if (active) {
+          btn.style.background = 'var(--primary)';
+          btn.style.color = 'var(--primary-fg)';
+          btn.style.borderColor = 'var(--primary)';
+        } else {
+          btn.style.background = 'var(--bg)';
+          btn.style.color = 'var(--fg)';
+          btn.style.borderColor = 'var(--border)';
+        }
+      });
+
+      ['ghostSink', 'athenaRag', 'opaTpm'].forEach(key => {
+        const btn = document.getElementById(`toggle-${key}`);
+        const thumb = btn.querySelector('.toggle-thumb');
+        const on = state[key];
+        btn.setAttribute('aria-checked', String(on));
+        btn.style.backgroundColor = on ? 'var(--primary)' : 'var(--secondary)';
+        thumb.style.transform = on ? 'translateX(22px)' : 'translateX(3px)';
+      });
+
+      const postureBadge = document.getElementById('posture-badge');
+      postureBadge.textContent = state.opaTpm ? 'LEDGER-ANCHORED · SIGNED TELEMETRY' : 'WARNING · UNVERIFIED ADMISSION (OPA OFF)';
+      postureBadge.className = state.opaTpm
+        ? 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+        : 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30';
+
+      const finishEl = document.getElementById('kpi-finish-time');
+      const slaPill = document.getElementById('sla-pill');
+      if (!isFinite(simData.finishMin) || simData.finishMin > 90) {
+        finishEl.textContent = '> 90 min';
+        slaPill.textContent = 'SATURATED';
+        slaPill.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/30';
+      } else {
+        finishEl.textContent = `${simData.finishMin.toFixed(1)} min`;
+        if (simData.finishMin <= 18.0) {
+          slaPill.textContent = 'REAL-TIME (<18m)';
+          slaPill.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+        } else if (simData.finishMin <= 30.0) {
+          slaPill.textContent = 'BUFFERED DRAIN';
+          slaPill.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30';
+        } else {
+          slaPill.textContent = 'SLOW DRAIN';
+          slaPill.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 border border-rose-500/30';
+        }
+      }
+
+      document.getElementById('kpi-baseline-finish').textContent = !isFinite(simData.baselineFinishMin) || simData.baselineFinishMin > 90
+        ? '> 90 min (saturated)'
+        : `${simData.baselineFinishMin.toFixed(1)} min`;
+
+      document.getElementById('kpi-http202').textContent = `${simData.intakeHttp202Ms} ms`;
+      document.getElementById('kpi-p95-latency').textContent = `${simData.p95TotalMs.toLocaleString()} ms`;
+      document.getElementById('kpi-utilization').textContent = `${Math.min(999, Math.round(simData.loadRatio * 100))}% surge load`;
+      document.getElementById('kpi-capacity').textContent = `${simData.capacityPerMin.toLocaleString()} events/min`;
+
+      document.getElementById('kpi-accuracy').textContent = `${simData.accuracy}%`;
+      document.getElementById('kpi-manual-rate').textContent = `${simData.manualRate}%`;
+      const containPill = document.getElementById('containment-pill');
+      containPill.textContent = simData.p95TotalMs > state.timeout ? 'CONTAINING SPIKE' : 'NOMINAL';
+      containPill.className = simData.p95TotalMs > state.timeout
+        ? 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30'
+        : 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+
+      document.getElementById('kpi-savings').textContent = `$${simData.annualSavings.toLocaleString()}`;
+      document.getElementById('kpi-vram').textContent = `${simData.vramTotal} GB local`;
+
+      renderWaterfall();
+
+      document.getElementById('cost-vol-label').textContent = state.rate.toLocaleString();
+      document.getElementById('cost-cloud').textContent = `$${simData.cloudMonthly.toLocaleString()} / mo`;
+      document.getElementById('cost-local').textContent = `$${simData.localMonthly.toLocaleString()} / mo`;
+      const maxCost = Math.max(simData.cloudMonthly, simData.localMonthly, 500);
+      document.getElementById('bar-cloud').style.width = `${Math.max(4, (simData.cloudMonthly / maxCost) * 100)}%`;
+      document.getElementById('bar-local').style.width = `${Math.max(4, (simData.localMonthly / maxCost) * 100)}%`;
+
+      renderVerdict();
+      drawBacklogChart();
+    }
+
+    function renderWaterfall() {
+      const stages = [
+        { label: 'Kafka + gates (measured)', ms: Math.round(simData.intakeHttp202Ms + simData.ghostMs + simData.opaMs), color: 'bg-sky-500' },
+        { label: 'Athena RAG', ms: Math.round(simData.ragMs), color: 'bg-indigo-500' },
+        { label: 'Queue Wait', ms: simData.queueWaitMs, color: 'bg-amber-500' },
+        { label: 'Ollama Inference', ms: simData.inferenceMs, color: 'bg-emerald-500' }
+      ];
+
+      const scaleMax = Math.max(state.timeout * 1.15, simData.p95TotalMs * 1.08, 400);
+      const timeoutPct = Math.min(99, (state.timeout / scaleMax) * 100);
+
+      let html = '';
+      stages.forEach(s => {
+        if (s.ms <= 0) return;
+        const w = Math.max(1.2, (s.ms / scaleMax) * 100);
+        html += `<div class="${s.color} h-full transition-all duration-150" style="width:${w}%" title="${s.label}: ${s.ms}ms"></div>`;
+      });
+
+      html += `
+        <div class="absolute top-0 bottom-0 border-l-2 border-rose-500 z-10" style="left:${timeoutPct}%">
+          <span class="absolute right-1 top-0.5 text-[10px] font-bold text-rose-500 whitespace-nowrap px-1 rounded" style="background:var(--card)">
+            Timeout ${state.timeout}ms
+          </span>
+        </div>
+      `;
+      document.getElementById('waterfall-bar').innerHTML = html;
+
+      const headroom = state.timeout - simData.p95TotalMs;
+      const hrEl = document.getElementById('budget-headroom');
+      hrEl.textContent = headroom >= 0 ? `+${headroom} ms budget headroom` : `${headroom} ms OVER BUDGET`;
+      hrEl.className = headroom >= 0
+        ? 'text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+        : 'text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-rose-500/15 text-rose-500 border border-rose-500/30';
+
+      document.getElementById('waterfall-legend').innerHTML = stages.map(s => `
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-sm ${s.color} shrink-0"></span>
+          <span class="truncate" style="color:var(--muted)">${s.label}: <strong style="color:var(--fg)">${s.ms}ms</strong></span>
+        </div>
+      `).join('') + `
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-0.5 bg-rose-500 shrink-0"></span>
+          <span class="truncate" style="color:var(--muted)">Ceiling: <strong style="color:var(--fg)">${state.timeout}ms</strong></span>
+        </div>
+      `;
+    }
+
+    function renderVerdict() {
+      const tag = document.getElementById('verdict-tag');
+      const body = document.getElementById('verdict-body');
+      const cli = document.getElementById('cli-preview');
+      const m = MODELS[state.model];
+
+      cli.textContent = `./swarm_worker.py --workers ${state.workers} --model ${m.name}${state.ghostSink ? ' --ghost-sink :19443' : ''}`;
+
+      if (!state.opaTpm) {
+        tag.textContent = 'SECURITY RISK';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-500';
+        body.textContent = 'OPA Rego + Pluton TPM 2.0 Gatekeeper is disabled. You save about 0.5 ms per event, but lose hardware-anchored provenance verification (QF-A5/A6). Re-enable OPA/TPM before production deployment.';
+        return;
+      }
+      if (!state.ghostSink && state.anomaly >= 20) {
+        tag.textContent = 'ENABLE GHOST SINK';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-500';
+        body.textContent = `${state.anomaly}% of incoming traffic is untrusted noise flooding Ollama workers directly. In this ILLUSTRATIVE model (the Ghost sink is not running on this host), flipping Ghost Sink ON absorbs anomalies at +1.5ms and slash surge drain time.`;
+        return;
+      }
+      if (simData.finishMin > 25 || !isFinite(simData.finishMin)) {
+        tag.textContent = 'QUEUE BOTTLENECK';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-rose-500/20 text-rose-500';
+        const suggestion = state.model === 'qwen7b'
+          ? 'switch from amara (7.6B, 39.5 s measured) to athena or qwen3 4B (about 3.5 s measured) during peak surges, or increase --workers'
+          : `increase --workers above ${state.workers} to clear the ${state.rate}/min burst faster`;
+        body.textContent = `Incoming surge exceeds active worker capacity (${Math.round(simData.loadRatio * 100)}% surge load), stretching drain time to ${isFinite(simData.finishMin) ? simData.finishMin.toFixed(1) + ' min' : '>90 min'}. Recommendation: ${suggestion}.`;
+        return;
+      }
+      if (simData.p95TotalMs > state.timeout) {
+        tag.textContent = 'TIMEOUT CONTAINMENT';
+        tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-500';
+        body.textContent = `P95 latency (${simData.p95TotalMs}ms) exceeds your ${state.timeout}ms fail-closed ceiling, routing ${simData.manualRate}% of events to MANUAL_REVIEW_REQUIRED. Raise timeout ceiling or pick a faster model tier.`;
+        return;
+      }
+      tag.textContent = 'OPTIMAL POSTURE';
+      tag.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-500';
+      body.textContent = `Balanced sovereign configuration: drains the 15-minute surge in ${simData.finishMin.toFixed(1)} min (${simData.p95TotalMs}ms P95) with ${simData.accuracy}% triage precision and $${simData.annualSavings.toLocaleString()}/yr saved vs. cloud APIs.`;
+    }
+
+    function drawBacklogChart(hoverMinute = null) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const pad = { top: 18, right: 20, bottom: 28, left: 52 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
+      const mutedText = isDark ? 'rgba(255,255,255,0.55)' : 'rgba(0,0,0,0.55)';
+      const primaryColor = '#3b82f6';
+
+      ctx.clearRect(0, 0, W, H);
+
+      let maxQ = 500;
+      simData.activeSeries.forEach(p => { if (p.queue > maxQ) maxQ = p.queue; });
+      simData.baselineSeries.forEach(p => { if (p.queue > maxQ) maxQ = p.queue; });
+      maxQ = Math.ceil(maxQ * 1.12 / 100) * 100;
+
+      const xOf = t => pad.left + (t / 60) * plotW;
+      const yOf = q => pad.top + plotH - (q / maxQ) * plotH;
+
+      ctx.fillStyle = isDark ? 'rgba(59,130,246,0.08)' : 'rgba(59,130,246,0.05)';
+      ctx.fillRect(xOf(0), pad.top, xOf(15) - xOf(0), plotH);
+      ctx.fillStyle = mutedText;
+      ctx.font = '10px sans-serif';
+      ctx.fillText('15m Surge Window', xOf(1) + 2, pad.top + 12);
+
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const val = Math.round((maxQ / 4) * i);
+        const y = yOf(val);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+
+        ctx.fillStyle = mutedText;
+        ctx.font = '10px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(val >= 1000 ? `${(val / 1000).toFixed(1)}k` : String(val), pad.left - 6, y + 3);
+      }
+
+      ctx.textAlign = 'center';
+      for (let t = 0; t <= 60; t += 10) {
+        ctx.fillStyle = mutedText;
+        ctx.fillText(`${t}m`, xOf(t), H - 8);
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = mutedText;
+      ctx.lineWidth = 1.6;
+      simData.baselineSeries.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(xOf(p.t), yOf(p.queue));
+        else ctx.lineTo(xOf(p.t), yOf(p.queue));
+      });
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      simData.activeSeries.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(xOf(p.t), yOf(p.queue));
+        else ctx.lineTo(xOf(p.t), yOf(p.queue));
+      });
+      ctx.lineTo(xOf(60), yOf(0));
+      ctx.lineTo(xOf(0), yOf(0));
+      ctx.closePath();
+      ctx.fillStyle = isDark ? 'rgba(59, 130, 246, 0.16)' : 'rgba(37, 99, 235, 0.12)';
+      ctx.fill();
+
+      ctx.beginPath();
+      simData.activeSeries.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(xOf(p.t), yOf(p.queue));
+        else ctx.lineTo(xOf(p.t), yOf(p.queue));
+      });
+      ctx.strokeStyle = primaryColor;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      if (isFinite(simData.finishMin) && simData.finishMin <= 60) {
+        const fx = xOf(simData.finishMin);
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.8;
+        ctx.moveTo(fx, pad.top);
+        ctx.lineTo(fx, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(fx, yOf(0), 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = fx > W - 110 ? 'right' : 'left';
+        ctx.fillText(`Finish: ${simData.finishMin.toFixed(1)}m`, fx + (fx > W - 110 ? -6 : 6), pad.top + 24);
+        ctx.restore();
+      }
+
+      if (hoverMinute !== null && hoverMinute >= 0 && hoverMinute <= 60) {
+        const hx = xOf(hoverMinute);
+        const ay = yOf(simData.activeSeries[hoverMinute].queue);
+        ctx.save();
+        ctx.strokeStyle = gridColor;
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, pad.top + plotH);
+        ctx.stroke();
+        ctx.fillStyle = primaryColor;
+        ctx.beginPath();
+        ctx.arc(hx, ay, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    elRate.addEventListener('input', e => { state.rate = Number(e.target.value); updateUI(); });
+    elAnomaly.addEventListener('input', e => { state.anomaly = Number(e.target.value); updateUI(); });
+    elWorkers.addEventListener('input', e => { state.workers = Number(e.target.value); updateUI(); });
+    elTimeout.addEventListener('input', e => { state.timeout = Number(e.target.value); updateUI(); });
+
+    document.querySelectorAll('.model-btn').forEach(btn => {
+      btn.addEventListener('click', () => { state.model = btn.dataset.model; updateUI(); });
+    });
+
+    document.querySelectorAll('[data-toggle]').forEach(row => {
+      row.addEventListener('click', () => { state[row.dataset.toggle] = !state[row.dataset.toggle]; updateUI(); });
+    });
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        Object.assign(state, PRESETS[btn.dataset.preset]);
+        elRate.value = state.rate;
+        elAnomaly.value = state.anomaly;
+        elWorkers.value = state.workers;
+        elTimeout.value = state.timeout;
+        updateUI();
+      });
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', () => {
+      Object.assign(state, PRESETS.nominal);
+      elRate.value = state.rate;
+      elAnomaly.value = state.anomaly;
+      elWorkers.value = state.workers;
+      elTimeout.value = state.timeout;
+      updateUI();
+    });
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      drawBacklogChart(null);
+    });
+
+    canvas.addEventListener('mousemove', e => {
+      const rect = canvas.getBoundingClientRect();
+      const plotW = rect.width - 72;
+      const minute = Math.round(((e.clientX - rect.left - 52) / plotW) * 60);
+      if (minute >= 0 && minute <= 60) {
+        const aPt = simData.activeSeries[minute];
+        const bPt = simData.baselineSeries[minute];
+        tooltip.classList.remove('hidden');
+        tooltip.innerHTML = `
+          <div class="font-semibold mb-1">Minute ${minute} ${minute < 15 ? '(Surge Active)' : '(Drain Phase)'}</div>
+          <div>Active Queue: <strong>${aPt.queue.toLocaleString()}</strong> events</div>
+          <div style="color:var(--muted)">No Ghost Sink: ${bPt.queue.toLocaleString()} events</div>
+        `;
+        tooltip.style.left = `${Math.min(rect.width - 175, Math.max(8, e.clientX - rect.left + 12))}px`;
+        tooltip.style.top = `12px`;
+        drawBacklogChart(minute);
+      } else {
+        tooltip.classList.add('hidden');
+        drawBacklogChart(null);
+      }
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      tooltip.classList.add('hidden');
+      drawBacklogChart(null);
+    });
+
+    window.addEventListener('resize', () => drawBacklogChart(null));
+    updateUI();
+  </script>
+</body>
+</html>

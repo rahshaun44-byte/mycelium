@@ -93,3 +93,20 @@ to refuse or quote the answering sentence; the quote must appear in a retrieved 
 - The model gave the wrong passage number 5 times; the checker credits the passage that contains the quote.
 - Cost: about 16 s per question on CPU (no GPU). As a live step it would roughly double Athena's response time.
 - Not yet a promotion candidate: there is no committed baseline for these metrics. This report is the baseline.
+
+## eval_set_v3 and grounding prompt selection (2026-11-24)
+
+`eval_set_v3.jsonl` = v2 + 7 label fixes (second answering sources found by reading the grounding
+run) + 12 **near-miss unanswerable** questions (topic in the store, fact absent; each key term
+checked absent) + a dev/test split by paraphrase group (dev 76, test 92).
+Review status: agent-checked (flagged items read one by one), not yet owner-reviewed.
+
+Prompt v2 was tried on **dev only**: false refusals 24.6% → 26.2%, right source 81.6% → 85.4%,
+near-miss refusal unchanged (5/6). No gain on the primary metric, so **v1 stays**.
+v1 on the held-out **test** split: near-miss refused 5/6, off-topic 15/15, false refusals 25.4%,
+right-source rate 73.6%. A verified quote proves the text exists, not that it answers: watch
+right_source_rate. Next lever: a larger judge or longer passages, not prompt wording.
+
+Measured latency on this host (2026-11-24): Athena search ~2.1 s per query (it re-parses all
+13k embeddings each time; caching the matrix is the obvious fix), embedding 27 ms, athena 1.5B
+3.6 s / qwen3 4B 3.5 s / amara 7.6B 39.5 s for a short triage reply.

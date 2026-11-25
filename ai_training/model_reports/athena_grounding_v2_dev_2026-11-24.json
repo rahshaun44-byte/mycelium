@@ -1,0 +1,1750 @@
+{
+  "created": "2026-11-25T02:59:25+00:00",
+  "model": "qf-qwen3-4b-instruct-16k:latest",
+  "prompt": "v2",
+  "split": "dev",
+  "retrieval_impl": "git:249428b",
+  "snapshot": "athena_vectors-20261125T002610Z.db",
+  "eval_set": "eval_set_v3.jsonl",
+  "items": 76,
+  "summary": {
+    "refusal_accuracy_near_miss": 0.833,
+    "refusal_accuracy_off_topic": 1.0,
+    "n_answerable": 65,
+    "n_unanswerable": 11,
+    "refusal_accuracy": 0.909,
+    "false_refusal_rate": 0.262,
+    "grounded_rate": 0.738,
+    "right_source_rate": 0.854,
+    "refusal_reasons": {
+      "model_refused": 20,
+      "quote_not_in_any_passage": 7,
+      "verified_quote": 49
+    }
+  },
+  "per_item": [
+    {
+      "id": "ATH-010",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/REMEDIATION_REVIEW_2026-09-25.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "release/PROVENANCE_MANIFEST.json and release/PROVENANCE_MANIFEST.sig had uncommitted drift",
+        "quote": "git status at 23:19 EDT confirms both release/PROVENANCE_MANIFEST.json and release/PROVENANCE_MANIFEST.sig differ from the committed revision."
+      },
+      "seconds": 20.4
+    },
+    {
+      "id": "ATH-012",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Anthropic adapter was built first in the provider fabric",
+        "quote": "Stage 2 (Anthropic adapter, mocked) complete. Not yet wired into the SWE pipeline."
+      },
+      "seconds": 15.6
+    },
+    {
+      "id": "ATH-013",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OWNERS_MANUAL.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/OPERATING_CONSTITUTION.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Reserves must be at least six times the average monthly obligations",
+        "quote": "| $R \\ge 6O$ | `MAINTAIN_RESERVE_RESTRICT_EXPANSION` | **ALLOW** steady zero-outlay ops only; **DENY** discretionary expansion |"
+      },
+      "seconds": 17.7
+    },
+    {
+      "id": "ATH-014",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "M6-01",
+        "quote": "M6-01 | Explicitly Authorized Target | Target repository, smart contract, or grant topic is explicitly listed in approved scope (Immunefi, Code4rena, NLnet, etc.)."
+      },
+      "seconds": 15.9
+    },
+    {
+      "id": "ATH-019",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/12_ai_llm_news.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/12_ai_llm_news.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "QLoRA, DoRA, prefix tuning, and adapter fusion",
+        "quote": ", QLoRA, DoRA, prefix tuning, and adapter fusion."
+      },
+      "seconds": 11.8
+    },
+    {
+      "id": "ATH-020",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/19_aerospace_and_space_systems.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/19_aerospace_and_space_systems.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "Astrodynamics & Orbital Mechanics: Two-body Keplerian orbits, patched conic approximations, restricted circular three-body problem (CR3BP), Lagrange equilibrium points (L1 to L5), and low-thrust continuous trajectory optimization",
+        "quote": "1. **Astrodynamics & Orbital Mechanics**: Two-body Keplerian orbits, patched conic approximations, restricted circular three-body problem (CR3BP), Lagrange equilibrium points ($L_1$ to $L_5$), and low-thrust continuous trajectory optimization."
+      },
+      "seconds": 25.3
+    },
+    {
+      "id": "ATH-022",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/25_environmental_climate_informatics.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/25_environmental_climate_informatics.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "Geophysical Fluid Dynamics & Multi-Decadal Sensor Data",
+        "quote": "Geophysical Fluid Dynamics & Multi-Decadal Sensor Data ($0.80 \\le E_S < 0.95$)"
+      },
+      "seconds": 16.7
+    },
+    {
+      "id": "ATH-023",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/02_quantum_information.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/02_quantum_information.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Quantum entanglement, entanglement distillation, and quantum channel capacities",
+        "quote": "1. **Quantum Information Theory**: Quantum states, Bell states, GHZ state entanglement witness fidelity, von Neumann entropy, quantum entanglement, entanglement distillation, and quantum channel capacities (Shor-Westmoreland-Holevo)."
+      },
+      "seconds": 22.2
+    },
+    {
+      "id": "ATH-028",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+        "sentinel/QUANTUMFLEX_MONETIZATION_AND_OPERATOR_BRIEFING.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_MONETIZATION_AND_OPERATOR_BRIEFING.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "dApps, trading bots, crypto games, and node operators suffer when RPC endpoints drop",
+        "quote": "In Web3, decentralized applications (dApps), trading bots, crypto games, payment processors, and node operators rely on RPC endpoints (Infura, Alchemy, QuickNode, Ankr, or private nodes). When an RPC provider experiences silent latency spikes, falls 10 blocks behind the canonical head, serves stale data, or suffers an outage, the consequences are catastrophic:"
+      },
+      "seconds": 29.2
+    },
+    {
+      "id": "ATH-029",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "qf-correction-notice",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "The KEM was ML-KEM-768 as configured; it was NOT verified at runtime.",
+        "quote": "Every pulse still in Kafka for that period (10,270 with KEM fields, signatures re-verified) carried configured_kem=ML-KEM-768 with runtime_kem_verified=false. So the KEM was ML-KEM-768 as configured; it was NOT verified at runtime."
+      },
+      "seconds": 26.0
+    },
+    {
+      "id": "ATH-032",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/IPC_AUTHENTICATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/IPC_AUTHENTICATION.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "The engine sends a challenge, client signs it with Ed25519, and the engine verifies the signature and public key against an authorized registry or trusted-key directory.",
+        "quote": "1. After the TLS handshake, the engine sends `QF_AUTH_CHALLENGE|v1|<server-unix-time>|<64-hex-character-nonce>`. 2. The client signs the canonical JSON `message` object and sends a JSON envelope containing that object and its lowercase-hex signature. The signed fields are `client_id`, `client_timestamp`, `nonce`, `protocol`, and `server_timestamp`. Canonical JSON uses sorted keys, compact separators, and ASCII encoding. 3. The engine checks the protocol, client identity, one-connection nonce, exact server timestamp, client timestamp freshness (60 seconds), and Ed25519 signature. The public key must belong to an `authorized` Ed25519 node in `registry.json`, or be supplied as `<client_id>.pem` in the configured trusted-key directory. 4. An accepted proof receives `ACK|AUTHENTICATED|v1`; a rejected proof receives `ERR|AUTHENTICATION_FAILED|<reason>` and the connection closes before application processing. Both outcomes are written as `AUTH_AUDIT` records."
+      },
+      "seconds": 53.7
+    },
+    {
+      "id": "ATH-033",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/VAULT_TRANSIT_A5.md",
+        "sentinel/QF_R2_OPERATOR_RUNBOOK.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/ARTIFACT_SIGNING_WORKFLOW.md",
+      "passage_found": 5,
+      "passage_claimed": 5,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "answer": "Vault Transit A5 signing works by signing the canonicalized file bytes using RFC 8032 Ed25519 with prehashed=false.",
+        "quote": "SIGN \u2014 RFC 8032 Ed25519 over the **on-disk** canonical bytes (`prehashed=false`). Backends: `openssl-file` or Vault Transit (`--backend vault-transit`). Never SHA-256-then-sign. Never mint a new Transit key under `mycelium-a5-ed25519-v1` if the pin already exists \u2014 BYOK import only (`docs/VAULT_TRANSIT_A5.md`)."
+      },
+      "seconds": 34.9
+    },
+    {
+      "id": "ATH-034",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HOST_TRUST_ANCHOR.md",
+        "sentinel/QF_R2_OPERATOR_RUNBOOK.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "The repository supplies the object being verified. It does not supply the key that determines whether that object is trusted.",
+        "quote": "The repository supplies the object being verified. It does not supply\\nthe key that determines whether that object is trusted."
+      },
+      "seconds": 19.5
+    },
+    {
+      "id": "ATH-037",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/INTAKE_RUNBOOK.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/INTAKE_RUNBOOK.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Document ID: QF-OPS-INTAKE-001",
+        "quote": "Document ID: QF-OPS-INTAKE-001"
+      },
+      "seconds": 16.5
+    },
+    {
+      "id": "ATH-038",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/ADR_003_DATABASE_LAYER.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/ADR_003_DATABASE_LAYER.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "PostgreSQL 15 (Option A) is the selected persistence layer",
+        "quote": "We select **PostgreSQL 15** as the locked persistence engine for Phase 0 and Phase 1 MVP (1\u201310,000 active nodes)."
+      },
+      "seconds": 19.1
+    },
+    {
+      "id": "ATH-040",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/ASSURANCE_LEVELS.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/ASSURANCE_LEVELS.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "QuantumFlex defines Assurance Levels as a 5-tier hierarchy distinguishing between tested code, formal models, and authenticated releases.",
+        "quote": "To eliminate claim inflation and strictly distinguish between tested code, formal models, and authenticated releases, QuantumFlex adopts a 5-tier assurance classification:"
+      },
+      "seconds": 21.6
+    },
+    {
+      "id": "ATH-041",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/COMPLIANCE_CONTROL_TRACEABILITY.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "NIST SP 800-53 Revision 5, OMB Memorandum M-26-15, NIST FIPS 203, and NIST FIPS 204",
+        "quote": "Target Compliance Frameworks: \\n- **NIST SP 800-53 Revision 5**: Security and Privacy Controls for Information Systems and Organizations \\n- **OMB Memorandum M-26-15**: Migrating to Post-Quantum Cryptography (PQC) \\n- **NIST FIPS 203**: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM) \\n- **NIST FIPS 204**: Module-Lattice-Based Digital Signature Standard (ML-DSA)"
+      },
+      "seconds": 34.4
+    },
+    {
+      "id": "ATH-044",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/G7_CISA_PQC_INVENTORY_AUDIT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/G7_CISA_PQC_INVENTORY_AUDIT.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "The G7 and CISA PQC inventory audit maps on the QuantumFlex Alpha Node.",
+        "quote": "Operational Scope: QuantumFlex Alpha Node (Control Plane & Edge Workstation)."
+      },
+      "seconds": 19.0
+    },
+    {
+      "id": "ATH-045",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HARDWARE_RUN_DB8NSVOB_VALIDATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH_LOG_MASTER.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "Epistemic boundaries include statistical bounds and variance with confidence intervals derived from joint Z-basis covariance.",
+        "quote": "Statistical bound & variance: Using exact joint $Z$-basis covariance $U(s) = 4 I_T(s) - 1$, standard error is $\\sigma_{\\mathcal{F}} = 0.020399$."
+      },
+      "seconds": 24.8
+    },
+    {
+      "id": "ATH-046",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/INDEPENDENT_ASSESSMENT_GUIDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/INDEPENDENT_ASSESSMENT_GUIDE.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "Third-Party Security Assessors, NVLAP Accredited Laboratories, Government Penetration Testing Teams, and Enclave Auditors",
+        "quote": "Audience: Third-Party Security Assessors, NVLAP Accredited Laboratories, Government Penetration Testing Teams, and Enclave Auditors"
+      },
+      "seconds": 20.2
+    },
+    {
+      "id": "ATH-048",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/LLM_ALIGNMENT_PROTOCOL.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.0
+    },
+    {
+      "id": "ATH-049",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/NEPA_14_DAY_POSTGRES_INTEGRITY_AUDIT_CHECKLIST.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/NEPA_14_DAY_POSTGRES_INTEGRITY_AUDIT_CHECKLIST.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "The NEPA 14-day Postgres integrity audit checklist verifies transport layer security, default-deny role provisioning, and off-host scratch database validation.",
+        "quote": "QuantumFlex 14-Day PostgreSQL Integrity & Security Audit Checklist (NEPA Enterprise Deliverable)"
+      },
+      "seconds": 20.2
+    },
+    {
+      "id": "ATH-051",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OMB_M_26_15_CMMC_GUIDELINES.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/OMB_M_26_15_CMMC_GUIDELINES.md",
+      "passage_found": 5,
+      "passage_claimed": 5,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "answer": "By January 1, 2027, all new software procured for NSS must natively support CNSA 2.0 post-quantum algorithms.",
+        "quote": "By this date, all new software procured for NSS must natively support CNSA 2.0 post-quantum algorithms. Software lacking PQC capabilities will be legally barred from NSS procurement."
+      },
+      "seconds": 24.1
+    },
+    {
+      "id": "ATH-052",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OPERATING_CONSTITUTION.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.8
+    },
+    {
+      "id": "ATH-053",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/PROBOOK_G6_NODE1_HANDOFF.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/PROBOOK_G6_NODE1_HANDOFF.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "HP ProBook 450 G6 serves as Target Node 1 / Layer 4 Compute & Attestation",
+        "quote": "Node: `qf-g6pro-node1` (Target Node 1 / Layer 4 Compute & Attestation)"
+      },
+      "seconds": 20.8
+    },
+    {
+      "id": "ATH-055",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_C_SUPPLY_CHAIN_INTEGRITY.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "QF-M6-C consolidates reproducible build verification, SLSA v1.0/in-toto v1 provenance attestations, and signed CycloneDX 1.6 SBOM + CBOM inventories into admission_receipt.py without external build servers, container registries, or network daemons.",
+        "quote": "QF-M6-C (QF-RELEASE-01) consolidates Reproducible Build Verification, SLSA v1.0 / in-toto v1 Provenance Attestations, and Signed CycloneDX 1.6 SBOM + CBOM Inventories directly into src/admission_receipt.py without external build servers, container registries, or network daemons."
+      },
+      "seconds": 32.2
+    },
+    {
+      "id": "ATH-056",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_PROV_01_VERIFIER.md",
+        "sentinel/QF_PROV_01_PROPOSAL.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QF_PROV_01_VERIFIER.md",
+      "passage_found": 2,
+      "passage_claimed": 5,
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "answer": "The verifier validates by checking job counts, executed circuits, and settle/reject decisions against what QuantumFlex recorded.",
+        "quote": "The tool only calls `service.job(id)` \u2192 `status()`, `backend()`, `result()`, `inputs`. It never submits anything. If the instance was created on quantum.cloud.ibm.com rather than cloud.ibm.com, add `--channel ibm_quantum_platform`."
+      },
+      "seconds": 18.5
+    },
+    {
+      "id": "ATH-057",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QPU_ENTROPY_ALIGNMENT_REVIEW_2026-10-11.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QPU_ENTROPY_ALIGNMENT_REVIEW_2026-10-11.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Entropy credit is unsupported",
+        "quote": "2. **Entropy credit is unsupported.** `qf/quantum_worker.py:23` computes only marginal bit frequencies and multiplies the resulting estimate by length. A fixed alternating sequence receives a perfect score despite being predictable. Correlations between qubits/shots, IID assumptions, confidence bounds, restart behavior, and a source threat model are unaddressed. Label these values bias diagnostics and credit zero validated entropy until assessment establishes a defensible lower bound."
+      },
+      "seconds": 27.5
+    },
+    {
+      "id": "ATH-061",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TRACK_C_INVARIANT_SPECIFICATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRACK_C_INVARIANT_SPECIFICATION.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "The Universal Reserve Invariant R \u2265 O",
+        "quote": "The core vulnerability in distributed cryptographic networks is the confusion of consensus with truth. In the Liquid Network exploit, 11-of-15 honest signers approved $320M in unbacked BTC issuance. The signers performed cryptographic signature validation correctly, but the system lacked an invariant check against real, measured physical reserves. In QuantumFlex, consensus and authorization are subordinate to the Universal Reserve Invariant: \\mathbf{R \\ge O}\\."
+      },
+      "seconds": 20.7
+    },
+    {
+      "id": "ATH-062",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/N8N_AUTOMATION_SETUP.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "Launch n8n from QuantumFlex HUD Console using command: python qflex.py n8n",
+        "quote": "### Option A: From QuantumFlex HUD Console\\n```bash\\npython qflex.py n8n\\n```"
+      },
+      "seconds": 16.7
+    },
+    {
+      "id": "ATH-065",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/01_physics.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/01_physics.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "classical mechanics, thermodynamics, electrodynamics, special and general relativity, quantum mechanics, and quantum field theory",
+        "quote": "This domain governs Athena's cognitive reasoning in classical mechanics, thermodynamics, electrodynamics, special and general relativity, quantum mechanics, and quantum field theory."
+      },
+      "seconds": 20.0
+    },
+    {
+      "id": "ATH-071",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/20_cryptoeconomics_mechanism_design.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/20_cryptoeconomics_mechanism_design.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "Athena enforces zero double-spend invariants via immutable cryptographic receipts and the 6-decimal USDC rule",
+        "quote": "Athena applies mathematical game theory, proves Nash and subgame-perfect equilibria, enforces zero double-spend invariants via immutable cryptographic receipts, and enforces the 6-decimal USDC rule ($1 \\text{ USDC} = 10^6 \\text{ units}$) across all EVM settlements."
+      },
+      "seconds": 16.6
+    },
+    {
+      "id": "ATH-072",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/22_digital_forensics_incident_response.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/22_digital_forensics_incident_response.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "Federal Rule of Evidence 702 and Daubert standard",
+        "quote": "expert witness admissibility (Federal Rule of Evidence 702 / Daubert standard)"
+      },
+      "seconds": 12.2
+    },
+    {
+      "id": "ATH-073",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/23_financial_markets_liquidity_engineering.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/23_financial_markets_liquidity_engineering.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Limit Order Book (LOB) Dynamics, Stochastic Volatility & Derivative Pricing, Automated Liquidity Provisioning, Execution Algorithms & Transaction Cost Analysis, Systemic Risk & Liquidity Stress Testing",
+        "quote": "1. **Limit Order Book (LOB) Dynamics**: Level 2 and Level 3 market data, order book shape and depth, order flow toxicity (VPIN metric), queue position estimation, market impact functions (Almgren-Chriss framework), and adverse selection. 2. **Stochastic Volatility & Derivative Pricing**: Heston stochastic volatility model, Black-Scholes-Merton PDE, Jump-diffusion models (Merton, Kou), implied volatility surface smile and smirk dynamics, and local volatility Dupire formulas. 3. **Automated Liquidity Provisioning**: Avellaneda-Stoikov market making model, inventory risk penalty ($\\gamma$), optimal bid-ask spread determination, jump risk hedging, and zero-inventory day-close mandates. 4. **Execution Algorithms & Transaction Cost Analysis (TCA)**: Time-Weighted Average Price (TWAP), Volume-Weighted Average Price (VWAP), Percentage of Volume (POV), implementation shortfall minimization, and dark pool execution logic. 5. **Systemic Risk & Liquidity Stress Testing**: Value at Risk (VaR), Conditional VaR (Expected Shortfall), Basel III/IV liquidity coverage ratios (LCR), clearinghouse margin mechanics, and flash crash cascade propagation modeling."
+      },
+      "seconds": 46.7
+    },
+    {
+      "id": "ATH-074",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/24_robotics_cyber_physical_systems.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/24_robotics_cyber_physical_systems.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "Control barrier functions and robotics topics such as kinematics, non-linear control theory, sensor fusion, motion planning, and real-time middleware are covered",
+        "quote": "4. Motion Planning & Trajectory Generation: Rapidly-exploring Random Trees (RRT*), dynamic movement primitives (DMP), collision avoidance via control barrier functions (CBF), minimum-jerk trajectory optimization, and time-optimal path parameterization (TOPP)."
+      },
+      "seconds": 21.5
+    },
+    {
+      "id": "ATH-075",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/26_cryptoguard_v1_1_verified_architecture.md",
+        "scientific_domains/athena_domain_26_cryptoguard_and_ibm_quantum_alignment.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 9.2
+    },
+    {
+      "id": "ATH-076",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "qf-correction-notice",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "ML-KEM-768",
+        "quote": "Every pulse still in Kafka for that period (10,270 with KEM fields, signatures re-verified) carried configured_kem=ML-KEM-768 with runtime_kem_verified=false. So the KEM was ML-KEM-768 as configured; it was NOT verified at runtime."
+      },
+      "seconds": 17.5
+    },
+    {
+      "id": "ATH-077",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 7.7
+    },
+    {
+      "id": "ATH-078",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "qf-correction-notice",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "ML-KEM-768 was only configured, not verified at runtime",
+        "quote": "Every pulse still in Kafka for that period (10,270 with KEM fields, signatures re-verified) carried configured_kem=ML-KEM-768 with runtime_kem_verified=false. So the KEM was ML-KEM-768 as configured; it was NOT verified at runtime."
+      },
+      "seconds": 15.2
+    },
+    {
+      "id": "ATH-079",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "qf-correction-notice",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "4,582 rows could not be recovered due to lacking an event_id",
+        "quote": "4,582 not recoverable (no event_id)"
+      },
+      "seconds": 12.2
+    },
+    {
+      "id": "ATH-087",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HOST_TRUST_ANCHOR.md",
+        "sentinel/QF_R2_OPERATOR_RUNBOOK.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/HOST_TRUST_ANCHOR.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "The host judge sits outside the trust domain of the mycelium checkout.",
+        "quote": "TRUST DOMAIN A (host, not git)          TRUST DOMAIN B (mycelium checkout)\n--------------------------------        --------------------------------\n~/.local/libexec/quantumflex/           runner / engine / policies\n  verify-provenance          0500       release/PROVENANCE_MANIFEST.json\n  release_signing_key.pub    0400       release/PROVENANCE_MANIFEST.sig\ndirectory                    0700       everything else\n\nsystemd ExecStartPre \u2500\u2500evaluates\u2500\u2500\u25ba Domain B"
+      },
+      "seconds": 23.7
+    },
+    {
+      "id": "ATH-088",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/IPC_AUTHENTICATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/IPC_AUTHENTICATION.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "TLS 1.3 mutual TLS and an Ed25519 challenge-response proof",
+        "quote": "The engine IPC listener requires both TLS 1.3 mutual TLS and an Ed25519 challenge-response proof before it reads any application command or QFXK frame."
+      },
+      "seconds": 13.9
+    },
+    {
+      "id": "ATH-092",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OWNERS_MANUAL.md",
+        "sentinel/TRACK_0_RESERVE_WORKSHEET_TEMPLATE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRACK_0_RESERVE_WORKSHEET_TEMPLATE.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "Financial reserves must be at least six times the obligations",
+        "quote": "R_{\\text{verified liquid}} \\geq 6O, \\qquad O = O_{\\text{household living}} + O_{\\text{debt service}} + O_{\\text{operating}}"
+      },
+      "seconds": 16.6
+    },
+    {
+      "id": "ATH-094",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/06_QUANTUMFLEX_EXECUTION_ROADMAP.md",
+      "passage_found": 2,
+      "passage_claimed": 5,
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "answer": "Zero-client, zero-PII verification",
+        "quote": "Zero-client, zero-PII verification"
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "ATH-095",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/VAULT_TRANSIT_A5.md",
+        "sentinel/ARTIFACT_SIGNING_WORKFLOW.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "QuantumFlex signs release manifests using Ed25519 asymmetric digital signatures with a private key that is kept offline and not stored on disk.",
+        "quote": "Manifest sealed via Ed25519 signature: \\sigma = \\text{Sign}_{K_{\\text{private}}}(M)\\nAn attacker who tampers with \\text{PROVENANCE_MANIFEST.json} or any in-repo script cannot forge \\sigma without the offline release signing key, and cannot replace the host judge by editing the repository."
+      },
+      "seconds": 22.1
+    },
+    {
+      "id": "ATH-099",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HARDWARE_RUN_DB8NSVOB_VALIDATION.md",
+        "sentinel/QF_PROV_01_VERIFIER.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/HARDWARE_RUN_DB8NSVOB_VALIDATION.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "Exactly 0.0 bits of entropy credit",
+        "quote": "Entropy Credit: Exactly \\`0.0 bits\\`. Per NIST SP 800-90B, physical quantum hardware results are treated strictly as external experimental physics datasets and are never credited as secret cryptographic entropy."
+      },
+      "seconds": 16.4
+    },
+    {
+      "id": "ATH-100",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_PROV_01_VERIFIER.md",
+        "sentinel/QF_PROV_01_PROPOSAL.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QF_PROV_01_VERIFIER.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "someone other than the operator, using their own IBM account, re-retrieves six IBM Quantum jobs and confirms that the counts, executed circuits and settle/reject decisions match what QuantumFlex recorded",
+        "quote": "someone other than the operator, using their own IBM account, re-retrieves six IBM Quantum jobs and confirms that the counts, executed circuits and settle/reject decisions match what QuantumFlex recorded. Your run is the *independent* half of QF-PROV-01. The operator's own run already matched."
+      },
+      "seconds": 19.2
+    },
+    {
+      "id": "ATH-101",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/PROBOOK_G6_NODE1_HANDOFF.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/ANTIGRAVITY_SYSTEM_HANDOFF.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "The HP ProBook 450 G6 and Lenovo Yoga 7 Master are used alongside each other via the Antigravity CLI, desktop IDE, and Python SDK for pair programming and AI-first development.",
+        "quote": "Both the Lenovo Yoga 7 Master and the HP ProBook 450 G6 Target Node 1 are fully provisioned with identical, verified Antigravity runtimes across all three execution surfaces: 1. The Antigravity CLI (\\'agy\\') : High-speed, terminal-based pair programming and automated scripting. 2. The Antigravity Desktop IDE (\\'/opt/antigravity\\') : Standalone AI-first graphical environment with code lenses, inline diffs, and integrated terminal controls. 3. The Antigravity Python SDK (\\'google-antigravity\\') : Programmatic agent leasing, streaming token evaluation, and MCP tool synthesis."
+      },
+      "seconds": 30.4
+    },
+    {
+      "id": "ATH-103",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/AMARA_ATHENA_CONTINUITY.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/AMARA_ATHENA_CONTINUITY.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "PostgreSQL task_queue remains the source of truth and is used for task continuity",
+        "quote": "PostgreSQL `task_queue` remains the source of truth; this adds no tables, grants, elevated database role, or cross-database credential sharing."
+      },
+      "seconds": 20.5
+    },
+    {
+      "id": "ATH-105",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/EPOCH_1_OPERATIONAL_DIRECTIVES.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/EPOCH_1_OPERATIONAL_DIRECTIVES.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "All cryptographic keys derive exclusively from local hardware roots",
+        "quote": "All cryptographic keys derive exclusively from local hardware roots (Pluton TPM 2.0, Titan M3 StrongBox, Linux `/dev/urandom`)."
+      },
+      "seconds": 17.9
+    },
+    {
+      "id": "ATH-108",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_C_SUPPLY_CHAIN_INTEGRITY.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "SHA-256 Digest per Target Artifact and Ed25519 Sign with Private Key are used to prevent tampered dependencies or build artifacts from entering a release",
+        "quote": "SHA-256 Digest per Target Artifact\\n                         \u2502\\n                         \u25bc\\n            PROVENANCE_MANIFEST.json\\n                         \u2502\\n                         \u25bc (Ed25519 Sign with Private Key)\\n             PROVENANCE_MANIFEST.sig"
+      },
+      "seconds": 26.5
+    },
+    {
+      "id": "ATH-112",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/12_ai_llm_news.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/05_machine_learning.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "answer": "LoRA and QLoRA are low-rank adapter fine-tuning techniques",
+        "quote": "LoRA / QLoRA: Low-Rank Adaptation factorizing weight updates: $W + \\Delta W = W + \\frac{\\alpha}{r} B A$, where $A \\in \\mathbb{R}^{r \\times k}, B \\in \\mathbb{R}^{d \\times r}$ with rank $r \\ll \\min(d, k)$. QLoRA introduces NF4 (NormalFloat4) and double quantization to fine-tune on local hardware."
+      },
+      "seconds": 30.8
+    },
+    {
+      "id": "ATH-113",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/22_digital_forensics_incident_response.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "ATH-114",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/20_cryptoeconomics_mechanism_design.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 13.8
+    },
+    {
+      "id": "ATH-115",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/24_robotics_cyber_physical_systems.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/24_robotics_cyber_physical_systems.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Lyapunov stability analysis and control barrier functions are applied in non-linear and robust control theory for robotic systems.",
+        "quote": "2. **Non-Linear & Robust Control Theory**: Lyapunov stability analysis, sliding mode control (SMC), Model Predictive Control (MPC) with state and input constraints, Linear Quadratic Regulators (LQR), and backstepping control."
+      },
+      "seconds": 24.4
+    },
+    {
+      "id": "ATH-116",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/23_financial_markets_liquidity_engineering.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.1
+    },
+    {
+      "id": "ATH-118",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/19_aerospace_and_space_systems.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.7
+    },
+    {
+      "id": "ATH-119",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/21_international_space_maritime_law.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/21_international_space_maritime_law.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Outer Space Treaty (OST 1967) governs outer space jurisdiction",
+        "quote": "3. **Outer Space Treaty (OST 1967) & Space Law**: Non-appropriation principle (Article II), state responsibility for national activities in space (Article VI), registration of space objects, liability for damages (Liability Convention 1972), and planetary protection."
+      },
+      "seconds": 23.3
+    },
+    {
+      "id": "ATH-121",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "qf-correction-notice",
+        "sentinel/MLKEM_STRICT_MIGRATION.md",
+        "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+        "sentinel/G7_CISA_PQC_INVENTORY_AUDIT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "Migration to Post-Quantum Cryptography is underway",
+        "quote": "Regulatory Anchor: [Executive Office of the President OMB Memorandum M-26-15 (June 2026)](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) \u2014 *Execution of the Migration to Post-Quantum Cryptography*."
+      },
+      "seconds": 26.6
+    },
+    {
+      "id": "ATH-125",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/SECURITY_REVIEW_2026-09-15.md",
+        "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+        "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+        "sentinel/QUANTUMFLEX_V3_6_SECURITY_ASSURANCE_AND_READINESS.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 9.8
+    },
+    {
+      "id": "ATH-126",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OLLAMA_DESKTOP_OPERATOR_MANUAL.md",
+        "sentinel/LOCAL_LLM_OPERATIONAL_HANDOFF_2026-11-03.md",
+        "sentinel/LOCAL_LLM_OPERATOR_TRAINING.md",
+        "sentinel/CLAUDE.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "answer": "We run OLLAMA, LLAMA.CPP, and VLLM locally.",
+        "quote": "OLLAAMA       LLAMA.CPP         VLLM"
+      },
+      "seconds": 16.8
+    },
+    {
+      "id": "ATH-129",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_MONETIZATION_AND_OPERATOR_BRIEFING.md",
+        "sentinel/MONETIZATION_ASSESSMENT_2026-10-20.md",
+        "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+        "sentinel/06_QUANTUMFLEX_EXECUTION_ROADMAP.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "QuantumFlex plans to generate revenue through Starter Monitoring ($29/month) and Professional Monitoring ($99/month) via direct outreach on public builder channels.",
+        "quote": "Primary Offer: QuantumFlex Starter Monitoring ($29/month) & Professional Monitoring ($99/month)."
+      },
+      "seconds": 19.1
+    },
+    {
+      "id": "ATH-130",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HARDWARE_RUN_DB8NSVOB_VALIDATION.md",
+        "sentinel/QF_PROV_01_PROPOSAL.md",
+        "sentinel/QF_PROV_01_VERIFIER.md",
+        "scientific_domains/26_cryptoguard_v1_1_verified_architecture.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QF_PROV_01_PROPOSAL.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "e independently verifiable evidence that those measurements came from the claimed IBM Quantum job",
+        "quote": "e independently verifiable evidence that those measurements came from the claimed IBM Quantum job."
+      },
+      "seconds": 15.8
+    },
+    {
+      "id": "ATH-132",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OPERATING_CONSTITUTION.md",
+        "sentinel/SECURITY_TARGET_AND_PROMISES.md",
+        "sentinel/TRACK_C_INVARIANT_SPECIFICATION.md",
+        "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "answer": "Local-first. Fail-closed. Evidence-driven. Legally gated",
+        "quote": "\\mathbf{Local\\text{-}first.\\ Fail\\text{-}closed.\\ Evidence\\text{-}driven.\\ Legally\\ gated.}"
+      },
+      "seconds": 19.2
+    },
+    {
+      "id": "ATH-136",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_OPENSHIFT_PRINCIPLES_ROADMAP_2026.md",
+        "sentinel/RED_HAT_SUMMIT_2027_CFP.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "ATH-140",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.4
+    },
+    {
+      "id": "ATH-148",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 12.2
+    },
+    {
+      "id": "ATH-150",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.7
+    },
+    {
+      "id": "ATH-151",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.3
+    },
+    {
+      "id": "ATH-154",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.3
+    },
+    {
+      "id": "ATH-158",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.5
+    },
+    {
+      "id": "ATH-159",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 9.6
+    },
+    {
+      "id": "ATH-160",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.5
+    },
+    {
+      "id": "ATH-162",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 11.2
+    },
+    {
+      "id": "ATH-165",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "answer": "",
+        "quote": ""
+      },
+      "seconds": 10.5
+    },
+    {
+      "id": "ATH-166",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v2",
+      "split": "dev",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_RESILIENCE_V1.0_MILESTONE.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "answer": "The g6pro Kafka broker was last rebooted with a hardware reboot that took 50.0 seconds to recover.",
+        "quote": "Host Reboot & WireGuard Recovery | g6pro host | Hardware sudo reboot | Drop caught (T+23s), Tailscale reconnected (T+50s), Kafka retry override succeeded, full stack recovered | 50.0s | Full life-cycle logged in mesh_audit_ledger.jsonl"
+      },
+      "seconds": 27.6
+    }
+  ]
+}

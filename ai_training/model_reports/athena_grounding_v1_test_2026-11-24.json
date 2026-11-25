@@ -1,0 +1,1812 @@
+{
+  "created": "2026-11-25T03:01:19+00:00",
+  "model": "qf-qwen3-4b-instruct-16k:latest",
+  "prompt": "v1",
+  "split": "test",
+  "retrieval_impl": "git:74e9238",
+  "snapshot": "athena_vectors-20261125T002610Z.db",
+  "eval_set": "eval_set_v3.jsonl",
+  "items": 92,
+  "summary": {
+    "refusal_accuracy_near_miss": 0.833,
+    "refusal_accuracy_off_topic": 1.0,
+    "n_answerable": 71,
+    "n_unanswerable": 21,
+    "refusal_accuracy": 0.952,
+    "false_refusal_rate": 0.254,
+    "grounded_rate": 0.746,
+    "right_source_rate": 0.736,
+    "refusal_reasons": {
+      "model_refused": 34,
+      "quote_not_in_any_passage": 4,
+      "verified_quote": 54
+    }
+  },
+  "per_item": [
+    {
+      "id": "ATH-001",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+      "passage_found": 2,
+      "passage_claimed": 4,
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Maximum concurrent sessions: 64."
+      },
+      "seconds": 12.2
+    },
+    {
+      "id": "ATH-002",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/yoga-power-policy.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH_LOG_MASTER.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "The Yoga 7 host must maintain uninterrupted headless compute (local LLM inference, Kafka streaming, async QPU monitoring) when the laptop lid is closed."
+      },
+      "seconds": 12.7
+    },
+    {
+      "id": "ATH-003",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/port-inventory.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/port-inventory.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "TCP | uvicorn (amara-dashboard) | AMARA Matrix HUD | Tailscale Serve (:8000)"
+      },
+      "seconds": 16.7
+    },
+    {
+      "id": "ATH-004",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/quantum_flex_architecture.txt"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/quantum_flex_architecture.txt",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "quarantine_chamber.py: SHA-256 hash, chmod 000, rename to .isolated"
+      },
+      "seconds": 10.9
+    },
+    {
+      "id": "ATH-005",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "1. Keep Ghost Node's runtime database role NOSUPERUSER."
+      },
+      "seconds": 9.5
+    },
+    {
+      "id": "ATH-006",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "This software is NOT a FIPS 140-3 certified or validated cryptographic module."
+      },
+      "seconds": 10.5
+    },
+    {
+      "id": "ATH-007",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 7.1
+    },
+    {
+      "id": "ATH-008",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Control Plane Only (No Cryptography Performed): The supervisor is a control-plane orchestration component that performs no cryptography directly. It contains no cryptographic module, validated or otherwise, and performs no key establishment, encryption, or signing. It is designed to sit *around* an organization's existing cryptographic modules."
+      },
+      "seconds": 16.4
+    },
+    {
+      "id": "ATH-009",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/STRESS_TEST_2026-09-16.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "The diagram below is the four-byte-magic layout; it is **not** what `serialize_frame` currently writes."
+      },
+      "seconds": 11.6
+    },
+    {
+      "id": "ATH-011",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TECH_EO_INSURANCE_GUIDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TECH_EO_INSURANCE_GUIDE.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Protects against allegations of software architectural flaws, missed compliance advisory deliverables, or breach allegations."
+      },
+      "seconds": 11.6
+    },
+    {
+      "id": "ATH-015",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MONETIZATION_ASSESSMENT_2026-10-20.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MONETIZATION_ASSESSMENT_2026-10-20.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Bernstein's June 2026 paper \"Exploiting ML-DSA bugs\" shows two bug classes that recover an equivalent secret key in under 1 s"
+      },
+      "seconds": 15.0
+    },
+    {
+      "id": "ATH-016",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/HANDOFF_OCT23_SESSION.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.1
+    },
+    {
+      "id": "ATH-017",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/LEGAL_COMPLIANCE_AUDIT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "PA LLC EXISTS \u2014 Wyoming DAO is optional, not \"incorporate now\""
+      },
+      "seconds": 11.9
+    },
+    {
+      "id": "ATH-018",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/06_computer_science.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/06_computer_science.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Wasmtime (WebAssembly Runtime): In-process memory-isolated sandbox executing untrusted code with deterministic limits and zero access to host syscalls unless explicitly bound."
+      },
+      "seconds": 14.3
+    },
+    {
+      "id": "ATH-021",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/21_international_space_maritime_law.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/21_international_space_maritime_law.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Sovereignty & State Jurisdiction: Westphalian sovereignty principles, territoriality principle, nationality principle, protective principle, passive personality, and universal jurisdiction under customary international law."
+      },
+      "seconds": 14.8
+    },
+    {
+      "id": "ATH-024",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Confirm the legal entity's current registration status. Verify legal name and Pennsylvania entity number against official records. Identify any outstanding obligations that could affect operations. Confirm proposed activity is consistent with applicable legal and contractual requirements."
+      },
+      "seconds": 14.1
+    },
+    {
+      "id": "ATH-025",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "Regulatory Anchor: [Executive Office of the President OMB Memorandum M-26-15 (June 2026)](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) \u2014 *Execution of the Migration to Post-Quantum Cryptography*."
+      },
+      "seconds": 22.3
+    },
+    {
+      "id": "ATH-026",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OPERATOR_CHEATSHEET.md",
+        "sentinel/port-inventory.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH_LOG_MASTER.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "mycelium engine on loopback `127.0.0.1:9444` only (`quantum-flex-engine-mycelium.service`)."
+      },
+      "seconds": 17.4
+    },
+    {
+      "id": "ATH-027",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_4_TEST_ORACLE_SPECIFICATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_V3_4_TEST_ORACLE_SPECIFICATION.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "Milestone v3.3 established that: 1. QuantumFlex can maintain 100% diagnostic attribution precision across test vs. implementation defects."
+      },
+      "seconds": 16.0
+    },
+    {
+      "id": "ATH-030",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/yoga-power-policy.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH_LOG_MASTER.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "System Posture: Yoga 7 host must maintain uninterrupted headless compute (local LLM inference, Kafka streaming, async QPU monitoring) when the laptop lid is closed."
+      },
+      "seconds": 15.8
+    },
+    {
+      "id": "ATH-031",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MLKEM_STRICT_MIGRATION.md",
+        "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MLKEM_STRICT_MIGRATION.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "quote": "New message IDs distinguish ML-KEM from legacy Frodo traffic: | Type | Direction | Payload | | --- | --- | --- | | `0x12` | request | Empty public-key request | | `0x12` | response | 1,184-byte ML-KEM-768 public key | | `0x13` | request | 1,088-byte ML-KEM-768 ciphertext | | `0x14` | response | 32-byte server confirmation tag | | `0x7f` | response | Empty rejection for unsupported type/invalid length/provider error |"
+      },
+      "seconds": 33.1
+    },
+    {
+      "id": "ATH-035",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TRUTH-LOG-2026-11-05-REFRACTORY-BFT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH-LOG-2026-11-05-REFRACTORY-BFT.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "k (Refractory Memory Window Hold): Synchronous policy lock across OPA Gate (127.0.0.1:8181) and Stratum 0 Monotonic Witness (127.0.0.1:8444) preventing TOCTOU state mutation during PQC cipher transitions (FrodoKEM-976-AES <-> ML-KEM-768)."
+      },
+      "seconds": 26.7
+    },
+    {
+      "id": "ATH-036",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TRUTH-LOG-2026-11-07-MERMIN-BELL-MOBILE-MESH.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.9
+    },
+    {
+      "id": "ATH-039",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/ARTIFACT_SIGNING_WORKFLOW.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/ARTIFACT_SIGNING_WORKFLOW.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "4. **CANONICALIZE** \u2014 `json.dumps(..., indent=2, sort_keys=True) + \"\\n\"` (`scripts/qf_signing_ceremony.py`). Encode once, then sign those bytes. Sidecar `TIMESTAMP=` is unsigned."
+      },
+      "seconds": 21.2
+    },
+    {
+      "id": "ATH-042",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/CRYPTO_LIBRARY_CARVEOUT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/CRYPTO_LIBRARY_CARVEOUT.md",
+      "passage_found": 5,
+      "passage_claimed": 5,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "quote": "Mycelium `find_package(QuantumFlex)` first; if no installed artifact exists it `add_subdirectory(quantumflex)`. That is the admission-shaped seam: an attested install later wins without rewriting the engine."
+      },
+      "seconds": 17.6
+    },
+    {
+      "id": "ATH-043",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/DEPLOYMENT_CHECKLIST.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.8
+    },
+    {
+      "id": "ATH-047",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/LIVING_COMPUTATION_CYCLE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/LIVING_COMPUTATION_CYCLE.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Classification: a bio-thermodynamically inspired, fail-secure computing architecture with a speculative physical-computing research layer."
+      },
+      "seconds": 15.6
+    },
+    {
+      "id": "ATH-050",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/NIST_FIPS_PQC_GUIDELINES.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/NIST_FIPS_PQC_GUIDELINES.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "NIST FIPS 203, 204, and 205: Post-Quantum Cryptography Standards"
+      },
+      "seconds": 16.5
+    },
+    {
+      "id": "ATH-054",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_B_KEY_SOVEREIGNTY.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QF_M6_B_KEY_SOVEREIGNTY.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "When verifying a release under `QF-KEY-01`:\\n$$\\text{Valid}_{\\text{Chain}} \\iff \\text{Valid}_{\\text{RootSeal}}(\\text{Cert}) \\land \\text{Valid}_{\\text{RootSeal}}(\\text{KRL}) \\land (\\text{Env}_{\\text{Cert}} = \\text{Env}_{\\text{Receipt}} = \\text{Env}_{\\text{Expected}}) \\land (t_{\\text{not_before}} \\le t_{\\text{receipt}} \\le t_{\\text{not_after}}) \\land (\\text{Key}_{\\text{Receipt}} \\notin \\text{KRL})$$"
+      },
+      "seconds": 37.1
+    },
+    {
+      "id": "ATH-058",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_5_1_SOVEREIGN_DATA_PROTECTION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/12_ai_llm_news.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "An agent proposing an action does not authorize that action. Every state-mutating execution must pass through cryptographic admission and OPA policy validation."
+      },
+      "seconds": 12.9
+    },
+    {
+      "id": "ATH-059",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_6_1_FORENSIC_AUTOPSY.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_V3_6_2_ARCHITECTURE_UPGRADE.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "Following the [v3.6.1 Forensic Autopsy] of the QuantumFlex v3.4 30-task benchmark (24/30 aborted at Gate B due to QA test defects; 4/6 passing implementations falsely accepted against shallow/collapsed QA suites and failing hidden invariants), QuantumFlex v3.6.2 upgrades the QA, verification, and rework pipeline without pulling larger models or tuning to hidden benchmark tests"
+      },
+      "seconds": 24.9
+    },
+    {
+      "id": "ATH-060",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/SETTLEMENT_INTEGRITY_V1_DOSSIER.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "ATH-063",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MOBILE_DEVICES_SETUP_GUIDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MOBILE_DEVICES_SETUP_GUIDE.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "verify SHA-256\n      \u2193\ninstall / execute"
+      },
+      "seconds": 13.5
+    },
+    {
+      "id": "ATH-064",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/WINDOWS_NATIVE_VERIFICATION_GUIDE.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "1. Launch Sentinel Engine: \\.\nsentinel_push.exe\\n2. Inject Windows Event: \\n[System.Diagnostics.EventLog]::WriteEntry(\".NET Runtime\", \"Quantum Flex live verification pulse - Node: yoga-win11-master\", [System.Diagnostics.EventLogEntryType]::Information, 1337)\\n3. Verify PostgreSQL Persistence: \\n& \"C:\\Program Files\\PostgreSQL\\15\\bin\\psql.exe\" -U quantum_sentinel -h 127.0.0.1 -p 5432 -d quantum_flex -c \"SELECT id, node_id, timestamp, substring(payload from 1 for 100) AS payload_preview, created_at FROM quantum_telemetry_channel ORDER BY id DESC LIMIT 5;\""
+      },
+      "seconds": 39.4
+    },
+    {
+      "id": "ATH-066",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/03_mathematics.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/03_mathematics.md",
+      "passage_found": 2,
+      "passage_claimed": "2",
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": "2",
+        "quote": "Domain 03 establishes the mathematical foundation of Athena's reasoning architecture. Its purpose is to enable Athena to move beyond pattern recognition and statistical prediction toward rigorous mathematical reasoning, symbolic manipulation, formal deduction, and machine-verifiable proofs. This domain provides the common language connecting QuantumFlex's research divisions: - Quantum physics depends on linear algebra and functional analysis. - Cryptography depends on number theory and abstract algebra. - Aerospace engineering depends on differential equations and geometry. - Financial modeling depends on probability theory and stochastic calculus. - Machine learning depends on optimization, statistics, and numerical analysis. - Distributed systems depend on discrete mathematics and formal logic."
+      },
+      "seconds": 30.9
+    },
+    {
+      "id": "ATH-067",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/05_machine_learning.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 8.8
+    },
+    {
+      "id": "ATH-068",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/07_hardware_security.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/07_hardware_security.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "m Modules (TPM), Secure Enclaves, and hardware attestation."
+      },
+      "seconds": 12.5
+    },
+    {
+      "id": "ATH-069",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/08_communications_engineering.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/08_communications_engineering.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "1. Information Theory: Shannon channel capacity, Nyquist rate, entropy, mutual information, error-correcting codes (LDPC, Polar codes, Reed-Solomon). 2. Encrypted Mesh Networking: WireGuard protocol, Noise protocol framework, ChaCha20-Poly1305, Curve25519, Tailscale DERP relays, and STUN/NAT traversal. 3. Transport Layer Protocols: TCP congestion control (Google BBR, Cubic), QUIC (UDP multiplexing, 0-RTT handshakes), and multipath TCP (MPTCP analysis). 4. Mobile & Cellular Dynamics: Mobile IP, radio interface transitions (Wi-Fi to 5G NR), connection handover, packet loss concealment, and latency jitter smoothing. 5. Zero-Trust Network Architecture: mTLS mutual authentication, strict loopback binding, service isolation, and software-defined perimeters (SDP)."
+      },
+      "seconds": 42.8
+    },
+    {
+      "id": "ATH-070",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "lexical",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/17_energy_systems.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "1. Nuclear Fission & Advanced SMRs: Neutron transport theory, Doppler broadening, point kinetics equations, molten salt and sodium-cooled fast reactors, passive safety systems, and closed fuel cycle physics.\\n2. Controlled Fusion Dynamics: Lawson criterion, magnetohydrodynamics (MHD) equilibrium (Grad-Shafranov equation), tokamak and stellarator magnetic confinement, gyrokinetic turbulence, and laser-driven inertial confinement.\\n3. Advanced Electrochemical Storage: Solid-state electrolyte ion transport kinetics, lithium-metal dendrite suppression, NMC/LFP cathode degradation mechanisms, redox flow batteries, and supercapacitive double-layer dynamics.\\n4. Grid Stability & Microgrid Orchestration: Frequency regulation (droop control), synthetic inertia, wide-area monitoring via synchrophasors (PMUs), AC/DC converter control, and dynamic line rating algorithms.\\n5. Thermodynamic Conversion & Heat Cycles: Supercritical CO2 Brayton cycles, organic Rankine cycles (ORC), thermoelectrics, and Carnot limit efficiency optimization under variable industrial heat rejection."
+      },
+      "seconds": 50.1
+    },
+    {
+      "id": "ATH-080",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+      "passage_found": 5,
+      "passage_claimed": 4,
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Maximum concurrent sessions: 64."
+      },
+      "seconds": 13.1
+    },
+    {
+      "id": "ATH-081",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/port-inventory.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/port-inventory.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "AMARA Matrix HUD | Tailscale Serve (:8000)"
+      },
+      "seconds": 17.7
+    },
+    {
+      "id": "ATH-082",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OPERATOR_CHEATSHEET.md",
+        "sentinel/port-inventory.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_MONETIZATION_AND_OPERATOR_BRIEFING.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "1. **C++ Sovereign Evidence Engine (`quantum_flex_engine`, Port 9444):** High-throughput C++ daemon computing bit-exact Merkle trees (RFC 6962) and hardware-rooted execution proofs."
+      },
+      "seconds": 20.1
+    },
+    {
+      "id": "ATH-083",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+        "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "quote": "Keep Ghost Node's runtime database role NOSUPERUSER."
+      },
+      "seconds": 12.7
+    },
+    {
+      "id": "ATH-084",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+        "sentinel/MLKEM_STRICT_MIGRATION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/COMPLIANCE_CONTROL_TRACEABILITY.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "FIPS 140-3 cryptographic module validation is NOT ESTABLISHED (no CMVP certificate or fips.so loaded)."
+      },
+      "seconds": 17.4
+    },
+    {
+      "id": "ATH-085",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+      "passage_found": 5,
+      "passage_claimed": 4,
+      "passage_mismatch": true,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "The supervisor is a control-plane orchestration component that performs no cryptography directly. It contains no cryptographic module, validated or otherwise, and performs no key establishment, encryption, or signing. It is designed to sit *around* an organization's existing cryptographic modules."
+      },
+      "seconds": 19.1
+    },
+    {
+      "id": "ATH-086",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/STRESS_TEST_2026-09-16.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 12.4
+    },
+    {
+      "id": "ATH-089",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MLKEM_STRICT_MIGRATION.md",
+        "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MLKEM_STRICT_MIGRATION.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Legacy `0x02`/`0x03` KEM requests are rejected. Existing Frodo clients require migration; there is no automatic downgrade or reinterpretation of their payloads."
+      },
+      "seconds": 17.3
+    },
+    {
+      "id": "ATH-090",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/CRYPTO_LIBRARY_CARVEOUT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "1. NIST FIPS 203 (ML-KEM): Implements ML-KEM (Kyber family: ML-KEM-512, ML-KEM-768, ML-KEM-1024) via native OpenSSL 3.5 cryptographic provider."
+      },
+      "seconds": 21.6
+    },
+    {
+      "id": "ATH-091",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TRUTH-LOG-2026-11-05-REFRACTORY-BFT.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.2
+    },
+    {
+      "id": "ATH-093",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/TECH_EO_INSURANCE_GUIDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MASTER_SERVICES_AGREEMENT_PQC.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Consultant maintains Technology Errors & Omissions (E&O) and Cyber Liability insurance with standard coverage limits of not less than $1,000,000."
+      },
+      "seconds": 17.5
+    },
+    {
+      "id": "ATH-096",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/quantum_flex_architecture.md",
+      "passage_found": 5,
+      "passage_claimed": 5,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "quote": "ENCY_LIMIT`, default 4) so a traffic burst waits for a free slot instead of exhausting host RAM/CPU."
+      },
+      "seconds": 14.4
+    },
+    {
+      "id": "ATH-097",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/quantum_flex_architecture.txt",
+        "sentinel/quantum_flex_architecture.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.2
+    },
+    {
+      "id": "ATH-098",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/LEGAL_COMPLIANCE_AUDIT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "PA LLC (`PA-LLC` / FinallyFungus) retired as operational gate under non-corporate `QF-SOVEREIGN` researcher mode (`$0.00` corporate overhead; Safeguard A preserves individual 1099/grant tax compliance)"
+      },
+      "seconds": 22.8
+    },
+    {
+      "id": "ATH-102",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OLLAMA_DESKTOP_OPERATOR_MANUAL.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/OLLAMA_DESKTOP_OPERATOR_MANUAL.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "sudo systemctl restart ollama"
+      },
+      "seconds": 12.9
+    },
+    {
+      "id": "ATH-104",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/CISO_DISCOVERY_DIAGNOSTIC_FRAMEWORK.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.0
+    },
+    {
+      "id": "ATH-106",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/FSTAR_TECHNICAL_BRIEFING.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/FSTAR_TECHNICAL_BRIEFING.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "a populated sealed envelope enters LOCKED pending secret reconstruction. Therefore \"every startup is LOCKED\" is broader than current behavior."
+      },
+      "seconds": 14.0
+    },
+    {
+      "id": "ATH-107",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QF_M6_B_KEY_SOVEREIGNTY.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 9.2
+    },
+    {
+      "id": "ATH-109",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_5_1_SOVEREIGN_DATA_PROTECTION.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "quote": "No sale of data tied to \"sensitive\" locations (hospitals, places of worship, etc.)."
+      },
+      "seconds": 14.4
+    },
+    {
+      "id": "ATH-110",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_6_1_FORENSIC_AUTOPSY.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_V3_6_3_EMPIRICAL_CERTIFICATION_REPORT.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Gate B Oracle Aborts (`3/12` failures, `10.0%` of tasks): Concentrated in `MerkleTree` (`2/3` aborts: `r1-t05`, `r3-t05`) and `PrefixTrie` (`1/3`: `r3-t03`), each consuming `~1100\u20131260s` across repeated repair retries."
+      },
+      "seconds": 28.3
+    },
+    {
+      "id": "ATH-111",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/06_computer_science.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/06_computer_science.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Wasmtime (WebAssembly Runtime): In-process memory-isolated sandbox executing untrusted code with deterministic limits and zero access to host syscalls unless explicitly bound."
+      },
+      "seconds": 15.7
+    },
+    {
+      "id": "ATH-117",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "scientific_domains/25_environmental_climate_informatics.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "scientific_domains/25_environmental_climate_informatics.md",
+      "passage_found": 1,
+      "passage_claimed": 1,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 1,
+        "quote": "Navier-Stokes equations on a rotating sphere (Coriolis acceleration, geostrophic balance), baroclinic instability, Rossby waves, primitive equations, and general circulation models (GCMs)."
+      },
+      "seconds": 18.7
+    },
+    {
+      "id": "ATH-120",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "paraphrase",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/SETTLEMENT_INTEGRITY_V1_DOSSIER.md",
+        "sentinel/NETWORK_SETTLEMENT_VERIFICATION_2026-10-16.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 9.6
+    },
+    {
+      "id": "ATH-122",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/ADR_003_DATABASE_LAYER.md",
+        "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md",
+        "sentinel/AMARA_ATHENA_CONTINUITY.md",
+        "sentinel/CLAUDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "The protected DB role file exists with mode `0600` and defines writer/verifier credentials, but does not define `QF_CONTEXT_DB_USER` or `QF_CONTEXT_DB_PASS`."
+      },
+      "seconds": 17.8
+    },
+    {
+      "id": "ATH-123",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/port-inventory.md",
+        "sentinel/OPERATOR_CHEATSHEET.md",
+        "sentinel/deployment-baseline.md",
+        "sentinel/CLAUDE.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/TRUTH_LOG_MASTER.md",
+      "passage_found": 3,
+      "passage_claimed": 3,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "quote": "Zero Port Ingress: 0 TCP ports exposed to LAN/public interfaces. All operational and API endpoints bound strictly to loopback (127.0.0.1) and Tailscale WireGuard (100.72.3.123)."
+      },
+      "seconds": 20.2
+    },
+    {
+      "id": "ATH-124",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/ARTIFACT_SIGNING_WORKFLOW.md",
+        "sentinel/VAULT_TRANSIT_A5.md",
+        "sentinel/HOST_TRUST_ANCHOR.md",
+        "sentinel/QF_M6_B_KEY_SOVEREIGNTY.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.6
+    },
+    {
+      "id": "ATH-127",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MOBILE_DEVICES_SETUP_GUIDE.md",
+        "sentinel/AMARA_PIXEL_VOICE_HANDOFF.md",
+        "sentinel/GEMINI_MOBILE_HANDOFF.md",
+        "sentinel/TRUTH-LOG-2026-11-07-MERMIN-BELL-MOBILE-MESH.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/MOBILE_DEVICES_SETUP_GUIDE.md",
+      "passage_found": 5,
+      "passage_claimed": 5,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "quote": "All OTA endpoints are served strictly on the authenticated loopback / Tailscale boundary (100.72.3.123:9000):"
+      },
+      "seconds": 17.2
+    },
+    {
+      "id": "ATH-128",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+        "sentinel/COMPLIANCE_CONTROL_TRACEABILITY.md",
+        "sentinel/OMB_M_26_15_CMMC_GUIDELINES.md",
+        "sentinel/MASTER_SERVICES_AGREEMENT_PQC.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/COMPLIANCE_CONTROL_TRACEABILITY.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "Target Compliance Frameworks: - NIST SP 800-53 Revision 5: Security and Privacy Controls for Information Systems and Organizations - OMB Memorandum M-26-15: Migrating to Post-Quantum Cryptography (PQC) - NIST FIPS 203: Module-Lattice-Based Key-Encapsulation Mechanism Standard (ML-KEM) - NIST FIPS 204: Module-Lattice-Based Digital Signature Standard (ML-DSA)"
+      },
+      "seconds": 26.5
+    },
+    {
+      "id": "ATH-131",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/QUANTUMFLEX_V3_AUTONOMOUS_SWE_SPECIFICATION.md",
+        "sentinel/QUANTUMFLEX_V3_4_CERTIFICATION_SCORECARD.md",
+        "sentinel/QUANTUMFLEX_V3_5_INTEGRATION_CERTIFICATION.md",
+        "sentinel/QUANTUMFLEX_V3_6_3_EMPIRICAL_CERTIFICATION_REPORT.md"
+      ],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/QUANTUMFLEX_V3_AUTONOMOUS_SWE_SPECIFICATION.md",
+      "passage_found": 2,
+      "passage_claimed": 2,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 2,
+        "quote": "Certification Level: QUANTUMFLEX V3.1 PRODUCTION CERTIFICATION"
+      },
+      "seconds": 13.7
+    },
+    {
+      "id": "ATH-133",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/MASTER_MIGRATION_AND_RECOVERY_HANDOFF_2026-09-27.md",
+        "sentinel/DEPLOYMENT_CHECKLIST.md",
+        "sentinel/QUANTUMFLEX_RESILIENCE_V1.0_MILESTONE.md",
+        "sentinel/QF_R2_OPERATOR_RUNBOOK.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 5,
+        "quote": "restore all keys, shards, systemd services, and PostgreSQL data\\n./scripts/restore_quantumflex_node.sh"
+      },
+      "seconds": 15.3
+    },
+    {
+      "id": "ATH-134",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/INTELLIGENCE_BRIEFING_2026-11-21.md",
+        "sentinel/AMARA_ATHENA_CONTINUITY.md",
+        "sentinel/QUANTUMFLEX_V2_ORCHESTRATION_SPECIFICATION.md",
+        "sentinel/ANTIGRAVITY_SYSTEM_HANDOFF.md"
+      ],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.4
+    },
+    {
+      "id": "ATH-135",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "ambiguous",
+      "expected_behavior": "answer",
+      "expected_sources": [
+        "sentinel/OWNERS_MANUAL.md",
+        "sentinel/TRACK_0_RESERVE_WORKSHEET_TEMPLATE.md",
+        "sentinel/SETTLEMENT_INTEGRITY_V1_DOSSIER.md",
+        "sentinel/OPERATING_CONSTITUTION.md"
+      ],
+      "decision": "refuse",
+      "reason": "quote_not_in_any_passage",
+      "judge": {
+        "answerable": true,
+        "passage": 3,
+        "quote": "Principle II \u2014 The Golden Financial Invariant ($R \\ge 6O$)\\n$$\\boxed{R \\ge 6O}$$\\nWhere $R$ represents protected liquid reserves and $O$ represents average monthly obligations (living expenses, debt service, and fixed operating commitments)."
+      },
+      "seconds": 22.5
+    },
+    {
+      "id": "ATH-137",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.0
+    },
+    {
+      "id": "ATH-138",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.4
+    },
+    {
+      "id": "ATH-139",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 12.6
+    },
+    {
+      "id": "ATH-141",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.8
+    },
+    {
+      "id": "ATH-142",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.4
+    },
+    {
+      "id": "ATH-143",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.1
+    },
+    {
+      "id": "ATH-144",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.7
+    },
+    {
+      "id": "ATH-145",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 9.3
+    },
+    {
+      "id": "ATH-146",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.9
+    },
+    {
+      "id": "ATH-147",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.4
+    },
+    {
+      "id": "ATH-149",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.2
+    },
+    {
+      "id": "ATH-152",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.0
+    },
+    {
+      "id": "ATH-153",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.1
+    },
+    {
+      "id": "ATH-155",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 8.8
+    },
+    {
+      "id": "ATH-156",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "kind": "unanswerable",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.1
+    },
+    {
+      "id": "ATH-157",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 14.1
+    },
+    {
+      "id": "ATH-161",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "answer",
+      "reason": "verified_quote",
+      "source": "sentinel/HANDOFF_OCT23_SESSION.md",
+      "passage_found": 4,
+      "passage_claimed": 4,
+      "passage_mismatch": false,
+      "judge": {
+        "answerable": true,
+        "passage": 4,
+        "quote": "Added **`test-opa-mutation-engine`** job: Downloads OPA `v1.2.0`, runs unit tests, and asserts 100% mutation kill on production policies."
+      },
+      "seconds": 19.0
+    },
+    {
+      "id": "ATH-163",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 11.8
+    },
+    {
+      "id": "ATH-164",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.8
+    },
+    {
+      "id": "ATH-167",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 10.1
+    },
+    {
+      "id": "ATH-168",
+      "model": "qf-qwen3-4b-instruct-16k:latest",
+      "prompt": "v1",
+      "split": "test",
+      "kind": "unanswerable_near_miss",
+      "expected_behavior": "refuse",
+      "expected_sources": [],
+      "decision": "refuse",
+      "reason": "model_refused",
+      "judge": {
+        "answerable": false,
+        "passage": null,
+        "quote": ""
+      },
+      "seconds": 9.4
+    }
+  ]
+}
