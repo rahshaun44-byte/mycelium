@@ -1,6 +1,6 @@
 # Design: persist signed telemetry envelopes (anchor repair and content binding)
 
-Status: **PROPOSED, design only.** No migration has been applied. Requires the integrity review in section 6 before any SQL runs.
+Status: **APPLIED 2026-11-24** as migration 010 (tables, consumer write, backfill). Integrity review and evidence: `docs/evidence/envelope-persistence-2026-11-24/`. The repair job (G1/G4) is not built yet.
 Date: 2026-11-24. Context: `docs/evidence/pulse-trace-2026-11-24/`, `docs/evidence/QF-PRODUCTION-01_DRIFT_2026-11-24/`.
 
 ## 1. Problems

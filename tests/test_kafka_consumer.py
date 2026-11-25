@@ -604,3 +604,47 @@ import pytest  # noqa: E402
 def _isolated_athena_outbox(monkeypatch, tmp_path):
     """No test may touch the real ~/.local/state outbox."""
     monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX", tmp_path / "athena_outbox.jsonl")
+
+
+# ---- 010: signed envelopes stored atomically with the telemetry row --------------------------
+
+def test_envelope_stored_in_same_transaction_before_the_row(tkey, monkeypatch):
+    monkeypatch.setattr(kafka_consumer, "STORE_ENVELOPES", True)
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-env")) is True
+    sqls = [s for s, _ in conn.cursor_obj.executed]
+    assert "telemetry_envelopes" in sqls[0] and "telemetry_log" in sqls[1] and conn.committed
+    eid, kid, signed, sig, sha = conn.cursor_obj.executed[0][1]
+    assert eid == "ev-env" and kid == _KID and len(sig) == 128 and len(sha) == 64
+
+
+def test_envelope_flag_off_writes_only_the_row(tkey, monkeypatch):
+    monkeypatch.setattr(kafka_consumer, "STORE_ENVELOPES", False)
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-off")) is True
+    assert all("telemetry_envelopes" not in s for s, _ in conn.cursor_obj.executed)
+
+
+def test_envelope_failure_rolls_back_and_retries(tkey, monkeypatch):
+    monkeypatch.setattr(kafka_consumer, "STORE_ENVELOPES", True)
+    conn = _FakeConn(fail=True); _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-fail")) is False  # offset not committed
+    assert conn.committed is False
+
+
+def test_conflicting_envelope_is_security_event_not_stored(tkey, monkeypatch, caplog):
+    monkeypatch.setattr(kafka_consumer, "STORE_ENVELOPES", True)
+    conn = _FakeConn(); embeds = _wire(monkeypatch, conn)
+    conn.notices = ["WARNING:  [QF-ENVELOPE-CONFLICT] event_id ev-x offered different signed content\n"]
+    with caplog.at_level("WARNING"):
+        assert kafka_consumer.process_pulse(_signed(tkey, "ev-x")) is True  # never succeeds; don't loop
+    assert "[SECURITY]" in caplog.text and "ev-x" in caplog.text
+    assert all("telemetry_log" not in s for s, _ in conn.cursor_obj.executed)
+    assert embeds == []
+
+
+def test_unsigned_pulse_has_no_envelope_to_store(monkeypatch):
+    monkeypatch.setattr(kafka_consumer, "STORE_ENVELOPES", True)
+    conn = _FakeConn(); _wire(monkeypatch, conn)
+    assert kafka_consumer.process_pulse(_pulse_with_event_id("ev-unsigned")) is True
+    assert all("telemetry_envelopes" not in s for s, _ in conn.cursor_obj.executed)

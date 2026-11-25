@@ -204,6 +204,20 @@ def _bridge(envelope):
         logger.error(f"[LEDGER] bridge error for {envelope.get('event_id')}: {type(e).__name__}: {e}")
 
 
+# ---- 010: signed envelopes stored with their row ----------------------------------------------
+# Off until scripts/sql/010_telemetry_envelopes.sql is applied (a missing table would fail every
+# insert and stall the topic). Enabled by drop-in: Environment=QF_STORE_ENVELOPES=1
+STORE_ENVELOPES = os.environ.get("QF_STORE_ENVELOPES") == "1"
+ENVELOPE_CONFLICT_MARK = "[QF-ENVELOPE-CONFLICT]"
+
+
+def envelope_digest(envelope):
+    import hashlib
+    from src.telemetry_signing import canonical_json
+    body = {k: envelope.get(k) for k in ("v", "key_id", "event_id", "signed", "sig")}
+    return hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+
+
 def _describe_kem(vitals, data):
     """KEM label for the AMARA note and Athena narrative.
 
@@ -281,6 +295,19 @@ def process_pulse(msg_value):
         # event_id, and qf_writer is INSERT-only.
         with get_amara_connection() as conn:
             with conn.cursor() as cur:
+                if STORE_ENVELOPES and envelope is not None:
+                    # Same transaction as the row: a stored pulse always has its envelope.
+                    cur.execute("""
+                        INSERT INTO telemetry_envelopes (event_id, key_id, signed, sig, envelope_sha256)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT DO NOTHING
+                    """, (str(envelope.get("event_id")), envelope.get("key_id"), envelope.get("signed"),
+                          envelope.get("sig"), envelope_digest(envelope)))
+                    if any(ENVELOPE_CONFLICT_MARK in n for n in (getattr(conn, "notices", None) or [])):
+                        conn.commit()  # keeps the conflict record the trigger wrote
+                        logger.warning(f"[SECURITY] Pulse {event_id}: same event_id, different signed content; "
+                                       f"recorded in telemetry_envelope_conflicts, not stored")
+                        return True
                 cur.execute("""
                     INSERT INTO telemetry_log (node_id, cpu_load_1m, ram_used_pct, timestamp, status, note, event_id)
                     VALUES (%s, %s, %s, %s, %s, %s, %s)
