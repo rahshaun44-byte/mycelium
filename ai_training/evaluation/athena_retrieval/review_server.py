@@ -73,6 +73,7 @@ class ReviewDataManager:
         self.questions: List[Dict[str, Any]] = []
         self.verdicts: Dict[str, Dict[str, Any]] = {}
         self.source_previews_cache: Dict[str, str] = {}
+        self._last_review_mtime = 0.0
         self.reload_data()
 
     def reload_data(self):
@@ -90,6 +91,7 @@ class ReviewDataManager:
             # 2. Load existing owner verdicts
             self.verdicts = {}
             if self.review_file.is_file():
+                self._last_review_mtime = self.review_file.stat().st_mtime
                 for line in self.review_file.read_text(encoding="utf-8").splitlines():
                     if line.strip():
                         try:
@@ -99,6 +101,8 @@ class ReviewDataManager:
                                 self.verdicts[qid] = entry
                         except Exception:
                             continue
+            else:
+                self._last_review_mtime = 0.0
 
             # 3. Cache source previews for all expected sources
             all_sources = set()
@@ -138,6 +142,14 @@ class ReviewDataManager:
             return False
 
     def get_payload(self) -> Dict[str, Any]:
+        if self.review_file.is_file():
+            try:
+                curr_mtime = self.review_file.stat().st_mtime
+                if curr_mtime != self._last_review_mtime:
+                    self.reload_data()
+            except Exception:
+                pass
+
         with _DATA_LOCK:
             # Calculate stats
             total = len(self.questions)
