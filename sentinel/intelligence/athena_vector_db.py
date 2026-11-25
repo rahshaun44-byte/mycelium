@@ -14,10 +14,15 @@ import json
 import math
 import hashlib
 import sqlite3
+import threading
 import urllib.request
 from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Any, Tuple, Optional
+
+# Thread-safe in-memory cache for neural_chunks embeddings & records
+_CACHE_LOCK = threading.Lock()
+_EMBEDDING_CACHE: Dict[str, Dict[str, Any]] = {}
 
 # Safe console rendering for Windows
 if sys.platform == "win32":
@@ -314,6 +319,12 @@ class AthenaVectorStore:
         finally:
             conn.close()
 
+    def invalidate_cache(self):
+        """Invalidates the in-memory embedding cache for this database."""
+        canonical = str(Path(self.db_path).resolve())
+        with _CACHE_LOCK:
+            _EMBEDDING_CACHE.pop(canonical, None)
+
     def delete_by_source(self, source: str) -> int:
         """Removes existing chunks for a given source document to guarantee idempotent re-ingestion."""
         conn = sqlite3.connect(self.db_path)
@@ -321,6 +332,7 @@ class AthenaVectorStore:
             with conn:
                 conn.execute("DELETE FROM neural_chunks_fts WHERE rowid IN (SELECT id FROM neural_chunks WHERE source = ?)", (source,))
                 cur = conn.execute("DELETE FROM neural_chunks WHERE source = ?", (source,))
+                self.invalidate_cache()
                 return cur.rowcount
         finally:
             conn.close()
@@ -348,6 +360,7 @@ class AthenaVectorStore:
                     "INSERT INTO neural_chunks_fts (rowid, content, source) VALUES (?, ?, ?)",
                     (chunk_id, content, source)
                 )
+            self.invalidate_cache()
             return True
         finally:
             conn.close()
@@ -379,6 +392,60 @@ class AthenaVectorStore:
         finally:
             conn.close()
 
+    def _get_cache(self) -> Dict[str, Any]:
+        """Returns in-memory cache of neural_chunks embeddings & records.
+        Automatically checks version (COUNT, MAX(id), SUM(id)) and reloads if stale."""
+        canonical = str(Path(self.db_path).resolve())
+        conn = sqlite3.connect(self.db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT COUNT(*), COALESCE(MAX(id), 0), COALESCE(SUM(id), 0) FROM neural_chunks")
+            current_version = cur.fetchone()
+        finally:
+            conn.close()
+
+        with _CACHE_LOCK:
+            cached = _EMBEDDING_CACHE.get(canonical)
+            if cached is not None and cached.get("version") == current_version:
+                return cached
+
+        # Reload cache from SQLite
+        conn = sqlite3.connect(self.db_path)
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT id, source, content, metadata, embedding FROM neural_chunks")
+            rows = cur.fetchall()
+        finally:
+            conn.close()
+
+        records = []
+        embs = []
+        for r_id, source, content, meta_raw, emb_raw in rows:
+            try:
+                meta = json.loads(meta_raw) if meta_raw else {}
+                doc_role = meta.get("access_role", "sovereign_internal")
+                emb = json.loads(emb_raw)
+                records.append((r_id, source, content, meta, doc_role))
+                embs.append(emb)
+            except Exception:
+                continue
+
+        try:
+            import numpy as np
+            matrix = np.array(embs, dtype=np.float32) if embs else np.zeros((0, 768), dtype=np.float32)
+        except ImportError:
+            matrix = None
+
+        new_cached = {
+            "version": current_version,
+            "records": records,
+            "matrix": matrix,
+            "raw_embs": embs,
+        }
+        with _CACHE_LOCK:
+            _EMBEDDING_CACHE[canonical] = new_cached
+        return new_cached
+
     def similarity_search(
         self,
         query: str,
@@ -389,70 +456,56 @@ class AthenaVectorStore:
         if not query_emb:
             return []
 
-        conn = sqlite3.connect(self.db_path)
-        try:
-            cur = conn.cursor()
-            cur.execute("SELECT id, source, content, metadata, embedding FROM neural_chunks")
-            rows = cur.fetchall()
-
-            # Lexical search via SQLite FTS5
-            lexical_ranks = {}
-            import re
-            tokens = re.findall(r'[\w\d]+', query)
-            if tokens:
-                non_trivial = [t for t in tokens if len(t) > 2][:8]
-                if non_trivial:
-                    fts_query = ' OR '.join([f'"{t}"' for t in non_trivial])
-                    try:
-                        cur.execute(
-                            "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 50",
-                            (fts_query,)
-                        )
-                        for l_rank, (rowid, _bm) in enumerate(cur.fetchall(), start=1):
-                            lexical_ranks[rowid] = l_rank
-                    except Exception:
-                        pass
-        finally:
-            conn.close()
-
-        if not rows:
+        cached = self._get_cache()
+        records = cached.get("records", [])
+        if not records:
             return []
 
-        try:
-            import numpy as np
-            has_np = True
-        except ImportError:
-            has_np = False
-
-        if has_np:
-            filtered_rows = []
-            emb_list = []
-            for r_id, source, content, meta_raw, emb_raw in rows:
+        # Lexical search via SQLite FTS5
+        lexical_ranks = {}
+        import re
+        tokens = re.findall(r'[\w\d]+', query)
+        if tokens:
+            non_trivial = [t for t in tokens if len(t) > 2][:8]
+            if non_trivial:
+                fts_query = ' OR '.join([f'"{t}"' for t in non_trivial])
+                conn = sqlite3.connect(self.db_path)
                 try:
-                    meta = json.loads(meta_raw) if meta_raw else {}
-                    doc_role = meta.get("access_role", "sovereign_internal")
-                    if allowed_roles is not None and doc_role not in allowed_roles:
-                        continue
-                    emb = json.loads(emb_raw)
-                    filtered_rows.append((r_id, source, content, meta))
-                    emb_list.append(emb)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 50",
+                        (fts_query,)
+                    )
+                    for l_rank, (rowid, _bm) in enumerate(cur.fetchall(), start=1):
+                        lexical_ranks[rowid] = l_rank
                 except Exception:
-                    continue
+                    pass
+                finally:
+                    conn.close()
 
-            if not filtered_rows:
-                return []
+        matrix = cached.get("matrix")
+        if matrix is not None:
+            import numpy as np
+            if allowed_roles is not None:
+                indices = [i for i, r in enumerate(records) if r[4] in allowed_roles]
+                if not indices:
+                    return []
+                active_records = [records[i] for i in indices]
+                active_matrix = matrix[indices]
+            else:
+                active_records = records
+                active_matrix = matrix
 
-            matrix = np.array(emb_list, dtype=np.float32)
             q_vec = np.array(query_emb, dtype=np.float32)
-            dot = np.dot(matrix, q_vec)
-            norms = np.linalg.norm(matrix, axis=1) * np.linalg.norm(q_vec)
+            dot = np.dot(active_matrix, q_vec)
+            norms = np.linalg.norm(active_matrix, axis=1) * np.linalg.norm(q_vec)
             norms[norms == 0.0] = 1e-9
             cos_scores = dot / norms
 
             dense_order = np.argsort(cos_scores)[::-1]
             scored_candidates = []
             for d_rank, idx in enumerate(dense_order, start=1):
-                r_id, source, content, meta = filtered_rows[idx]
+                r_id, source, content, meta = active_records[idx][:4]
                 cos_sim = float(cos_scores[idx])
                 l_rank = lexical_ranks.get(r_id)
                 # Reciprocal Rank Fusion (RRF) with lexical boost for exact keyword/hash hits
@@ -469,27 +522,23 @@ class AthenaVectorStore:
             scored_candidates.sort(key=lambda x: x["rrf_score"], reverse=True)
             return scored_candidates[:top_k]
 
+        # Fallback when numpy is unavailable
+        raw_embs = cached.get("raw_embs", [])
         scored = []
-        for r_id, source, content, meta_raw, emb_raw in rows:
-            try:
-                emb = json.loads(emb_raw)
-                meta = json.loads(meta_raw) if meta_raw else {}
-                doc_role = meta.get("access_role", "sovereign_internal")
-                if allowed_roles is not None and doc_role not in allowed_roles:
-                    continue
-                score = cosine_similarity(query_emb, emb)
-                l_rank = lexical_ranks.get(r_id)
-                rrf_score = (1.0 / 61.0) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
-                scored.append({
-                    "id": r_id,
-                    "source": source,
-                    "content": content,
-                    "metadata": meta,
-                    "score": score,
-                    "rrf_score": rrf_score,
-                })
-            except Exception:
+        for (r_id, source, content, meta, doc_role), emb in zip(records, raw_embs):
+            if allowed_roles is not None and doc_role not in allowed_roles:
                 continue
+            score = cosine_similarity(query_emb, emb)
+            l_rank = lexical_ranks.get(r_id)
+            rrf_score = (1.0 / 61.0) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
+            scored.append({
+                "id": r_id,
+                "source": source,
+                "content": content,
+                "metadata": meta,
+                "score": score,
+                "rrf_score": rrf_score,
+            })
 
         scored.sort(key=lambda x: x.get("rrf_score", x["score"]), reverse=True)
         return scored[:top_k]
@@ -509,6 +558,7 @@ class AthenaVectorStore:
             with conn:
                 conn.execute("DELETE FROM neural_chunks")
                 conn.execute("DELETE FROM neural_chunks_fts")
+            self.invalidate_cache()
         finally:
             conn.close()
 
