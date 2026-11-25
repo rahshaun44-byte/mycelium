@@ -165,3 +165,17 @@ def test_server_enforces_loopback_security():
     with pytest.raises(SystemExit) as exc:
         run_server(host="0.0.0.0", port=9999)
     assert "Security invariant error: Host must be loopback only" in str(exc.value)
+
+
+def test_index_html_javascript_syntax():
+    import re, shutil, subprocess
+    from ai_training.evaluation.athena_retrieval.review_server import INDEX_HTML
+
+    m = re.search(r"<script>(.*?)</script>", INDEX_HTML, re.DOTALL)
+    assert m, "No <script> tag found in INDEX_HTML"
+    js = m.group(1)
+
+    node_bin = shutil.which("node")
+    if node_bin:
+        p = subprocess.run([node_bin, "--check", "-"], input=js, text=True, capture_output=True)
+        assert p.returncode == 0, f"JavaScript syntax error in INDEX_HTML: {p.stderr}"

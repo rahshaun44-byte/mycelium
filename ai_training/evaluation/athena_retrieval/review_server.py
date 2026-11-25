@@ -175,7 +175,7 @@ class ReviewDataManager:
 DATA_MGR = ReviewDataManager()
 
 
-INDEX_HTML = """<!DOCTYPE html>
+INDEX_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -712,14 +712,21 @@ let state = {
 };
 
 async function loadData() {
-  const resp = await fetch('/api/data');
-  const data = await resp.json();
-  state.questions = data.questions;
-  state.verdicts = data.verdicts;
-  state.stats = data.stats;
-  state.snapshot = data.snapshot;
-  updateStatsUI();
-  applyFilters();
+  try {
+    const resp = await fetch('/api/data');
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    state.questions = data.questions;
+    state.verdicts = data.verdicts;
+    state.stats = data.stats;
+    state.snapshot = data.snapshot;
+    updateStatsUI();
+    applyFilters();
+  } catch (err) {
+    document.getElementById('progressText').innerHTML =
+      `<span style="color: var(--accent-red)">Error loading data: ${escapeHtml(err.message)}</span>`;
+    console.error("LoadData error:", err);
+  }
 }
 
 function updateStatsUI() {
