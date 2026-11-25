@@ -1,0 +1,661 @@
+{
+  "created": "2026-11-25T00:28:04+00:00",
+  "eval_set": "eval_set_v1.jsonl",
+  "items": 30,
+  "snapshot": "athena_vectors-20261125T002610Z.db",
+  "k": 10,
+  "reports": [
+    {
+      "impl": "git:a064814",
+      "seconds": 57.8,
+      "overall": {
+        "n": 30,
+        "hit@1": 0.667,
+        "hit@5": 0.867,
+        "mrr@10": 0.767
+      },
+      "by_kind": {
+        "lexical": {
+          "n": 10,
+          "hit@1": 0.6,
+          "hit@5": 0.8,
+          "mrr@10": 0.7
+        },
+        "paraphrase": {
+          "n": 20,
+          "hit@1": 0.7,
+          "hit@5": 0.9,
+          "mrr@10": 0.8
+        }
+      },
+      "per_item": [
+        {
+          "id": "ATH-001",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+          ]
+        },
+        {
+          "id": "ATH-002",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/yoga-power-policy.md",
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        },
+        {
+          "id": "ATH-003",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/port-inventory.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+            "sentinel/port-inventory.md"
+          ]
+        },
+        {
+          "id": "ATH-004",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "sentinel/SECURITY_REVIEW_2026-09-15.md",
+            "sentinel/quantum_flex_architecture.txt",
+            "sentinel/STRESS_TEST_2026-09-16.md"
+          ]
+        },
+        {
+          "id": "ATH-005",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+            "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+            "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md"
+          ]
+        },
+        {
+          "id": "ATH-006",
+          "kind": "lexical",
+          "rank": 2,
+          "top3": [
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md",
+            "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+            "sentinel/INDEPENDENT_ASSESSMENT_GUIDE.md"
+          ]
+        },
+        {
+          "id": "ATH-007",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md",
+            "sentinel/MASTER_OPERATIONAL_HANDOFF_GEMINI_2026_11_11.md",
+            "scientific_domains/16_quantumflex_aligned.md"
+          ]
+        },
+        {
+          "id": "ATH-008",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md"
+          ]
+        },
+        {
+          "id": "ATH-009",
+          "kind": "paraphrase",
+          "rank": null,
+          "top3": [
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md",
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md"
+          ]
+        },
+        {
+          "id": "ATH-010",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/QF_PROD_RESEAL_02_PROPOSAL.md"
+          ]
+        },
+        {
+          "id": "ATH-011",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/TECH_EO_INSURANCE_GUIDE.md",
+            "sentinel/TECH_EO_INSURANCE_GUIDE.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+          ]
+        },
+        {
+          "id": "ATH-012",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md",
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md",
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md"
+          ]
+        },
+        {
+          "id": "ATH-013",
+          "kind": "lexical",
+          "rank": null,
+          "top3": [
+            "sentinel/GEMINI_MOBILE_HANDOFF.md",
+            "sentinel/OPERATING_CONSTITUTION.md",
+            "sentinel/QF_M6_A_CRYPTOGRAPHIC_DESIGN.md"
+          ]
+        },
+        {
+          "id": "ATH-014",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md",
+            "sentinel/LOCAL_LLM_OPERATIONAL_HANDOFF_2026-11-03.md",
+            "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md"
+          ]
+        },
+        {
+          "id": "ATH-015",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/MONETIZATION_ASSESSMENT_2026-10-20.md",
+            "sentinel/NIST_FIPS_PQC_GUIDELINES.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        },
+        {
+          "id": "ATH-016",
+          "kind": "paraphrase",
+          "rank": null,
+          "top3": [
+            "sentinel/QUANTUMFLEX_V3_4_CERTIFICATION_SCORECARD.md",
+            "sentinel/QUANTUMFLEX_V3_4_CERTIFICATION_SCORECARD.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        },
+        {
+          "id": "ATH-017",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md"
+          ]
+        },
+        {
+          "id": "ATH-018",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/06_computer_science.md",
+            "scientific_domains/06_computer_science.md",
+            "sentinel/QF_M6_C_SUPPLY_CHAIN_INTEGRITY.md"
+          ]
+        },
+        {
+          "id": "ATH-019",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "scientific_domains/04_computational_science.md",
+            "scientific_domains/12_ai_llm_news.md",
+            "scientific_domains/13_machine_learning_news.md"
+          ]
+        },
+        {
+          "id": "ATH-020",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/19_aerospace_and_space_systems.md",
+            "scientific_domains/01_physics.md",
+            "scientific_domains/19_aerospace_and_space_systems.md"
+          ]
+        },
+        {
+          "id": "ATH-021",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/21_international_space_maritime_law.md",
+            "scientific_domains/21_international_space_maritime_law.md",
+            "scientific_domains/21_international_space_maritime_law.md"
+          ]
+        },
+        {
+          "id": "ATH-022",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/25_environmental_climate_informatics.md",
+            "scientific_domains/25_environmental_climate_informatics.md",
+            "scientific_domains/03_mathematics.md"
+          ]
+        },
+        {
+          "id": "ATH-023",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/02_quantum_information.md",
+            "scientific_domains/02_quantum_information.md",
+            "sentinel/NIST_FIPS_PQC_GUIDELINES.md"
+          ]
+        },
+        {
+          "id": "ATH-024",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md"
+          ]
+        },
+        {
+          "id": "ATH-025",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "sentinel/NIST_FIPS_PQC_GUIDELINES.md",
+            "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md",
+            "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md"
+          ]
+        },
+        {
+          "id": "ATH-026",
+          "kind": "lexical",
+          "rank": null,
+          "top3": [
+            "sentinel/MLKEM_STRICT_MIGRATION.md",
+            "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md"
+          ]
+        },
+        {
+          "id": "ATH-027",
+          "kind": "lexical",
+          "rank": 2,
+          "top3": [
+            "sentinel/QUANTUMFLEX_V3_3_RELIABILITY_SPECIFICATION.md",
+            "sentinel/QUANTUMFLEX_V3_4_TEST_ORACLE_SPECIFICATION.md",
+            "sentinel/QUANTUMFLEX_V3_3_RELIABILITY_SPECIFICATION.md"
+          ]
+        },
+        {
+          "id": "ATH-028",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+            "sentinel/QUANTUMFLEX_30_PROSPECT_CRM_OUTREACH.md",
+            "sentinel/QUANTUMFLEX_MONETIZATION_AND_OPERATOR_BRIEFING.md"
+          ]
+        },
+        {
+          "id": "ATH-029",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "qf-correction-notice",
+            "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+            "sentinel/QUANTUMFLEX_V3_3_RELIABILITY_SPECIFICATION.md"
+          ]
+        },
+        {
+          "id": "ATH-030",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/yoga-power-policy.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        }
+      ]
+    },
+    {
+      "impl": "worktree",
+      "seconds": 56.4,
+      "overall": {
+        "n": 30,
+        "hit@1": 0.7,
+        "hit@5": 0.933,
+        "mrr@10": 0.802
+      },
+      "by_kind": {
+        "lexical": {
+          "n": 10,
+          "hit@1": 0.6,
+          "hit@5": 0.9,
+          "mrr@10": 0.708
+        },
+        "paraphrase": {
+          "n": 20,
+          "hit@1": 0.75,
+          "hit@5": 0.95,
+          "mrr@10": 0.849
+        }
+      },
+      "per_item": [
+        {
+          "id": "ATH-001",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md",
+            "sentinel/QFXK_WIRE_PROTOCOL_SPEC.md"
+          ]
+        },
+        {
+          "id": "ATH-002",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/yoga-power-policy.md",
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        },
+        {
+          "id": "ATH-003",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/port-inventory.md",
+            "sentinel/port-inventory.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+          ]
+        },
+        {
+          "id": "ATH-004",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "sentinel/SECURITY_REVIEW_2026-09-15.md",
+            "sentinel/quantum_flex_architecture.txt",
+            "sentinel/STRESS_TEST_2026-09-16.md"
+          ]
+        },
+        {
+          "id": "ATH-005",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+            "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md",
+            "sentinel/GHOSTNODE_PRIVILEGE_REVIEW_2026-09-16.md"
+          ]
+        },
+        {
+          "id": "ATH-006",
+          "kind": "lexical",
+          "rank": 2,
+          "top3": [
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md",
+            "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+            "sentinel/INDEPENDENT_ASSESSMENT_GUIDE.md"
+          ]
+        },
+        {
+          "id": "ATH-007",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md",
+            "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md",
+            "sentinel/P1-DATABASE-LEAST-PRIVILEGE-DESIGN.md"
+          ]
+        },
+        {
+          "id": "ATH-008",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md",
+            "sentinel/PQC_AGILITY_SUPERVISOR_WHITEPAPER.md"
+          ]
+        },
+        {
+          "id": "ATH-009",
+          "kind": "paraphrase",
+          "rank": 7,
+          "top3": [
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md",
+            "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+            "sentinel/FSTAR_TECHNICAL_BRIEFING.md"
+          ]
+        },
+        {
+          "id": "ATH-010",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+            "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+            "sentinel/QF_PROD_RESEAL_02_PROPOSAL.md"
+          ]
+        },
+        {
+          "id": "ATH-011",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/TECH_EO_INSURANCE_GUIDE.md",
+            "sentinel/TECH_EO_INSURANCE_GUIDE.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+          ]
+        },
+        {
+          "id": "ATH-012",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md",
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md",
+            "sentinel/QUANTUMFLEX_V3_5_PROVIDER_FABRIC.md"
+          ]
+        },
+        {
+          "id": "ATH-013",
+          "kind": "lexical",
+          "rank": 4,
+          "top3": [
+            "sentinel/GEMINI_MOBILE_HANDOFF.md",
+            "sentinel/OPERATING_CONSTITUTION.md",
+            "sentinel/OPERATING_CONSTITUTION.md"
+          ]
+        },
+        {
+          "id": "ATH-014",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md",
+            "sentinel/LOCAL_LLM_OPERATIONAL_HANDOFF_2026-11-03.md",
+            "sentinel/QF_M6_D_INDEPENDENT_ASSURANCE.md"
+          ]
+        },
+        {
+          "id": "ATH-015",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/MONETIZATION_ASSESSMENT_2026-10-20.md",
+            "sentinel/NIST_FIPS_PQC_GUIDELINES.md",
+            "sentinel/NIST_FIPS_PQC_GUIDELINES.md"
+          ]
+        },
+        {
+          "id": "ATH-016",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/HANDOFF_OCT23_SESSION.md",
+            "sentinel/TRUTH_LOG_MASTER.md"
+          ]
+        },
+        {
+          "id": "ATH-017",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md"
+          ]
+        },
+        {
+          "id": "ATH-018",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/06_computer_science.md",
+            "scientific_domains/06_computer_science.md",
+            "qf-correction-notice"
+          ]
+        },
+        {
+          "id": "ATH-019",
+          "kind": "paraphrase",
+          "rank": 2,
+          "top3": [
+            "scientific_domains/04_computational_science.md",
+            "scientific_domains/12_ai_llm_news.md",
+            "scientific_domains/10_neuroscience.md"
+          ]
+        },
+        {
+          "id": "ATH-020",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/19_aerospace_and_space_systems.md",
+            "scientific_domains/19_aerospace_and_space_systems.md",
+            "scientific_domains/19_aerospace_and_space_systems.md"
+          ]
+        },
+        {
+          "id": "ATH-021",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/21_international_space_maritime_law.md",
+            "scientific_domains/21_international_space_maritime_law.md",
+            "scientific_domains/21_international_space_maritime_law.md"
+          ]
+        },
+        {
+          "id": "ATH-022",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/25_environmental_climate_informatics.md",
+            "scientific_domains/25_environmental_climate_informatics.md",
+            "scientific_domains/25_environmental_climate_informatics.md"
+          ]
+        },
+        {
+          "id": "ATH-023",
+          "kind": "lexical",
+          "rank": 1,
+          "top3": [
+            "scientific_domains/02_quantum_information.md",
+            "scientific_domains/02_quantum_information.md",
+            "scientific_domains/01_physics.md"
+          ]
+        },
+        {
+          "id": "ATH-024",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md",
+            "sentinel/LEGAL_COMPLIANCE_AUDIT.md",
+            "sentinel/SYSTEM_BRIEFING_11_SLIDES.md"
+          ]
+        },
+        {
+          "id": "ATH-025",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md",
+            "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md",
+            "sentinel/QUANTUM_WEALTH_ELEVATION_STRATEGY.md"
+          ]
+        },
+        {
+          "id": "ATH-026",
+          "kind": "lexical",
+          "rank": null,
+          "top3": [
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/CRYPTOGRAPHIC_ASSURANCE_AUDIT_REPORT.md",
+            "sentinel/MLKEM_STRICT_MIGRATION.md"
+          ]
+        },
+        {
+          "id": "ATH-027",
+          "kind": "lexical",
+          "rank": 3,
+          "top3": [
+            "sentinel/QUANTUMFLEX_V3_3_RELIABILITY_SPECIFICATION.md",
+            "sentinel/QUANTUMFLEX_V3_3_RELIABILITY_SPECIFICATION.md",
+            "sentinel/QUANTUMFLEX_V3_4_TEST_ORACLE_SPECIFICATION.md"
+          ]
+        },
+        {
+          "id": "ATH-028",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+            "sentinel/QUANTUMFLEX_30_CUSTOMER_TARGET_LIST.md",
+            "sentinel/QUANTUMFLEX_30_PROSPECT_CRM_OUTREACH.md"
+          ]
+        },
+        {
+          "id": "ATH-029",
+          "kind": "paraphrase",
+          "rank": 1,
+          "top3": [
+            "qf-correction-notice",
+            "sentinel/REMEDIATION_REVIEW_2026-09-25.md",
+            "sentinel/QPU_ENTROPY_ALIGNMENT_REVIEW_2026-10-11.md"
+          ]
+        },
+        {
+          "id": "ATH-030",
+          "kind": "paraphrase",
+          "rank": 3,
+          "top3": [
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/TRUTH_LOG_MASTER.md",
+            "sentinel/yoga-power-policy.md"
+          ]
+        }
+      ]
+    }
+  ]
+}
