@@ -2,10 +2,10 @@
 
 **Project:** QuantumFlex / Mycelium
 **Generated:** 2026-10-08 (branch `wip-2026-09-30` @ `06c0829`)
-**Updated:** 2026-11-23 (branch `feat/qf-autopilot-ops-ipc-honesty` @ `15c49c2`, dirty working tree; 206 commits since the 2026-10-15 update)
+**Updated:** 2026-11-24 (branch `feat/qf-autopilot-ops-ipc-honesty` @ `4828d0c`, 53 commits since the 2026-11-23 update; prior update `15c49c2`)
 **Stack:** Python 3.14 control plane / OPA Rego (+ Wasm) policy / C++20 engine (CMake, libpqxx, SQLite, OpenSSL 3.5) / Rust + Go admission & telemetry crates / Kafka (SASL_SSL) / Android (Kotlin + Rust core) / PostgreSQL in podman
 
-The agent read this from the working tree on 2026-11-23. CLAUDE.md is the authoritative runtime record (nodes, units, seal and restart order). This map says where code goes and what to watch. Where the two disagree on runtime facts, trust CLAUDE.md.
+The agent read this from the working tree on 2026-11-24. CLAUDE.md is the authoritative runtime record (nodes, units, seal and restart order). This map says where code goes and what to watch. Where the two disagree on runtime facts, trust CLAUDE.md.
 
 ---
 
@@ -34,13 +34,15 @@ Four planes. Keep them separate when you reason about a change.
 **1. Admission (Python measures, policy decides).**
 `sentinel/invariant_gate.py` `check_*()` → `query_opa_invariant()` (Wasm first, then HTTP `OPA_INVARIANT_URL`, then DENY) → `sentinel/policies/reserve_invariant.rego` (`package quantumflex.invariant`) → `log_invariant_audit()` → `invariant_audit_ledger`. A composite ADMIT requires solvency, anchor, PCR15 and attestation to all be `allow`.
 
-**2. Telemetry → evidence (Phase 2, partly NOT DEPLOYED).**
-`scripts/qf_kafka_telemetry_forwarder.py` (Yoga, signed pulses, spools to `telemetry_spool.jsonl`) → Kafka on g6pro `:9094` → `api_node/kafka_consumer.py` (verifies, stores, replay-safe). Next it goes to `src/ledger_bridge.py` `LedgerBridge`, which has an outbox and records anchors to `ledger_anchors`. That runs only when `QF_LEDGER_BRIDGE=1`, and it is **off**. From the bridge, `src/engine_ipc.py` sends `TELEMETRY|` frames over mTLS `:9444` to the C++ engine. In the engine, `LocalNode::append_evidence` → `EvidenceEngine` → `EvidenceJournal` (`src/core/evidence_journal.cpp`). The journal is durable and hash-chained, and `JournalCorruption` refuses boot. The journal and the harvester-key-at-boot change (`2f20882`) are built but **not signed into `release/PROVENANCE_MANIFEST.json`**. The live engine still has no durable evidence. See `docs/` handoff `15c49c2`.
+**2. Telemetry → evidence (live).**
+`scripts/qf_kafka_telemetry_forwarder.py` (Yoga; Ed25519-signed envelopes `{v,key_id,event_id,signed,sig}` via `src/telemetry_signing.py`; **idempotent producer**, kafka-python 3.0.13, request timeout 10 s; spools to `telemetry_spool.jsonl`) → Kafka on g6pro `:9094` (SASL_SSL/SCRAM) → `api_node/kafka_consumer.py`. The consumer verifies against the pinned key, stores to `telemetry_log` (append-only, `event_id` UNIQUE), **seeks back and retries a failed pulse** rather than committing past it, and survives `CommitFailedError` (30 s session). KEM is read from the producer's real fields (`configured_kem`, `runtime_kem`, `runtime_kem_verified`) and labelled "(configured, runtime unverified)" unless verified. Then `src/ledger_bridge.py` (`QF_LEDGER_BRIDGE=1`, drop-in `70-ledger-bridge.conf`, **on**) → `src/engine_ipc.py` `TELEMETRY|` over mTLS `:9444` → `LocalNode::append_evidence` → `EvidenceJournal` (durable, hash-chained, `JournalCorruption` refuses boot) → root recorded in `ledger_anchors`. Historical 'KEM NULL' rows are corrected beside the log, never in it: `telemetry_kem_annotations` + view `telemetry_log_kem_annotated` (migration 009). Open design: `docs/design/SIGNED_ENVELOPE_PERSISTENCE.md`.
 
 **3. Engine (C++).** `src/main.cpp` → `LocalNode` (`src/core/local_node.cpp`). It boots ACTIVE when `ledger.dat` exists and UNINITIALIZED when it does not. The object graph is described in CLAUDE.md. The IPC honesty fix (`b670dda`, re-signed `87a333a`) makes `STATUS` return `ACK|ACTIVE|<state root>` or `ERR|NODE_<STATE>`.
 
 **4. Provenance / seal (the real lock).**
 `scripts/generate_provenance_manifest.py` → `release/PROVENANCE_MANIFEST.{json,sig}` (Ed25519 A5 key, Vault Transit backend) → checked at engine start by the libexec judge `~/.local/libexec/quantumflex/verify-provenance`. `scripts/verify_provenance_manifest.py` only points at that judge. The QF-PRODUCTION-01 seal is verified with `scripts/qf_production_01_ceremony.py --verify-seal`. Evidence receipts are handled by `scripts/qf_verify_receipt.py` (Ed25519 detached signatures; it runs its own test pass).
+
+**5. AI lab (`ai_training/`).** Measures before it promotes. `evaluation/athena_retrieval/eval_retrieval_v2.py` scores any version of `AthenaVectorStore.similarity_search` (`HEAD`, `WORKTREE`, a rev or a file) on a frozen read-only snapshot (`~/qf-private/athena-eval-snapshots/`) against `eval_set_v2.jsonl` (156 questions, draft pending owner review). `eval_grounding.py` makes a local model refuse or quote, and verifies the quote against the retrieved passages. `training_pipeline/`: `privacy_scrubber` → `dataset_registry` (train/eval isolation incl. near-duplicates) → `approval_gate` (explicit ids, interactive TTY only, hash-chained ledger) → `promotion_gate` (required safety metrics fail closed). Reports in `model_reports/`. Rejected work is parked in `experiments/` (retrieval v2).
 
 Side planes, each with its own entry point:
 - **Crypto agility:** `pqc-immune-daemon/immune_daemon.py` + `membrane_health.rego` → rewrites `mcp_layer/crypto_provider.conf`.
@@ -49,7 +51,9 @@ Side planes, each with its own entry point:
 - **Operator HUD / bot:** `mcp_layer/qf_bot/` (`bot_server.py` on `:9001`: beacon, device auth, mobile bundle, `ui/`).
 - **Settlement (sandbox only):** `api_node/circle_usdc_settlement.py`, `circle_sandbox_transport.py`, `settlement_recovery.py` (ARC-TESTNET). Stripe ingress is `api_node/stripe_live_webhook.py` (`:8443`).
 - **Audit autopilot:** `scripts/qf_audit_goal_engine.py`, `qf_audit_autopilot.py`, `tools/qf_audit.py`. Sandbox via `scripts/run_audit_sandbox.sh` / `Containerfile.audit`. Targets in gitignored `audit_targets/`.
-- **Ops alerting:** `scripts/qf_network_sentinel.py` and the Telegram alert router.
+- **Ops alerting:** `scripts/qf_network_sentinel.py` and the Telegram alert router (`~/.local/libexec/quantumflex/qf_telegram_alert_router.py`, outside the repo).
+- **Backup:** `scripts/qf_mcp_layer_backup.sh` (gitignored `mcp_layer/` → `~/qf-private/mcp_layer-snapshots/` + g6pro, checksum + restore test; timer `qf-mcp-layer-backup.timer` 02:30).
+- **Guards:** `scripts/check_credential_claims.py` (pre-commit; blocks professional-credential claims); `tests/test_household_network_boundary.py` (no capture/scanning tools).
 
 Key files:
 - `sentinel/invariant_gate.py`: composite admission.
@@ -65,6 +69,7 @@ Key files:
     quantumflex/                     C++ crypto + QFXK wire package, own tests and governance/
     sentinel/                        IDS, invariant gate, policies/ (Rego + Wasm), learning/, intelligence/
     pqc-immune-daemon/               crypto-agility loop + its own Rego copy and tests
+    ai_training/                     AI lab: evaluation/, training_pipeline/, experiments/, model_reports/
     mcp_layer/                       swarm, Athena API, mesh, providers/, qf_bot/, security/, escrow/
     api_node/                        FastAPI gateway, Kafka consumer, settlement, Stripe webhook
     amara/                           dashboard (:8000)
@@ -91,7 +96,9 @@ Key files:
 - New crypto/wire primitive: `quantumflex/src/{crypto,wire}/` + `quantumflex/tests/`. Never put one in `src/core/`.
 - New engine IPC verb: `src/core/ipc_server.cpp` / `local_node.cpp`, plus the Python side in `src/engine_ipc.py`. Non-ACTIVE states must refuse mutations.
 - Kafka change: producer `scripts/qf_kafka_telemetry_forwarder.py`, consumer `api_node/kafka_consumer.py`, auth in `src/kafka_security.py`, broker/ACL in `scripts/kafka/`. Keep SASL_SSL only.
-- SQL migration: `scripts/sql/NNN_<name>.sql`, next number `009`.
+- SQL migration: `scripts/sql/NNN_<name>.sql`, next number `010`. Before it runs: pg_dump to `~/qf-private/db-backups/`, rehearse on a restore **with owners** (not `--no-owner`), single transaction. Corrections to append-only tables go in a new append-only table + view (009 pattern), never UPDATE.
+- Backfill/repair script: dry run by default, `--apply` to write; refuse to write after an incomplete source scan (see `scripts/qf_backfill_kem_annotations.py`).
+- AI lab: eval sets `ai_training/evaluation/<task>/eval_set_vN.jsonl`; scorers beside them; reports `ai_training/model_reports/<task>_<date>.json`; tests `tests/test_ai_training_pipeline.py` / `tests/test_athena_eval_harness.py`. Never name a script `run_*.py` or `run_*.sh` (gitignored).
 - Operator script: `scripts/<verb>_<noun>.{sh,py}` or `scripts/qf_<noun>.py`.
 - Custody/recovery: `tools/qf_*.py` / `tools/qf_*.cpp`, tested with synthetic secrets only. Never print, argv-pass or write secret bytes.
 - Evidence and audit reports: `docs/evidence/` or `docs/assurance/`. Anything about third-party vulnerabilities stays uncommitted until disclosed (see Concerns).
@@ -118,34 +125,28 @@ Key files:
 **Patterns in use:**
 - Policy decides, Python measures.
 - New capability ships **off by default** behind an env flag (`QF_LEDGER_BRIDGE=1`) with "NOT DEPLOYED" in the commit subject until signed and enabled.
+- Evaluate, then gate: search/model changes are scored on the frozen snapshot and pass `promotion_gate.py` before they ship; rejected changes are parked in `ai_training/experiments/`, not deleted.
 - Changes to provenance-covered artifacts need a re-sign (`release(a5): …`) before restart, or the engine gate refuses to start.
 - Commit messages: `type(scope): summary` — `feat(kafka):`, `fix(engine-ipc):`, `release(a5):`, `chore(systemd-backup):`, `docs(handoff):`.
 
 ## Concerns
 
-Checked 2026-11-23 against the working tree.
+Checked 2026-11-24 against the working tree (clean except the untracked simulator).
 
-**Resolved later on 2026-11-23** (commits `0dfca0a`..`3c2b694`): durable evidence is live (journal +
-ledger bridge, restart-tested); the env-flag attestation path is removed; the CLI no longer claims an
-audit commit that failed; Wasm evaluator failures are logged in the gate and the immune daemon; the
-Ghost sink defaults to loopback; the shebang is fixed; the Go admission tests pass; the adversarial IPC
-fixtures use the empty-ledger root; the Kafka consumer retries a briefly unreachable broker. Items
-below marked as such are kept for history.
-
-
-- **Engine evidence is not durable live.** The journal (`44da21f`) and the harvester-key change (`2f20882`) are unsigned and undeployed, so restarts still erase the ledger. Sign and deploy them before enabling `QF_LEDGER_BRIDGE`. Handoff: `15c49c2`.
-- **Attestation can be asserted by an env var.** `sentinel/invariant_gate.py:262-270` `check_tpm_attestation()` returns `quote_verified: True` when `QF_TPM_ATTESTATION_VERIFIED=1`, `QF_HARDWARE_ATTESTATION=VERIFIED` or `PIXEL_OPERATOR_KEY_ATTESTED=1`. No quote is checked on that path. This breaks "never derive verified from a flag". Fix: bind it to a verified quote or receipt (`src/hardware_attestation_verifier.py`), not to env.
-- **Uncommitted manifest re-sign in the tree.** `release/PROVENANCE_MANIFEST.{json,sig}` are modified. Confirm which build they admit before any engine restart. If the gate fails, the engine will not come back.
-- **The repo has a public remote.** The untracked `docs/evidence/audits/USDT0_*` and other audit dossiers must stay out of commits until disclosed. Stage files by name only, never with `git add -A`.
-- **Audit failure still misreported.** `sentinel/invariant_gate.py:489` prints "Committed to PostgreSQL" unconditionally.
-- **Swallowed exceptions grew.** ~115 `except …: pass` sites in `sentinel/ mcp_layer/ amara/ api_node/ pqc-immune-daemon/ tools/ scripts/`, up from ~40 on 2026-10-15.
-- **`src/` mixes C++ and Python.** 34 Python modules sit beside `src/core/` and include financial and revenue engines unrelated to the evidence plane. Do not add C++ outside `src/core/`. Mark financial modules as sandbox or simulation in their docstrings.
-- **Ghost sink address.** `quantumflex-admission/gatekeeper.go:16` still hardcodes `http://10.88.0.50:19443`. CLAUDE.md says loopback `:19443`.
-- **Wasm/Rego drift risk.** Only `tests/test_wasm_parity.py` checks it.
-- **Malformed header.** `sentinel/policies/wasm_gatekeeper.py` line 1 `import threading` still sits above the shebang.
-- **Repo-root clutter.** Empty `Local`, `Shamir`, `mTLS`; root-level `.db` files (`commercial_ledger.db`, `revenue_mission_500k.db`, `stripe_live_webhook.db`, …); Windows `.ps1` launchers; many committed `logs/` benchmark runs. Remove only by operator order.
+- **Sealed files.** 23 artifacts in QF-PRODUCTION-01 (root `6282910975d5bc22…`) and 15 in the provenance manifest, including `sentinel/policies/gatekeeper_attestation.rego` and `mcp_layer/qf_bot/bot_server.py`. Check the list before editing; a change blocks engine boot until the owner reseals.
+- **Athena refusal is weak.** Similarity cutoffs cannot separate unanswerable questions (0.35 at best). The grounding check refuses 20/20 but falsely refuses 25%, and its unanswerable set is mostly off-topic. Retrieval v2's 2.2x correction boost trusts caller-set metadata; it must key on an owner-approved registry before it returns.
+- **Eval sets unreviewed.** `eval_set_v1/v2.jsonl` are drafts written by agents. Scores are provisional.
+- **Simulator overclaims.** `docs/quantumflex_triage_simulator.html` (untracked) shows hard-coded latencies as measured, including an uninstalled model. Keep it out of git until measured.
+- **Memory alert noise.** The Telegram router warns every 5 min when `/swapfile` holds > 64 MiB, even with RAM free. The threshold lives in libexec (owner's).
+- **The repo has remotes.** Origin is private; `mycelium-public` is published by cherry-pick only. Third-party vulnerability material (Cantina, USDT0) stays uncommitted. Stage files by name, never `git add -A`.
+- **Swallowed exceptions.** ~110 multi-line `except …: pass` sites across the Python components (115 on 2026-11-23).
+- **`src/` mixes C++ and Python.** Python domain modules (including financial and revenue engines) sit beside `src/core/`. Do not add C++ outside `src/core/`.
+- **Wasm/Rego drift risk.** Only `tests/test_wasm_parity.py` checks it. Run `scripts/mutation_ratchet.py` after Rego edits.
+- **Repo-root clutter.** Empty `Local`, `Shamir`, `mTLS`; root `.db` files; Windows `.ps1` launchers; committed `logs/`. Remove only by operator order.
 - **Unsafe tool.** `tools/rotate_credentials.py` writes Windows paths into `.env`. Use `tools/rotate_credentials_linux.py` or nothing.
-- **Unregistered pytest mark.** `@pytest.mark.network` (`tests/test_solana_network_observer.py:59`) is not declared in `pytest.ini`.
+- **97 extra git worktrees** (98 including main), many dirty or unmerged. Review each before removing.
+- **Telemetry signing key** is a file, not hardware-backed; no revocation list.
 - **Hardcoded node ID.** `include/quantum-flex/replication_layer.hpp` (TODO).
 
-Resolved since 2026-10-15: `EMBED_MODEL` now `nomic-embed-text:latest`; `ledger.dat` is 0600; `.env.bak-rotate-*` gone from the repo root; recovery/Shamir path retired (`923674e`, `archive/legacy_ceremony/`); IPC `STATUS` honesty fixed and re-signed (`b670dda`, `87a333a`); Kafka plaintext and Funnel retired (`b131226`); the stale unit list was replaced by CLAUDE.md's 2026-11-21 record.
+Resolved since 2026-11-23: durable evidence live (journal + ledger bridge on); env-flag attestation removed; audit "Committed" print now conditional on `audit_committed`; `wasm_gatekeeper.py` shebang fixed; `pytest.ini` registers `network`; Go Ghost sink no longer hardcodes `10.88.0.50`; release manifest committed and clean; Kafka consumer data loss (skip on failure) and producer retry duplicates fixed.
+Resolved since 2026-10-15: `EMBED_MODEL` now `nomic-embed-text:latest`; `ledger.dat` is 0600; recovery/Shamir path retired (`923674e`); IPC `STATUS` honesty; Kafka plaintext and Funnel retired (`b131226`).
