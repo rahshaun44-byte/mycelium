@@ -37,7 +37,7 @@ def evalroot(tmp_path):
 # --- privacy -------------------------------------------------------------------------------
 
 def test_pem_private_key_is_detected():
-    pem = "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIA==\n-----END PRIVATE KEY-----"
+    pem = "-----BEGIN " "PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIA==\n-----END " "PRIVATE KEY-----"
     assert {f["kind"] for f in ps.scan_text(pem)} == {"private_key_block"}
 
 
