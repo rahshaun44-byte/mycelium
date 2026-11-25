@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("athena_eval", ROOT / "ai_training/evaluation/athena_retrieval/run_eval.py")
+spec = importlib.util.spec_from_file_location("athena_eval", ROOT / "ai_training/evaluation/athena_retrieval/eval_retrieval.py")
 ev = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ev)
 

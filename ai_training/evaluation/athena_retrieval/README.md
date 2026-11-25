@@ -8,12 +8,12 @@ from here.**
   (shares words with the passage) and `paraphrase` (different words, same meaning).
   **Status: draft.** Written by Claude from passages it read. It needs owner review: check that
   each expected source is the best answer and that no other document answers it equally well.
-- `run_eval.py`: scores any version of `AthenaVectorStore.similarity_search` on a **frozen
+- `eval_retrieval.py`: scores any version of `AthenaVectorStore.similarity_search` on a **frozen
   snapshot** of the store (`~/qf-private/athena-eval-snapshots/`, read-only copy via the SQLite
   backup API). It never touches the live database.
 
 ```bash
-./venv/bin/python3 ai_training/evaluation/athena_retrieval/run_eval.py --snapshot --impl HEAD --impl WORKTREE
+./venv/bin/python3 ai_training/evaluation/athena_retrieval/eval_retrieval.py --snapshot --impl HEAD --impl WORKTREE
 ```
 
 ## Baseline (2026-11-24, snapshot athena_vectors-20261125T002610Z.db, 13,252 chunks)
