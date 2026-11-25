@@ -1,0 +1,13 @@
+[Unit]
+Description=QuantumFlex alert watch (Telegram coverage beyond qf-telegram-alert-router)
+After=network-online.target qf-telegram-alert-router.service
+
+[Service]
+Type=simple
+ExecStart=%h/mycelium/venv/bin/python3 -u %h/mycelium/scripts/qf_alert_watch.py
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

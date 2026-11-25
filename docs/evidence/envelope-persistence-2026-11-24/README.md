@@ -28,7 +28,14 @@ Design: `docs/design/SIGNED_ENVELOPE_PERSISTENCE.md`. Migration: `scripts/sql/01
 re-verified (2 bad signatures skipped), 7,298 inserted as `kafka_backfill`, 0 conflicts.
 Cross-check with migration 009: every row 009 proved by a signed envelope now has its envelope stored.
 
-## Not done (next)
+## Repair job (G1/G4), built and used the same night
 
-- Repair job (`scripts/qf_anchor_repair.py`, design G1/G4): never needed so far (0 unanchored rows in 24 h).
-- Engine `PROOF|<event_id>` verb to close G4 properly.
+`scripts/qf_anchor_repair.py`: a consumer-stored envelope with no anchor after 10 minutes is a gap.
+Its first live use: pulse `2692fb99…` had been stored at 02:41:19 UTC, when a consumer restart
+killed the process between the insert and the ledger hand-off (the G1 window the design
+predicted). Re-verified and re-submitted: `anchored`, root `fd3830465aa8f2a4…`, 0 gaps left.
+The 1,068 backfilled envelopes that predate the first anchor (2026-11-23 15:03 UTC) are history,
+not gaps, and are deliberately not anchored late. `qf-alert-watch` sends a Telegram alert for any gap.
+
+Still open by design: an engine `PROOF|<event_id>` verb would let a `duplicate` result recover the
+real root (G4). Until then a duplicate is reported, never filled with an invented root.
