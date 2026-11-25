@@ -60,16 +60,19 @@ def test_apply_reviews_actions(sample_v3_items):
             "id": "ATH-TEST-001",
             "verdict": "approve",
             "note": "Looks solid",
+            "reviewer": "owner",
         },
         "ATH-TEST-002": {
             "id": "ATH-TEST-002",
             "verdict": "flag",
             "note": "Too obvious, refine near miss",
+            "reviewer": "owner",
         },
         "ATH-TEST-003": {
             "id": "ATH-TEST-003",
             "verdict": "rewrite",
             "note": "Update expected sources",
+            "reviewer": "owner",
             "edited_fields": {
                 "question": "What is the maximum transcript cap?",
                 "expected_sources": ["sentinel/config.md", "sentinel/limits.md"],
@@ -108,6 +111,7 @@ def test_apply_reviews_wrong_behavior(sample_v3_items):
         "ATH-TEST-001": {
             "id": "ATH-TEST-001",
             "verdict": "wrong_behavior",
+            "reviewer": "owner",
             "note": "This should actually be refused",
             "edited_fields": {"expected_behavior": "refuse"},
         }
@@ -121,6 +125,37 @@ def test_apply_reviews_wrong_behavior(sample_v3_items):
     it1 = next(it for it in v4_items if it["id"] == "ATH-TEST-001")
     assert it1["expected_behavior"] == "refuse"
     assert "owner corrected behavior to refuse" in it1["label_change"]
+
+
+def test_apply_reviews_unattributed_verdicts_are_not_owner_reviewed(sample_v3_items):
+    """A verdict without reviewer == "owner" must never be labelled as the owner's."""
+    verdicts = {
+        "ATH-TEST-001": {"id": "ATH-TEST-001", "verdict": "approve", "note": "machine check"},
+        "ATH-TEST-002": {"id": "ATH-TEST-002", "verdict": "flag", "note": "broad", "reviewer": "agent"},
+        "ATH-TEST-003": {"id": "ATH-TEST-003", "verdict": "approve", "reviewer": "unattributed"},
+    }
+    v4_items, stats = apply_reviews(sample_v3_items, verdicts, review_date="2026-11-25")
+    by_id = {it["id"]: it for it in v4_items}
+    for it in v4_items:
+        assert not it["review_status"].startswith("owner-reviewed")
+        assert "flagged-owner" not in it["review_status"]
+        assert "owner_flag_note" not in it
+    assert by_id["ATH-TEST-001"]["review_status"] == "agent-audited-2026-11-25"
+    assert by_id["ATH-TEST-002"]["review_status"] == "agent-flagged-2026-11-25"
+    assert by_id["ATH-TEST-002"]["agent_flag_note"] == "broad"
+    assert by_id["ATH-TEST-003"]["review_status"] == "agent-audited-2026-11-25"
+    assert stats["owner_reviewed"] == 0
+    assert stats["approved"] == 2
+
+
+def test_review_data_manager_records_reviewer(tmp_path):
+    v3_file = tmp_path / "eval_v3.jsonl"
+    v3_file.write_text(json.dumps({"id": "ATH-001", "question": "Q1", "expected_behavior": "answer",
+                                   "expected_sources": ["doc1.md"], "split": "test", "kind": "lexical"}) + "\n")
+    mgr = ReviewDataManager(eval_set_file=v3_file, review_file=tmp_path / "r.jsonl")
+    assert mgr.record_verdict("ATH-001", "approve")["reviewer"] == "unattributed"
+    owner_mgr = ReviewDataManager(eval_set_file=v3_file, review_file=tmp_path / "r2.jsonl", reviewer="owner")
+    assert owner_mgr.record_verdict("ATH-001", "approve")["reviewer"] == "owner"
 
 
 def test_review_data_manager_persistence(tmp_path):

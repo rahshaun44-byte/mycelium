@@ -6,6 +6,10 @@ Takes `eval_set_v3.jsonl` and owner verdicts from `eval_set_v3.owner_review.json
 and generates `eval_set_v4.jsonl` with updated review statuses and edits.
 Preserves `eval_set_v3.jsonl` untouched for historical reproducibility.
 
+A verdict is labelled as the owner's only when its entry says reviewer == "owner" (the review
+server writes that only when started with --reviewer owner). Every other verdict, including
+entries with no reviewer field, is labelled agent-audited / agent-flagged.
+
 Usage:
   python3 apply_review.py [--v3 PATH] [--review PATH] [--out PATH] [--date YYYY-MM-DD]
 """
@@ -59,6 +63,7 @@ def apply_reviews(
         "rewritten": 0,
         "wrong_behavior": 0,
         "unreviewed": 0,
+        "owner_reviewed": 0,
     }
 
     for item in v3_items:
@@ -74,19 +79,24 @@ def apply_reviews(
         action = verdict_entry.get("verdict")
         note = verdict_entry.get("note", "").strip()
         edited = verdict_entry.get("edited_fields", {})
+        by_owner = verdict_entry.get("reviewer") == "owner"
+        who = "owner" if by_owner else "agent"
+        reviewed_status = f"owner-reviewed-{review_date}" if by_owner else f"agent-audited-{review_date}"
+        if by_owner and action in ("approve", "flag", "rewrite", "wrong_behavior"):
+            stats["owner_reviewed"] += 1
 
         if action == "approve":
-            v4_item["review_status"] = f"owner-reviewed-{review_date}"
+            v4_item["review_status"] = reviewed_status
             stats["approved"] += 1
 
         elif action == "flag":
-            v4_item["review_status"] = f"flagged-owner-{review_date}"
+            v4_item["review_status"] = f"flagged-owner-{review_date}" if by_owner else f"agent-flagged-{review_date}"
             if note:
-                v4_item["owner_flag_note"] = note
+                v4_item[f"{who}_flag_note"] = note
             stats["flagged"] += 1
 
         elif action == "rewrite":
-            v4_item["review_status"] = f"owner-reviewed-{review_date}"
+            v4_item["review_status"] = reviewed_status
             changes = []
             if "question" in edited and edited["question"].strip():
                 v4_item["question"] = edited["question"].strip()
@@ -98,20 +108,20 @@ def apply_reviews(
                 v4_item["kind"] = edited["kind"]
                 changes.append("kind updated")
 
-            change_desc = f"{review_date}: owner rewrite ({', '.join(changes)})"
+            change_desc = f"{review_date}: {who} rewrite ({', '.join(changes)})"
             if note:
                 change_desc += f" - {note}"
             v4_item["label_change"] = change_desc
             stats["rewritten"] += 1
 
         elif action == "wrong_behavior":
-            v4_item["review_status"] = f"owner-reviewed-{review_date}"
+            v4_item["review_status"] = reviewed_status
             new_behavior = edited.get("expected_behavior")
             if not new_behavior:
                 curr = v4_item.get("expected_behavior", "answer")
                 new_behavior = "refuse" if curr == "answer" else "answer"
             v4_item["expected_behavior"] = new_behavior
-            change_desc = f"{review_date}: owner corrected behavior to {new_behavior}"
+            change_desc = f"{review_date}: {who} corrected behavior to {new_behavior}"
             if note:
                 change_desc += f" - {note}"
             v4_item["label_change"] = change_desc
@@ -146,13 +156,14 @@ def main() -> int:
         for it in v4_items:
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
 
-    print(f"Applied owner review verdicts to {args.out}:")
+    print(f"Applied review verdicts to {args.out}:")
     print(f"  Total items:      {stats['total']}")
     print(f"  Approved:         {stats['approved']}")
     print(f"  Rewritten:        {stats['rewritten']}")
     print(f"  Wrong behavior:   {stats['wrong_behavior']}")
     print(f"  Flagged:          {stats['flagged']}")
     print(f"  Unreviewed:       {stats['unreviewed']}")
+    print(f"  By owner:         {stats['owner_reviewed']} (the rest are agent verdicts)")
 
     return 0
 

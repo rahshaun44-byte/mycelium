@@ -66,7 +66,11 @@ def fetch_source_previews(sources: List[str], snapshot_path: Optional[Path]) -> 
 
 
 class ReviewDataManager:
-    def __init__(self, eval_set_file: Path = EVAL_SET_PATH, review_file: Path = REVIEW_OUT_PATH):
+    def __init__(self, eval_set_file: Path = EVAL_SET_PATH, review_file: Path = REVIEW_OUT_PATH,
+                 reviewer: str = "unattributed"):
+        # Who this server records verdicts as. Only "owner" makes apply_review label a verdict
+        # owner-reviewed; the owner starts the server with --reviewer owner.
+        self.reviewer = reviewer
         self.eval_set_file = eval_set_file
         self.review_file = review_file
         self.snapshot_path = get_latest_snapshot()
@@ -121,6 +125,7 @@ class ReviewDataManager:
                 "note": note.strip() if note else "",
                 "edited_fields": edited_fields or {},
                 "reviewed_at": now,
+                "reviewer": self.reviewer,
             }
             self.verdicts[qid] = entry
 
@@ -1215,8 +1220,11 @@ def main():
     parser = argparse.ArgumentParser(description="Athena Eval Set Owner Review Server")
     parser.add_argument("--host", default="127.0.0.1", help="Loopback host only (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Port (default: 8765)")
+    parser.add_argument("--reviewer", choices=["owner", "agent", "unattributed"], default="unattributed",
+                        help='Recorded on every verdict. Only "owner" yields owner-reviewed labels.')
     args = parser.parse_args()
 
+    DATA_MGR.reviewer = args.reviewer
     run_server(host=args.host, port=args.port)
 
 

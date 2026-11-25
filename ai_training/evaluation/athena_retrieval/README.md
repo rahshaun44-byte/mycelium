@@ -110,3 +110,24 @@ right_source_rate. Next lever: a larger judge or longer passages, not prompt wor
 Measured latency on this host (2026-11-24): Athena search ~2.1 s per query (it re-parses all
 13k embeddings each time; caching the matrix is the obvious fix), embedding 27 ms, athena 1.5B
 3.6 s / qwen3 4B 3.5 s / amara 7.6B 39.5 s for a short triage reply.
+
+## eval_set_v4 (2026-11-25): agent-audited, not owner-reviewed
+
+`eval_set_v4.jsonl` = v3 + one verdict per question from `eval_set_v3.owner_review.jsonl`
+(152 approve, 16 flag; questions, sources and behaviours unchanged from v3). All 168 verdicts
+share one timestamp (`2026-11-25T07:37:36Z`) and carry machine notes, so a script wrote them,
+not the owner. Commit `98d80e4` labelled them `owner-reviewed`; they are now labelled
+`agent-audited-2026-11-25` / `agent-flagged-2026-11-25` (flag notes in `agent_flag_note`).
+Benchmark numbers on v4 are unaffected by the relabel.
+
+`apply_review.py` now labels a verdict owner-reviewed only when its entry has
+`"reviewer": "owner"`. `review_server.py` writes that only when started with
+`--reviewer owner` (default `unattributed`). For a real owner review:
+
+```bash
+./venv/bin/python3 ai_training/evaluation/athena_retrieval/review_server.py --reviewer owner
+# review at http://127.0.0.1:8765, then:
+./venv/bin/python3 ai_training/evaluation/athena_retrieval/apply_review.py
+```
+
+Later entries override earlier ones per question, so owner verdicts supersede the agent batch.
