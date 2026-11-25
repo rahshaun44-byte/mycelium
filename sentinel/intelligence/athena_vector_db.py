@@ -23,6 +23,7 @@ from typing import List, Dict, Any, Tuple, Optional
 # Thread-safe in-memory cache for neural_chunks embeddings & records
 _CACHE_LOCK = threading.Lock()
 _EMBEDDING_CACHE: Dict[str, Dict[str, Any]] = {}
+_CACHE_STATS: Dict[str, int] = {"full": 0, "incremental": 0}  # reload counters (tests, latency work)
 
 # Safe console rendering for Windows
 if sys.platform == "win32":
@@ -360,7 +361,7 @@ class AthenaVectorStore:
                     "INSERT INTO neural_chunks_fts (rowid, content, source) VALUES (?, ?, ?)",
                     (chunk_id, content, source)
                 )
-            self.invalidate_cache()
+            # No invalidate_cache(): _get_cache() sees the append and extends incrementally.
             return True
         finally:
             conn.close()
@@ -392,9 +393,36 @@ class AthenaVectorStore:
         finally:
             conn.close()
 
+    @staticmethod
+    def _parse_rows(rows):
+        records, embs = [], []
+        for r_id, source, content, meta_raw, emb_raw in rows:
+            try:
+                meta = json.loads(meta_raw) if meta_raw else {}
+                doc_role = meta.get("access_role", "sovereign_internal")
+                emb = json.loads(emb_raw)
+                records.append((r_id, source, content, meta, doc_role))
+                embs.append(emb)
+            except Exception:
+                continue  # a malformed row is left out of search, as before
+        return records, embs
+
+    @staticmethod
+    def _to_matrix(embs):
+        try:
+            import numpy as np
+            return np.array(embs, dtype=np.float32) if embs else np.zeros((0, 768), dtype=np.float32)
+        except ImportError:
+            return None
+
     def _get_cache(self) -> Dict[str, Any]:
         """Returns in-memory cache of neural_chunks embeddings & records.
-        Automatically checks version (COUNT, MAX(id), SUM(id)) and reloads if stale."""
+
+        Version = (COUNT, MAX(id), SUM(id)). When the store has only grown (rows appended past the
+        cached MAX(id), none removed), only the new rows are parsed and appended. Any other change
+        (a delete, a clear) triggers a full reload. Appends are the common case: every ingested
+        telemetry pulse adds rows, and a full reload took 22-26 s inside athena-node.
+        """
         canonical = str(Path(self.db_path).resolve())
         conn = sqlite3.connect(self.db_path)
         try:
@@ -409,41 +437,54 @@ class AthenaVectorStore:
             if cached is not None and cached.get("version") == current_version:
                 return cached
 
-        # Reload cache from SQLite
+        if cached is not None and cached.get("matrix") is not None:
+            old_count, old_max, old_sum = cached["version"]
+            new_count, new_max, new_sum = current_version
+            if new_count > old_count and new_max > old_max:
+                conn = sqlite3.connect(self.db_path)
+                try:
+                    rows = conn.execute(
+                        "SELECT id, source, content, metadata, embedding FROM neural_chunks "
+                        "WHERE id > ? AND id <= ? ORDER BY id", (old_max, new_max)).fetchall()
+                finally:
+                    conn.close()
+                # Pure append only if every old row is still there: counts and id sums must add up.
+                if old_count + len(rows) == new_count and old_sum + sum(r[0] for r in rows) == new_sum:
+                    import numpy as np
+                    records, embs = self._parse_rows(rows)
+                    add = self._to_matrix(embs)
+                    new_cached = {
+                        "version": current_version,
+                        "records": cached["records"] + records,
+                        "matrix": np.vstack([cached["matrix"], add]) if len(records) else cached["matrix"],
+                        "raw_embs": [],
+                    }
+                    with _CACHE_LOCK:
+                        _EMBEDDING_CACHE[canonical] = new_cached
+                        _CACHE_STATS["incremental"] += 1
+                    return new_cached
+
+        # Full reload from SQLite
         conn = sqlite3.connect(self.db_path)
         try:
             cur = conn.cursor()
-            cur.execute("SELECT id, source, content, metadata, embedding FROM neural_chunks")
+            cur.execute("SELECT id, source, content, metadata, embedding FROM neural_chunks ORDER BY id")
             rows = cur.fetchall()
         finally:
             conn.close()
 
-        records = []
-        embs = []
-        for r_id, source, content, meta_raw, emb_raw in rows:
-            try:
-                meta = json.loads(meta_raw) if meta_raw else {}
-                doc_role = meta.get("access_role", "sovereign_internal")
-                emb = json.loads(emb_raw)
-                records.append((r_id, source, content, meta, doc_role))
-                embs.append(emb)
-            except Exception:
-                continue
-
-        try:
-            import numpy as np
-            matrix = np.array(embs, dtype=np.float32) if embs else np.zeros((0, 768), dtype=np.float32)
-        except ImportError:
-            matrix = None
-
+        records, embs = self._parse_rows(rows)
+        matrix = self._to_matrix(embs)
         new_cached = {
             "version": current_version,
             "records": records,
             "matrix": matrix,
-            "raw_embs": embs,
+            # Python-list copies are only needed by the no-numpy fallback; skip them otherwise.
+            "raw_embs": embs if matrix is None else [],
         }
         with _CACHE_LOCK:
             _EMBEDDING_CACHE[canonical] = new_cached
+            _CACHE_STATS["full"] += 1
         return new_cached
 
     def similarity_search(
