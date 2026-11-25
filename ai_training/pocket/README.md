@@ -1,6 +1,17 @@
 # Athena Pocket
 
-Talk to Athena and train her from the Pixel.
+Your QuantumFlex companion on the Pixel and the Yoga: chat (streams word by word), safe one-tap
+operations, and training. Design: `docs/fellowship/specs/2026-11-25-athena-pocket-v2.md`.
+
+**Use the same link on both devices** so conversations follow you and you are recognised as the
+owner: `https://quant-yoga-7-2-in-1-14akp10.tailad5805.ts.net/pocket/` (on the Yoga too, not
+127.0.0.1, which carries no identity).
+
+| Tab | What it does |
+|---|---|
+| Chat | **Athena** answers from your documents with sources; **Quick** (Qwen3 4B) is a fast general assistant that remembers the conversation. Stop button, copy, 👍/👎/✏️. Conversations saved in `~/.local/state/quantum-flex-mycelium/athena_pocket.db` (0600). |
+| Do | Health check (engine, seal, telemetry, Pixel, training, disk, services), restart one of 10 allowlisted services (confirm sheet), run training now, and a link to Claude Code Remote Control for full work. Never the engine, `amara-matrix`, `opa-immune`. Log: `athena_pocket_actions.jsonl` (0600). |
+| Train | As below. |
 
 **Open:** `https://quant-yoga-7-2-in-1-14akp10.tailad5805.ts.net/pocket/` on the Pixel (tailnet
 only). In Chrome: ⋮ → *Add to home screen*. Long-press the icon for **Ask** / **Train** shortcuts.

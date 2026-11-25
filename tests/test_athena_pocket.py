@@ -40,7 +40,7 @@ def env(tmp_path):
 
     cfg = PocketConfig(eval_set=eval_set, review_file=review, feedback_file=tmp_path / "fb.jsonl",
                        owner_login=OWNER, owner_ips=("100.1.2.3",), snapshot=None, ask_athena=fake_athena,
-                       training_status=tmp_path / "status.json")
+                       training_status=tmp_path / "status.json", db_path=tmp_path / "pocket.db")
     return cfg, TestClient(create_app(cfg)), calls
 
 
@@ -162,16 +162,16 @@ def test_queue_done_when_all_owner_reviewed(env):
 
 def test_me_reports_owner_status(env):
     _, client, _ = env
-    assert client.get("/api/me", headers=owner_headers()).json() == {"owner": True}
-    assert client.get("/api/me").json() == {"owner": False}
+    assert client.get("/api/me", headers=owner_headers()).json()["owner"] is True
+    assert client.get("/api/me").json()["owner"] is False
 
 
 def test_owner_device_ip_counts_when_login_header_absent(env):
     cfg, client, _ = env
     h = {"X-Forwarded-For": "100.1.2.3"}
-    assert client.get("/api/me", headers=h).json() == {"owner": True}
+    assert client.get("/api/me", headers=h).json()["owner"] is True
     assert client.post("/api/review/ATH-002", json={"verdict": "flag"}, headers=h).status_code == 200
-    assert client.get("/api/me", headers={"X-Forwarded-For": "100.9.9.9"}).json() == {"owner": False}
+    assert client.get("/api/me", headers={"X-Forwarded-For": "100.9.9.9"}).json()["owner"] is False
     assert client.post("/api/review/ATH-002", json={"verdict": "flag"},
                        headers={"X-Forwarded-For": "100.9.9.9"}).status_code == 403
 

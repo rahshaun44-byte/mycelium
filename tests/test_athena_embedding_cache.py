@@ -87,3 +87,25 @@ def test_delete_then_add_with_same_count_is_not_mistaken_for_append(store, tmp_p
     sources = [r[1] for r in after["records"]]
     assert "doc0.md" not in sources and "new.md" in sources
     assert avdb._CACHE_STATS["full"] == 2
+
+
+def test_concurrent_cold_loads_build_once(store, monkeypatch):
+    """Warm-up thread and a first question arriving together must not both parse the store."""
+    import threading
+    import time as _time
+
+    avdb._EMBEDDING_CACHE.clear()
+    avdb._CACHE_STATS.update(full=0, incremental=0)
+    real = avdb.AthenaVectorStore._parse_rows
+
+    def slow_parse(rows):
+        _time.sleep(0.2)  # widen the race window
+        return real(rows)
+
+    monkeypatch.setattr(avdb.AthenaVectorStore, "_parse_rows", staticmethod(slow_parse))
+    threads = [threading.Thread(target=store._get_cache) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert avdb._CACHE_STATS["full"] == 1

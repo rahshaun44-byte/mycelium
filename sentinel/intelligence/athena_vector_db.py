@@ -23,6 +23,7 @@ from typing import List, Dict, Any, Tuple, Optional
 # Thread-safe in-memory cache for neural_chunks embeddings & records
 _CACHE_LOCK = threading.Lock()
 _EMBEDDING_CACHE: Dict[str, Dict[str, Any]] = {}
+_LOAD_LOCK = threading.Lock()  # single-flight: one cache build at a time, waiters reuse its result
 _CACHE_STATS: Dict[str, int] = {"full": 0, "incremental": 0}  # reload counters (tests, latency work)
 
 # Safe console rendering for Windows
@@ -432,6 +433,22 @@ class AthenaVectorStore:
         finally:
             conn.close()
 
+        with _CACHE_LOCK:
+            cached = _EMBEDDING_CACHE.get(canonical)
+            if cached is not None and cached.get("version") == current_version:
+                return cached
+
+        with _LOAD_LOCK:
+            return self._refresh_cache(canonical)
+
+    def _refresh_cache(self, canonical: str) -> Dict[str, Any]:
+        """Called under _LOAD_LOCK. Re-reads the version: another thread may have just built it."""
+        conn = sqlite3.connect(self.db_path)
+        try:
+            current_version = conn.execute(
+                "SELECT COUNT(*), COALESCE(MAX(id), 0), COALESCE(SUM(id), 0) FROM neural_chunks").fetchone()
+        finally:
+            conn.close()
         with _CACHE_LOCK:
             cached = _EMBEDDING_CACHE.get(canonical)
             if cached is not None and cached.get("version") == current_version:

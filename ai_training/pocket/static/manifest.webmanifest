@@ -7,8 +7,29 @@
   "background_color": "#0e1116",
   "theme_color": "#0e1116",
   "shortcuts": [
-    { "name": "Ask Athena", "short_name": "Ask", "url": "./?tab=ask" },
-    { "name": "Train Athena", "short_name": "Train", "url": "./?tab=train" }
+    {
+      "name": "New chat",
+      "short_name": "Chat",
+      "url": "./"
+    },
+    {
+      "name": "Do",
+      "short_name": "Do",
+      "url": "./?tab=do"
+    },
+    {
+      "name": "Train Athena",
+      "short_name": "Train",
+      "url": "./?tab=train"
+    }
   ],
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "description": "Chat with Athena and Quick, run safe operations, and train Athena."
 }

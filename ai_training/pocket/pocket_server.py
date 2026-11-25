@@ -8,6 +8,9 @@ under /pocket on the existing tailnet HTTPS name. Two jobs:
          POST /api/feedback  thumbs up/down and an optional correction for an exchange
   Train  GET  /api/review/next      next eval question the owner has not judged yet
          POST /api/review/{qid}     owner verdict -> eval_set_v3.owner_review.jsonl
+  Chat   POST /api/chat/stream      streaming answer (NDJSON) in a saved thread; mode athena|quick
+         GET/DELETE /api/threads... conversations stored on the Yoga, shared by Pixel and Yoga
+  Do     GET  /api/actions, POST /api/actions/{health|restart|training}  (owner taps; allowlist)
 
 Trust rules:
 - A verdict is written only when the request comes from the owner: Tailscale-User-Login equal
@@ -33,13 +36,19 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
+
+from ai_training.pocket import streams
+from ai_training.pocket.actions import Actions
+from ai_training.pocket.threads import ThreadStore
 
 HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 EVAL_DIR = HERE.parent / "evaluation" / "athena_retrieval"
 DEFAULT_FEEDBACK = Path.home() / ".local/state/quantum-flex-mycelium/athena_pocket_feedback.jsonl"
+DEFAULT_DB = Path.home() / ".local/state/quantum-flex-mycelium/athena_pocket.db"
+MODES = {"athena", "quick"}
 
 MAX_QUESTION = 2000
 MAX_TEXT = 4000
@@ -81,6 +90,10 @@ class PocketConfig:
         if ip.strip()))
     snapshot: Optional[Path] = field(default_factory=_latest_snapshot)
     ask_athena: Callable[[str], Dict[str, Any]] = _athena_http
+    db_path: Path = DEFAULT_DB
+    athena_stream: Callable[[str], Any] = streams.athena_stream
+    quick_stream: Callable[[List[Dict[str, str]]], Any] = streams.quick_stream
+    actions: Actions = field(default_factory=Actions)
 
 
 class AskRequest(BaseModel):
@@ -91,6 +104,16 @@ class FeedbackRequest(BaseModel):
     exchange_id: str
     rating: str
     correction: Optional[str] = None
+
+
+class ChatRequest(BaseModel):
+    text: str
+    mode: Optional[str] = "athena"
+    thread_id: Optional[str] = None
+
+
+class ActionRequest(BaseModel):
+    target: Optional[str] = None
 
 
 class VerdictRequest(BaseModel):
@@ -147,6 +170,12 @@ def create_app(cfg: Optional[PocketConfig] = None) -> FastAPI:
     def is_owner(request: Request) -> bool:
         return owner_via(request) is not None
 
+    def require_owner(request: Request) -> None:
+        if not is_owner(request):
+            raise HTTPException(403, "Open Pocket through your tailnet link (https://…ts.net/pocket/) to use this")
+
+    threads = ThreadStore(cfg.db_path)
+
     # ---- page -------------------------------------------------------------------------
     @app.get("/", response_class=HTMLResponse)
     def index():
@@ -168,7 +197,105 @@ def create_app(cfg: Optional[PocketConfig] = None) -> FastAPI:
                           "login": request.headers.get("tailscale-user-login"),
                           "xff": request.headers.get("x-forwarded-for"),
                           "headers": sorted(h for h in request.headers.keys())}), flush=True)
-        return {"owner": via is not None}
+        return {"owner": via is not None, "quick_model": streams.QUICK_MODEL}
+
+    # ---- chat (streaming, threads) ----------------------------------------------------
+    @app.get("/api/threads")
+    def list_threads(request: Request):
+        require_owner(request)
+        return {"threads": threads.list()}
+
+    @app.get("/api/threads/{tid}")
+    def get_thread(tid: str, request: Request):
+        require_owner(request)
+        t = threads.get(tid)
+        if t is None:
+            raise HTTPException(404, "No such conversation")
+        return t
+
+    @app.delete("/api/threads/{tid}")
+    def delete_thread(tid: str, request: Request):
+        require_owner(request)
+        if not threads.delete(tid):
+            raise HTTPException(404, "No such conversation")
+        return {"ok": True}
+
+    @app.post("/api/chat/stream")
+    def chat_stream(req: ChatRequest, request: Request):
+        require_owner(request)
+        text, mode = req.text.strip(), (req.mode or "athena")
+        if not text or len(text) > MAX_QUESTION:
+            raise HTTPException(400, f"Message must be 1-{MAX_QUESTION} characters")
+        if mode not in MODES:
+            raise HTTPException(400, f"mode must be one of {sorted(MODES)}")
+        if req.thread_id:
+            if not threads.exists(req.thread_id):
+                raise HTTPException(404, "No such conversation")
+            tid = req.thread_id
+        else:
+            tid = threads.create(mode)
+        threads.add_message(tid, "user", text, mode=mode)
+        quick_messages = [{"role": "system", "content": streams.QUICK_SYSTEM}] + threads.history(tid)
+
+        def events():
+            yield json.dumps({"type": "thread", "id": tid}) + "\n"
+            parts: List[str] = []
+            meta: Dict[str, Any] = {}
+            done: Dict[str, Any] = {}
+            err: Optional[str] = None
+            try:
+                source = cfg.athena_stream(text) if mode == "athena" else cfg.quick_stream(quick_messages)
+                for ev in source:
+                    kind = ev.get("type")
+                    if kind == "meta":
+                        meta = ev
+                        yield json.dumps(ev) + "\n"
+                    elif kind == "token":
+                        parts.append(ev.get("text", ""))
+                        yield json.dumps({"type": "token", "text": ev.get("text", "")}) + "\n"
+                    elif kind == "done":
+                        done = ev
+            except Exception as e:  # noqa: BLE001 - sent to the phone and stored with the message
+                err = f"{type(e).__name__}: {e}"
+            answer = "".join(parts).strip()
+            sources = [str(x) for x in (meta.get("sources") or [])]
+            ex_id = uuid.uuid4().hex[:16] if answer and not err else None
+            mid = threads.add_message(tid, "assistant", answer, mode=mode, model=meta.get("model"),
+                                      sources=sources, exchange_id=ex_id, error=err)
+            if ex_id:
+                with lock:
+                    _append_private(cfg.feedback_file, {
+                        "type": "exchange", "exchange_id": ex_id, "at": _now(), "question": text,
+                        "answer": answer, "sources": sources, "model": meta.get("model"), "mode": mode,
+                        "thread_id": tid, "owner": True})
+            if err:
+                yield json.dumps({"type": "error", "error": err, "message_id": mid}) + "\n"
+            else:
+                yield json.dumps({"type": "done", "message_id": mid, "exchange_id": ex_id,
+                                  "timings_ms": done.get("timings_ms", {})}) + "\n"
+
+        return StreamingResponse(events(), media_type="application/x-ndjson",
+                                 headers={"X-Accel-Buffering": "no"})
+
+    # ---- do (one-tap actions) ----------------------------------------------------------
+    @app.get("/api/actions")
+    def list_actions(request: Request):
+        require_owner(request)
+        return cfg.actions.catalog()
+
+    @app.post("/api/actions/{action}")
+    def run_action(action: str, req: ActionRequest, request: Request):
+        require_owner(request)
+        try:
+            if action == "health":
+                return cfg.actions.health()
+            if action == "restart":
+                return cfg.actions.restart(req.target)
+            if action == "training":
+                return cfg.actions.training()
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        raise HTTPException(404, "Unknown action")
 
     # ---- ask --------------------------------------------------------------------------
     @app.post("/api/ask")
