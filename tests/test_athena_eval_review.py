@@ -214,3 +214,15 @@ def test_index_html_javascript_syntax():
     if node_bin:
         p = subprocess.run([node_bin, "--check", "-"], input=js, text=True, capture_output=True)
         assert p.returncode == 0, f"JavaScript syntax error in INDEX_HTML: {p.stderr}"
+
+
+def test_apply_reviews_dates_each_verdict_by_its_own_timestamp(sample_v3_items):
+    verdicts = {
+        "ATH-TEST-001": {"id": "ATH-TEST-001", "verdict": "approve", "reviewed_at": "2026-11-25T07:37:36+00:00"},
+        "ATH-TEST-002": {"id": "ATH-TEST-002", "verdict": "approve", "reviewer": "owner",
+                         "reviewed_at": "2026-11-28T10:00:00+00:00"},
+    }
+    v4, _ = apply_reviews(sample_v3_items, verdicts, review_date="2026-12-01")
+    by_id = {it["id"]: it for it in v4}
+    assert by_id["ATH-TEST-001"]["review_status"] == "agent-audited-2026-11-25"
+    assert by_id["ATH-TEST-002"]["review_status"] == "owner-reviewed-2026-11-28"

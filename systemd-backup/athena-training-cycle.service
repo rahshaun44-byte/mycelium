@@ -1,0 +1,14 @@
+[Unit]
+Description=Athena training cycle — apply owner verdicts, harvest phone ratings, score Athena on a fresh snapshot
+After=athena-node.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/quant/mycelium
+Environment=PYTHONPATH=/home/quant/mycelium
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/quant/mycelium/venv/bin/python3 ai_training/pocket/training_cycle.py
+StandardOutput=append:%h/.local/state/quantum-flex-mycelium/athena-training-cycle.log
+StandardError=inherit
+Nice=10
+TimeoutStartSec=30min

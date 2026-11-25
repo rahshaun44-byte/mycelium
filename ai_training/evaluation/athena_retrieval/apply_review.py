@@ -52,8 +52,7 @@ def apply_reviews(
     review_date: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
     """Applies owner verdicts to questions, producing v4 items and summary stats."""
-    if review_date is None:
-        review_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    default_date = review_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     v4_items: List[Dict[str, Any]] = []
     stats = {
@@ -79,6 +78,8 @@ def apply_reviews(
         action = verdict_entry.get("verdict")
         note = verdict_entry.get("note", "").strip()
         edited = verdict_entry.get("edited_fields", {})
+        # Each verdict keeps the date it was made; review_date only fills in undated entries.
+        review_date = str(verdict_entry.get("reviewed_at") or "")[:10] or default_date
         by_owner = verdict_entry.get("reviewer") == "owner"
         who = "owner" if by_owner else "agent"
         reviewed_status = f"owner-reviewed-{review_date}" if by_owner else f"agent-audited-{review_date}"

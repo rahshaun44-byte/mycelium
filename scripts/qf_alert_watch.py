@@ -4,8 +4,9 @@
 The router (~/.local/libexec, owner-installed, not edited from the repo) watches 12 services,
 the engine log, tamper alerts and tripwires. This watcher adds, once a minute:
 
-  units     Kafka producer/consumer, tripwire, network sentinel, mesh monitor, and the router itself
-  jobs      failed runs of the backup, integrity-guard and sentinel-drive units
+  units     Kafka producer/consumer, tripwire, network sentinel, mesh monitor, the router itself,
+            and athena-pocket (phone chat + training)
+  jobs      failed runs of the backup, integrity-guard, sentinel-drive and athena-training-cycle units
   security  consumer [SECURITY] lines (bad signatures, envelope conflicts), Athena outbox overflow
   pipeline  no new telemetry row for 5 min; pulses stored but not anchored for 10 min
   seal      QF-PRODUCTION-01 seal verification, hourly
@@ -27,8 +28,10 @@ STATE = Path.home() / ".local/state/quantum-flex-mycelium/alert_watch_state.json
 INTERVAL_S, REMIND_S, SEAL_EVERY_S = 60, 6 * 3600, 3600
 
 UNITS = ["qf-kafka-telemetry.service", "qf-kafka-consumer.service", "qf-tripwire.service",
-         "qf-network-sentinel.service", "quantumflex-monitor.service", "qf-telegram-alert-router.service"]
-JOBS = ["qf-mcp-layer-backup.service", "qf-integrity-guard.service", "sentinel-drive.service"]
+         "qf-network-sentinel.service", "quantumflex-monitor.service", "qf-telegram-alert-router.service",
+         "athena-pocket.service"]
+JOBS = ["qf-mcp-layer-backup.service", "qf-integrity-guard.service", "sentinel-drive.service",
+        "athena-training-cycle.service"]
 JOURNAL_UNITS = ["qf-kafka-consumer.service"]
 SECURITY_MARKS = ("[SECURITY]", "Athena outbox over")
 

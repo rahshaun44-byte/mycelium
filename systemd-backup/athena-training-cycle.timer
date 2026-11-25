@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Athena training cycle (04:00, after the 02:30 backup and 03:00 neurogenesis)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
