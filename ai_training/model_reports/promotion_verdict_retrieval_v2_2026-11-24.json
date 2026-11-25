@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-11-25T00:51:34+00:00",
+  "decision": "REJECT_AND_KEEP_BASELINE",
+  "regression_suite_passed": true,
+  "improvements": [
+    {
+      "metric": "hit@1",
+      "baseline": 0.728,
+      "candidate": 0.772,
+      "delta": 0.044
+    },
+    {
+      "metric": "hit@5",
+      "baseline": 0.89,
+      "candidate": 0.904,
+      "delta": 0.014
+    },
+    {
+      "metric": "mrr@10",
+      "baseline": 0.793,
+      "candidate": 0.83,
+      "delta": 0.037
+    }
+  ],
+  "regressions": [
+    {
+      "metric": "refusal_accuracy",
+      "baseline": 0.35,
+      "candidate": 0.2,
+      "delta": -0.15
+    }
+  ],
+  "unchanged": [],
+  "blocking_reasons": [
+    "metric_regression_detected"
+  ]
+}

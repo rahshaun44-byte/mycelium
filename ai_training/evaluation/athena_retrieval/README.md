@@ -43,3 +43,30 @@ Full per-item report: `ai_training/model_reports/athena_retrieval_baseline_2026-
 2. Grow to 100+ items, including questions with **no** answer in the store (the system should
    refuse rather than guess) and wording variants of the same question.
 3. Only then compare search changes or models, and promote only with a measured gain.
+
+## v2 benchmark (2026-11-24): 156 questions
+
+`eval_set_v2.jsonl` (drafted by the Antigravity session, checked by Claude; **still needs owner
+review**): v1's 30 unchanged, plus paraphrase groups, 16 ambiguous and 20 **unanswerable**
+questions (Athena should refuse). All expected sources exist in the store; no privacy or
+credential hits. Scorer: `eval_retrieval_v2.py`.
+
+| | committed `ac1d1f1` | working-tree "retrieval v2" |
+|---|---|---|
+| hit@1 (136 answerable) | 0.728 | 0.772 |
+| hit@5 | 0.890 | 0.904 |
+| MRR@10 | 0.793 | 0.830 |
+| all paraphrases of a question in top 5 | 0.686 | 0.743 |
+| correction tier (n=5) | 0.600 | 1.000 |
+| **refusal accuracy (20 unanswerable, cosine < 0.58)** | **0.350** | **0.200** |
+
+- Paired on the same questions, v2 wins 10 and loses 4 at hit@1. Sign test p = 0.18: a likely
+  but **unproven** gain.
+- **Refusal by similarity threshold does not work for either version.** Unanswerable
+  questions score 0.42–0.75 cosine; the 10th percentile of answerable ones is 0.65. No
+  threshold separates them. v2 makes it worse (its boosts lift scores for everything).
+  Refusal needs a different signal (an LLM grounding check or a reranker), measured here.
+- `promotion_gate.py` verdict: **REJECT_AND_KEEP_BASELINE** (refusal accuracy regressed).
+  `ai_training/model_reports/promotion_verdict_retrieval_v2_2026-11-24.json`.
+- Open concern with v2: its 2.2x boost trusts a `kind: correction` tag that the ingesting
+  caller sets. Boosts should key on a trusted source, not self-declared metadata.
