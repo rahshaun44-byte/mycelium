@@ -64,6 +64,55 @@ def push_to_athena(payload):
         return None
 
 
+# Athena is a derived search index fed best-effort. When the local model is busy (an eval run,
+# a long ARIA chat) ingest times out; without this outbox those entries were silently lost
+# (2026-11-24: ~80 narratives during a benchmark). Failed payloads are queued (0600, capped) and
+# replayed oldest-first after the next success. A retry after a response timeout can duplicate one
+# chunk; Athena has no dedupe, and a duplicate is cheaper than a hole.
+ATHENA_OUTBOX = Path(os.environ.get(
+    "QF_ATHENA_OUTBOX", str(Path.home() / ".local/state/quantum-flex-mycelium/athena_ingest_outbox.jsonl")))
+ATHENA_OUTBOX_MAX = 20000
+ATHENA_DRAIN_BATCH = 20
+
+
+def _outbox_write(lines):
+    ATHENA_OUTBOX.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ATHENA_OUTBOX.with_suffix(".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.writelines(l + "\n" for l in lines)
+    os.replace(tmp, ATHENA_OUTBOX)
+
+
+def _outbox_read():
+    try:
+        return [l for l in ATHENA_OUTBOX.read_text().splitlines() if l.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def deliver_to_athena(payload):
+    """Send one payload; queue it on failure; on success replay a batch of queued ones."""
+    if push_to_athena(payload) is None:
+        queued = _outbox_read() + [json.dumps(payload)]
+        if len(queued) > ATHENA_OUTBOX_MAX:
+            logger.error(f"Athena outbox over {ATHENA_OUTBOX_MAX}; dropping {len(queued) - ATHENA_OUTBOX_MAX} oldest")
+            queued = queued[-ATHENA_OUTBOX_MAX:]
+        _outbox_write(queued)
+        return False
+    queued = _outbox_read()
+    if queued:
+        sent = 0
+        for line in queued[:ATHENA_DRAIN_BATCH]:
+            if push_to_athena(json.loads(line)) is None:
+                break
+            sent += 1
+        if sent:
+            _outbox_write(queued[sent:])
+            logger.info(f"Athena outbox: replayed {sent}, {len(queued) - sent} still queued")
+    return True
+
+
 # ---- Phase 2: signed pulses ---------------------------------------------------------------
 # Pinned telemetry public keys (key_id -> key) and whether unsigned pulses are still accepted.
 # Set by configure_signature_policy() from the unit environment:
@@ -251,11 +300,11 @@ def process_pulse(msg_value):
             "source": "qf-telemetry-stream",
             "metadata": {"hostname": node_id, "verdict": verdict, "status": status}
         }
-        athena_ok = push_to_athena(athena_payload) is not None
+        athena_ok = deliver_to_athena(athena_payload)
         if athena_ok:
             logger.info(f"[INGESTED] Pulse from {node_id} anchored in AMARA and embedded in Athena.")
         else:
-            logger.warning(f"[INGESTED] Pulse from {node_id} anchored in AMARA; Athena embedding skipped.")
+            logger.warning(f"[INGESTED] Pulse from {node_id} anchored in AMARA; Athena embedding queued for retry.")
         _bridge(envelope)
         return True
 

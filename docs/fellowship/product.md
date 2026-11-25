@@ -18,9 +18,9 @@ evaluators must never collapse into a success.
 
 ## Who it is for
 
-A single operator (Rock) running one primary host (qfx-yoga) with g6pro (Kafka), the Pixel
+A single operator (Rocky) running one primary host (qfx-yoga) with g6pro (Kafka), the Pixel
 (HUD/signer) and a quarantined legacy worker (qfx-pavilion). No multi-tenant users. The
-engineering record also serves Rock's job search: claims in it must be measured, never padded.
+engineering record also serves Rocky's job search: claims in it must be measured, never padded.
 
 ## What success looks like
 

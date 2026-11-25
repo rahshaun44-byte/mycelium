@@ -560,3 +560,47 @@ def test_unverified_runtime_kem_is_labelled_honestly(monkeypatch):
     """runtime_kem_verified=False must not be reported as if it were verified."""
     sql, narrative = _captured_outputs(monkeypatch, _producer_shaped_pulse(False))
     assert "ML-KEM-768 (configured, runtime unverified)" in narrative
+
+
+# ---- Athena ingest outbox: a busy model must not silently drop index entries -----------------
+
+def test_failed_athena_ingest_is_queued_not_lost(monkeypatch, tmp_path):
+    monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX", tmp_path / "outbox.jsonl")
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda p: None)
+    kafka_consumer.deliver_to_athena({"text": "pulse 1", "source": "qf-telemetry-stream"})
+    lines = (tmp_path / "outbox.jsonl").read_text().splitlines()
+    assert [json.loads(l)["text"] for l in lines] == ["pulse 1"]
+    assert oct((tmp_path / "outbox.jsonl").stat().st_mode & 0o777) == "0o600"
+
+
+def test_success_drains_queue_oldest_first_and_stops_at_first_failure(monkeypatch, tmp_path):
+    box = tmp_path / "outbox.jsonl"
+    box.write_text("".join(json.dumps({"text": f"old {i}"}) + "\n" for i in range(3)))
+    monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX", box)
+    sent = []
+    def push(p):
+        if p["text"] == "old 1":
+            return None  # model busy again
+        sent.append(p["text"]); return {"status": "ingested"}
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", push)
+    assert kafka_consumer.deliver_to_athena({"text": "new"}) is True
+    assert sent == ["new", "old 0"]
+    assert [json.loads(l)["text"] for l in box.read_text().splitlines()] == ["old 1", "old 2"]
+
+
+def test_outbox_is_capped(monkeypatch, tmp_path):
+    monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX", tmp_path / "outbox.jsonl")
+    monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX_MAX", 3)
+    monkeypatch.setattr(kafka_consumer, "push_to_athena", lambda p: None)
+    for i in range(5):
+        kafka_consumer.deliver_to_athena({"text": f"p{i}"})
+    assert [json.loads(l)["text"] for l in (tmp_path / "outbox.jsonl").read_text().splitlines()] == ["p2", "p3", "p4"]
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _isolated_athena_outbox(monkeypatch, tmp_path):
+    """No test may touch the real ~/.local/state outbox."""
+    monkeypatch.setattr(kafka_consumer, "ATHENA_OUTBOX", tmp_path / "athena_outbox.jsonl")
