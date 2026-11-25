@@ -51,3 +51,41 @@ def test_v2_scores_answerable_and_refusal_separately():
     r = v2.evaluate_v2("t", Mod, Path("unused"), items, refusal_threshold=0.58)
     assert r["overall"]["hit@1"] == 1.0 and r["answerable_count"] == 1
     assert r["unanswerable_summary"]["refusal_accuracy"] == 0.5  # u2 scores above threshold: would answer
+
+
+def _grounding():
+    s = importlib.util.spec_from_file_location("athena_grounding", ROOT / "ai_training/evaluation/athena_retrieval/eval_grounding.py")
+    g = importlib.util.module_from_spec(s)
+    s.loader.exec_module(g)
+    return g
+
+
+PASSAGES = [{"source": "a.md", "content": "Unrelated text about CRC-32 checksums and frames."},
+            {"source": "spec.md", "content": "## Bounds\n1. Maximum concurrent sessions: **64**.\n2. Evict after `30s`."}]
+
+
+def test_grounding_accepts_markdown_stripped_quote_and_credits_true_passage():
+    v = _grounding().verify({"answerable": True, "passage": 1, "quote": "Maximum concurrent sessions: 64."}, PASSAGES)
+    assert v["decision"] == "answer" and v["source"] == "spec.md" and v["passage_mismatch"] is True
+
+
+def test_grounding_rejects_paraphrase_and_invented_quote():
+    g = _grounding()
+    para = g.verify({"answerable": True, "passage": 2, "quote": "At most sixty-four sessions may run at the same time."}, PASSAGES)
+    fake = g.verify({"answerable": True, "passage": 2, "quote": "Maximum concurrent sessions: 128 per node."}, PASSAGES)
+    assert para["decision"] == "refuse" and fake["decision"] == "refuse"
+
+
+def test_grounding_refusal_and_short_quote_are_refusals():
+    g = _grounding()
+    assert g.verify({"answerable": False}, PASSAGES)["reason"] == "model_refused"
+    assert g.verify({"answerable": True, "passage": 2, "quote": "64"}, PASSAGES)["reason"] == "quote_too_short"
+    assert g.verify("not json", PASSAGES)["decision"] == "refuse"
+
+
+def test_grounding_summary_counts_false_refusals():
+    rows = [{"expected_behavior": "answer", "decision": "refuse", "reason": "model_refused", "expected_sources": ["x"]},
+            {"expected_behavior": "answer", "decision": "answer", "reason": "verified_quote", "source": "x", "expected_sources": ["x"]},
+            {"expected_behavior": "refuse", "decision": "refuse", "reason": "model_refused", "expected_sources": []}]
+    s = _grounding().summarise(rows)
+    assert (s["refusal_accuracy"], s["false_refusal_rate"], s["grounded_rate"], s["right_source_rate"]) == (1.0, 0.5, 0.5, 1.0)

@@ -1,0 +1,173 @@
+diff --git a/sentinel/intelligence/athena_vector_db.py b/sentinel/intelligence/athena_vector_db.py
+index 732b332..39ce301 100644
+--- a/sentinel/intelligence/athena_vector_db.py
++++ b/sentinel/intelligence/athena_vector_db.py
+@@ -384,6 +384,12 @@ class AthenaVectorStore:
+         query: str,
+         top_k: int = 4,
+         allowed_roles: List[str] = None,
++        source: Optional[str] = None,
++        date: Optional[str] = None,
++        event_id: Optional[str] = None,
++        evidence_type: Optional[str] = None,
++        metadata_filters: Optional[Dict[str, Any]] = None,
++        prioritize_verified: bool = True,
+     ) -> List[Dict[str, Any]]:
+         query_emb = get_embedding(query)
+         if not query_emb:
+@@ -395,17 +401,26 @@ class AthenaVectorStore:
+             cur.execute("SELECT id, source, content, metadata, embedding FROM neural_chunks")
+             rows = cur.fetchall()
+ 
+-            # Lexical search via SQLite FTS5
++            # Lexical search via SQLite FTS5 with stopword pruning & query formulation
+             lexical_ranks = {}
+             import re
+             tokens = re.findall(r'[\w\d]+', query)
++            stopwords = {
++                "what", "is", "the", "in", "of", "and", "or", "to", "a", "an",
++                "for", "on", "with", "as", "by", "at", "from", "that", "this",
++                "it", "are", "was", "were", "be", "been", "being", "have", "has",
++                "had", "do", "does", "did", "can", "could", "should", "would",
++                "how", "why", "when", "where", "who", "which"
++            }
+             if tokens:
+-                non_trivial = [t for t in tokens if len(t) > 2][:8]
+-                if non_trivial:
+-                    fts_query = ' OR '.join([f'"{t}"' for t in non_trivial])
++                content_tokens = [t for t in tokens if t.lower() not in stopwords and len(t) > 1]
++                target_tokens = content_tokens if content_tokens else [t for t in tokens if len(t) > 2]
++                target_tokens = target_tokens[:8]
++                if target_tokens:
++                    fts_query = ' OR '.join([f'"{t}"' for t in target_tokens])
+                     try:
+                         cur.execute(
+-                            "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 50",
++                            "SELECT rowid, bm25(neural_chunks_fts) FROM neural_chunks_fts WHERE neural_chunks_fts MATCH ? ORDER BY bm25(neural_chunks_fts) LIMIT 100",
+                             (fts_query,)
+                         )
+                         for l_rank, (rowid, _bm) in enumerate(cur.fetchall(), start=1):
+@@ -418,6 +433,47 @@ class AthenaVectorStore:
+         if not rows:
+             return []
+ 
++        # Build merged filter dictionary
++        effective_filters = dict(metadata_filters or {})
++        if date:
++            effective_filters["date"] = date
++        if event_id:
++            effective_filters["event_id"] = event_id
++        if evidence_type:
++            effective_filters["evidence_type"] = evidence_type
++
++        def passes_filters(r_source: str, meta: Dict[str, Any]) -> bool:
++            if source:
++                if source.lower() not in r_source.lower():
++                    return False
++            for k, expected_v in effective_filters.items():
++                if k in ("kind", "evidence_type"):
++                    actual_v = meta.get("kind") or meta.get("evidence_type") or meta.get("type")
++                    if str(expected_v).lower() != str(actual_v).lower():
++                        return False
++                else:
++                    if str(meta.get(k, "")).lower() != str(expected_v).lower():
++                        return False
++            return True
++
++        def compute_evidence_boost(r_source: str, meta: Dict[str, Any], content: str) -> float:
++            """Prioritize verified, signed evidence and official correction notices."""
++            if not prioritize_verified:
++                return 1.0
++            boost = 1.0
++            # Official correction notices have highest epistemic priority
++            if meta.get("kind") == "correction" or "qf-correction-notice" in r_source:
++                boost *= 2.2
++            # Signed / verified evidence
++            if meta.get("signed") or meta.get("signature") or meta.get("runtime_kem_verified") is True:
++                boost *= 1.5
++            elif meta.get("status") == "VERIFIED" or meta.get("epistemic_tier") in ("T1_VERIFIED", "EMPIRICAL"):
++                boost *= 1.4
++            # Penalize unverified / raw telemetry noise when answering general knowledge questions
++            if r_source == "qf-telemetry-stream":
++                boost *= 0.65
++            return boost
++
+         try:
+             import numpy as np
+             has_np = True
+@@ -427,14 +483,16 @@ class AthenaVectorStore:
+         if has_np:
+             filtered_rows = []
+             emb_list = []
+-            for r_id, source, content, meta_raw, emb_raw in rows:
++            for r_id, r_source, content, meta_raw, emb_raw in rows:
+                 try:
+                     meta = json.loads(meta_raw) if meta_raw else {}
+                     doc_role = meta.get("access_role", "sovereign_internal")
+                     if allowed_roles is not None and doc_role not in allowed_roles:
+                         continue
++                    if not passes_filters(r_source, meta):
++                        continue
+                     emb = json.loads(emb_raw)
+-                    filtered_rows.append((r_id, source, content, meta))
++                    filtered_rows.append((r_id, r_source, content, meta))
+                     emb_list.append(emb)
+                 except Exception:
+                     continue
+@@ -452,41 +510,47 @@ class AthenaVectorStore:
+             dense_order = np.argsort(cos_scores)[::-1]
+             scored_candidates = []
+             for d_rank, idx in enumerate(dense_order, start=1):
+-                r_id, source, content, meta = filtered_rows[idx]
++                r_id, r_source, content, meta = filtered_rows[idx]
+                 cos_sim = float(cos_scores[idx])
+                 l_rank = lexical_ranks.get(r_id)
+-                # Reciprocal Rank Fusion (RRF) with lexical boost for exact keyword/hash hits
+-                rrf_score = (1.0 / (60.0 + d_rank)) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++                # Reciprocal Rank Fusion (RRF) with lexical boost for exact keyword hits
++                base_rrf = (1.0 / (60.0 + d_rank)) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++                boost = compute_evidence_boost(r_source, meta, content)
++                final_score = base_rrf * boost
+                 scored_candidates.append({
+                     "id": r_id,
+-                    "source": source,
++                    "source": r_source,
+                     "content": content,
+                     "metadata": meta,
+                     "score": cos_sim,
+-                    "rrf_score": rrf_score,
++                    "rrf_score": final_score,
+                 })
+ 
+             scored_candidates.sort(key=lambda x: x["rrf_score"], reverse=True)
+             return scored_candidates[:top_k]
+ 
+         scored = []
+-        for r_id, source, content, meta_raw, emb_raw in rows:
++        for r_id, r_source, content, meta_raw, emb_raw in rows:
+             try:
+                 emb = json.loads(emb_raw)
+                 meta = json.loads(meta_raw) if meta_raw else {}
+                 doc_role = meta.get("access_role", "sovereign_internal")
+                 if allowed_roles is not None and doc_role not in allowed_roles:
+                     continue
++                if not passes_filters(r_source, meta):
++                    continue
+                 score = cosine_similarity(query_emb, emb)
+                 l_rank = lexical_ranks.get(r_id)
+-                rrf_score = (1.0 / 61.0) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++                base_rrf = (1.0 / 61.0) + ((1.5 / (60.0 + l_rank)) if l_rank else 0.0)
++                boost = compute_evidence_boost(r_source, meta, content)
++                final_score = base_rrf * boost
+                 scored.append({
+                     "id": r_id,
+-                    "source": source,
++                    "source": r_source,
+                     "content": content,
+                     "metadata": meta,
+                     "score": score,
+-                    "rrf_score": rrf_score,
++                    "rrf_score": final_score,
+                 })
+             except Exception:
+                 continue

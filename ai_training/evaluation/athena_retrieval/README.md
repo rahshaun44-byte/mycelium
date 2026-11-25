@@ -70,3 +70,26 @@ credential hits. Scorer: `eval_retrieval_v2.py`.
   `ai_training/model_reports/promotion_verdict_retrieval_v2_2026-11-24.json`.
 - Open concern with v2: its 2.2x boost trusts a `kind: correction` tag that the ingesting
   caller sets. Boosts should key on a trusted source, not self-declared metadata.
+
+## Grounding check (2026-11-24): can Athena tell when it has no answer?
+
+`eval_grounding.py`: retrieve top 5 (committed search), ask a local model (`qf-qwen3-4b-instruct-16k`)
+to refuse or quote the answering sentence; the quote must appear in a retrieved passage
+(markdown-insensitive, paraphrases rejected). Unverifiable quote = refusal.
+
+| | similarity cutoff (0.58) | grounding check |
+|---|---|---|
+| unanswerable correctly refused (n=20) | 0.35 | **1.00** |
+| answerable wrongly refused (n=136) | n/a | 0.25 |
+| answerable with a verified quote | n/a | 0.75 |
+| verified quote from an expected source | n/a | 0.775 |
+
+- **Caveat: the 20 unanswerable questions are mostly easy** (Mars weather, Super Bowl, sourdough).
+  Only about 4 are on-topic traps (FIPS certificate number, a Kafka offset for row #102, Azure
+  subscription ID). 20/20 overstates real-world refusal. Next set needs on-topic near-misses:
+  questions whose topic is in the store but whose specific fact is not.
+- False refusals: in 27 of 34 the right document **was** in the top 5. The judge is strict, or the
+  answer lay past the 1,500-character passage cut. 7 are retrieval misses.
+- The model gave the wrong passage number 5 times; the checker credits the passage that contains the quote.
+- Cost: about 16 s per question on CPU (no GPU). As a live step it would roughly double Athena's response time.
+- Not yet a promotion candidate: there is no committed baseline for these metrics. This report is the baseline.
