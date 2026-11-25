@@ -648,3 +648,12 @@ def test_unsigned_pulse_has_no_envelope_to_store(monkeypatch):
     conn = _FakeConn(); _wire(monkeypatch, conn)
     assert kafka_consumer.process_pulse(_pulse_with_event_id("ev-unsigned")) is True
     assert all("telemetry_envelopes" not in s for s, _ in conn.cursor_obj.executed)
+
+
+def test_ledger_bridge_runs_before_the_athena_ingest(tkey, monkeypatch):
+    order = []
+    monkeypatch.setattr(kafka_consumer, "get_amara_connection", lambda: _FakeConn())
+    monkeypatch.setattr(kafka_consumer, "_bridge", lambda env: order.append("ledger"))
+    monkeypatch.setattr(kafka_consumer, "deliver_to_athena", lambda p: order.append("athena") or True)
+    assert kafka_consumer.process_pulse(_signed(tkey, "ev-order")) is True
+    assert order == ["ledger", "athena"]

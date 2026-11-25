@@ -327,12 +327,14 @@ def process_pulse(msg_value):
             "source": "qf-telemetry-stream",
             "metadata": {"hostname": node_id, "verdict": verdict, "status": status}
         }
+        # Ledger first: the evidence anchor must not wait on the best-effort search index
+        # (measured 2026-11-24: a slow Athena delayed every anchor by its full 10 s timeout).
+        _bridge(envelope)
         athena_ok = deliver_to_athena(athena_payload)
         if athena_ok:
             logger.info(f"[INGESTED] Pulse from {node_id} anchored in AMARA and embedded in Athena.")
         else:
             logger.warning(f"[INGESTED] Pulse from {node_id} anchored in AMARA; Athena embedding queued for retry.")
-        _bridge(envelope)
         return True
 
     except Exception as e:
