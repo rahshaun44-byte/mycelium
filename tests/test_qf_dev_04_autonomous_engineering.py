@@ -36,6 +36,17 @@ from mcp_layer.multi_agent_coordinator import (
     enforce_separation_of_duties,
 )
 from mcp_layer.security.approval_manager import ApprovalManager
+import pytest
+
+# Live-system test: writes to the live PostgreSQL task_queue, creates worktrees and branches in the
+# real repo. Opt in deliberately: QF_LIVE_SWARM_TESTS=1 pytest tests/test_qf_dev_04_autonomous_engineering.py
+# (2026-11-25: default runs were inserting QF-DEV-04 drills into the live queue, which made the
+# swarm's "completed" record mostly test traffic, and left 91 qf-agent-* branches behind.)
+pytestmark = pytest.mark.skipif(
+    os.environ.get("QF_LIVE_SWARM_TESTS") != "1",
+    reason="touches the live task_queue/swarm/repo; set QF_LIVE_SWARM_TESTS=1 to run",
+)
+
 
 WORKSPACE_ROOT = Path("/home/quant/mycelium").resolve()
 

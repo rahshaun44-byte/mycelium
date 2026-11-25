@@ -27,6 +27,16 @@ from psycopg2.extras import RealDictCursor
 import pytest
 from dotenv import load_dotenv
 
+# Live-system test: writes to the live PostgreSQL task_queue, creates worktrees and branches in the
+# real repo, and stops/starts the live swarm-worker.service. Opt in deliberately: QF_LIVE_SWARM_TESTS=1 pytest tests/test_qf_dev_02_runtime_integration.py
+# (2026-11-25: default runs were inserting QF-DEV-04 drills into the live queue, which made the
+# swarm's "completed" record mostly test traffic, and left 91 qf-agent-* branches behind.)
+pytestmark = pytest.mark.skipif(
+    os.environ.get("QF_LIVE_SWARM_TESTS") != "1",
+    reason="touches the live task_queue/swarm/repo; set QF_LIVE_SWARM_TESTS=1 to run",
+)
+
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT_DIR / ".env")
 
