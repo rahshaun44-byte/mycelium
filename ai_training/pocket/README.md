@@ -46,14 +46,31 @@ corrections for you. Any search or model change must beat these sets:
 `eval_retrieval_v2.py --set ~/qf-private/athena-training/phone_eval.jsonl --impl HEAD --impl WORKTREE`
 then `promotion_gate.py`.
 
+## Your fixes: from ✏️ to Athena
+
+1. **Phone, Train tab, "Your fixes":** ✓ Approve or ✗ Reject each fix. Owner only. The decision goes
+   to `~/.local/state/quantum-flex-mycelium/athena_fix_approvals.jsonl` (0600, append-only) and is
+   bound to the SHA-256 of the exact fix text, so if you edit the fix later it asks you again.
+2. **Yoga, you:** `./venv/bin/python3 scripts/athena_apply_fixes.py` (`--dry-run` lists only).
+   It shows each approved fix as the exact notice text, and on `y` ingests that text into Athena and
+   adds its SHA-256 to `athena_correction_registry` as role `rocky` (migration 011: rows come from
+   the owner, never a service). Finished steps go to `athena_fix_applied.jsonl`; a rerun resumes and
+   never ingests or registers twice. The card then shows "In Athena and the correction registry".
+
+Step 2 is not done by Pocket on purpose: Pocket is a service, and the registry is the owner's.
+Registered fixes are in Athena's store, but **search does not yet prefer them**. That is the next
+step, and it ships only through `eval_retrieval_v2.py` + grounding check + `promotion_gate.py`.
+Tests: `tests/test_athena_pocket_fixes.py`.
+
 ## Trust rules
 
 - Verdicts are accepted only from the owner: `Tailscale-User-Login` = `QF_POCKET_OWNER_LOGIN`
   (verified live 2026-11-25: the Pixel sends it), or a forwarded client IP in `QF_POCKET_OWNER_IPS`
   (the Pixel's tailnet IPs). Everything else gets 403. A process on the Yoga as the same user can
   forge these headers on loopback; that is not a trust boundary and is not claimed to be one.
-- 👎 and fixes are **proposals**. Nothing here writes to Athena's store or to
-  `athena_correction_registry`; promoting a fix stays with the AI lab and `promotion_gate.py`.
+- 👎 and fixes are **proposals**. Pocket never writes to Athena's store or to
+  `athena_correction_registry`; it only queues your Approve/Reject. You apply approved fixes with
+  `scripts/athena_apply_fixes.py` (above); changing search to use them stays with the AI lab.
 
 ## Run
 

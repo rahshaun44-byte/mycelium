@@ -98,7 +98,7 @@ being repeated.
 | 4 | Commit this handoff | Left uncommitted; owner's call |
 | 5 | Grounding false refusals 25% (test split) | Held off per owner directive ("make this model better the quantumflex way") |
 | 6 | Embedding cache | **DONE** (`0144206`), live on `athena-node` |
-| 7 | Kafka Phase 2 | Waiting since 2026-11-23 |
+| 7 | Kafka Phase 2 | **DONE since 2026-11-23** (corrected later 2026-11-25, verified live: signed pulses, consumer verifies, 9,880 ledger anchors, no post-bridge gaps). Phase 3 (lag/stall + broker auth-failure alerts) is what remains |
 | 8 | QF-ALIGN-01 stage 3 | Pending a qf-bot change; `bot_server.py` is **sealed**, so it needs a reseal |
 | 9 | Pixel HTTPS path via ts.net | Not re-verified since 2026-10-23 |
 

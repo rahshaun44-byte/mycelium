@@ -442,8 +442,51 @@
       box.hidden = false;
     } catch (_) { box.hidden = true; }
   }
+  // Your ✏️ fixes: approve or reject here; you add approved ones to Athena on the Yoga
+  // (scripts/athena_apply_fixes.py), because only you, as rocky, may write the registry.
+  const FIX_STATE = {
+    pending: "Waiting for your decision",
+    approved: "Approved · add it on the Yoga: scripts/athena_apply_fixes.py",
+    rejected: "Rejected · Athena won't use it",
+    applied: "In Athena and the correction registry",
+  };
+  async function loadFixes() {
+    const wrap = $("fixwrap"), box = $("fixes");
+    if (!state.owner) { wrap.hidden = true; return; }
+    try {
+      const r = await api("api/fixes");
+      box.replaceChildren(...r.fixes.map(fixCard));
+      wrap.hidden = r.fixes.length === 0;
+    } catch (_) { wrap.hidden = true; }
+  }
+  function fixCard(f) {
+    const c = el("div", "card fixcard");
+    c.appendChild(el("span", "tag", f.state === "pending" ? "needs you" : f.state));
+    c.appendChild(el("div", "q", f.question));
+    const was = el("div", "expect"); was.appendChild(el("b", "", "Athena said")); was.appendChild(document.createTextNode(f.answer_was || "")); c.appendChild(was);
+    const fix = el("div", "expect"); fix.appendChild(el("b", "", "Your fix")); fix.appendChild(document.createTextNode(f.correction)); c.appendChild(fix);
+    c.appendChild(el("div", "agent", FIX_STATE[f.state] || f.state));
+    if (f.state === "applied") return c;
+    const acts = el("div", "actions");
+    const yes = el("button", "yes", f.state === "approved" ? "✓ Approved" : "✓ Approve");
+    const no = el("button", "", f.state === "rejected" ? "✗ Rejected" : "✗ Reject");
+    for (const b of [yes, no]) b.type = "button";
+    yes.disabled = f.state === "approved"; no.disabled = f.state === "rejected";
+    acts.append(yes, no); c.appendChild(acts);
+    async function decide(decision) {
+      buzz(); yes.disabled = no.disabled = true;
+      try {
+        await api("api/fixes/" + encodeURIComponent(f.exchange_id), { decision, content_sha256: f.content_sha256 });
+        toast(decision === "approve" ? "Approved · add it on the Yoga" : "Rejected"); loadFixes();
+      } catch (err) { toast(err.message); loadFixes(); }
+    }
+    yes.addEventListener("click", () => decide("approve"));
+    no.addEventListener("click", () => decide("reject"));
+    return c;
+  }
   async function loadNext() {
     loadImpact();
+    loadFixes();
     const wrap = $("cardwrap");
     try {
       const r = await api("api/review/next?skip=" + encodeURIComponent([...state.skipped].join(",")));

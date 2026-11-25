@@ -11,6 +11,8 @@ under /pocket on the existing tailnet HTTPS name. Two jobs:
   Chat   POST /api/chat/stream      streaming answer (NDJSON) in a saved thread; mode athena|quick
          GET/DELETE /api/threads... conversations stored on the Yoga, shared by Pixel and Yoga
   Do     GET  /api/actions, POST /api/actions/{health|restart|training}  (owner taps; allowlist)
+  Fixes  GET  /api/fixes, POST /api/fixes/{exchange_id}  owner approves/rejects a ✏️ fix -> 0600 queue;
+         the owner applies approved ones as rocky with scripts/athena_apply_fixes.py
 
 Trust rules:
 - A verdict is written only when the request comes from the owner: Tailscale-User-Login equal
@@ -39,7 +41,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-from ai_training.pocket import streams
+from ai_training.pocket import fixes, streams
 from ai_training.pocket.actions import Actions
 from ai_training.pocket.threads import ThreadStore
 
@@ -94,6 +96,13 @@ class PocketConfig:
     athena_stream: Callable[[str], Any] = streams.athena_stream
     quick_stream: Callable[[List[Dict[str, str]]], Any] = streams.quick_stream
     actions: Actions = field(default_factory=Actions)
+    approvals_file: Path = fixes.DEFAULT_APPROVALS
+    applied_file: Path = fixes.DEFAULT_APPLIED
+
+
+class FixDecision(BaseModel):
+    decision: str
+    content_sha256: str
 
 
 class AskRequest(BaseModel):
@@ -359,6 +368,32 @@ def create_app(cfg: Optional[PocketConfig] = None) -> FastAPI:
             except (OSError, json.JSONDecodeError) as e:
                 last = {"ok": False, "error": f"status unreadable: {type(e).__name__}"}
         return {"ratings": ratings, "verdicts": len(owner), "last_cycle": last}
+
+    # ---- fixes (owner approves; the owner applies as rocky, outside this service) --------
+    def current_fixes() -> List[Dict[str, Any]]:
+        return fixes.list_fixes(_read_jsonl(cfg.feedback_file), fixes.read_jsonl(cfg.approvals_file),
+                                fixes.read_jsonl(cfg.applied_file))
+
+    @app.get("/api/fixes")
+    def list_fixes(request: Request):
+        require_owner(request)
+        return {"fixes": current_fixes()}
+
+    @app.post("/api/fixes/{exchange_id}")
+    def decide_fix(exchange_id: str, req: FixDecision, request: Request):
+        require_owner(request)
+        if req.decision not in fixes.DECISIONS:
+            raise HTTPException(400, f"decision must be one of {sorted(fixes.DECISIONS)}")
+        with lock:
+            fix = next((f for f in current_fixes() if f["exchange_id"] == exchange_id), None)
+            if fix is None:
+                raise HTTPException(404, "No fix for that exchange")
+            if fix["state"] == "applied":
+                raise HTTPException(409, "Already applied to Athena; the registry cannot be changed")
+            if req.content_sha256 != fix["content_sha256"]:
+                raise HTTPException(409, "This fix was edited since you loaded it; reload and decide again")
+            fixes.append_private(cfg.approvals_file, fixes.decision_row(fix, req.decision, owner_via(request)))
+        return {"ok": True, "state": "approved" if req.decision == "approve" else "rejected"}
 
     # ---- train ------------------------------------------------------------------------
     def load_items() -> List[Dict[str, Any]]:
