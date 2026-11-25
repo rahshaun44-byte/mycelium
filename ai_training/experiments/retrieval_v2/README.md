@@ -32,3 +32,12 @@ Anyone with the ingest key could make their text outrank everything.
 4. Tests: a caller-tagged "correction" gets no boost; a registry-backed one does; changing
    one byte of a registered correction removes the boost.
 5. Re-run `eval_retrieval_v2.py` and the grounding check, then `promotion_gate.py`.
+
+## Done 2026-11-24 (steps 1-3)
+
+- Registry: `athena_correction_registry` (migration 011, append-only, owner-added rows). The KEM
+  notice is registered by the sha256 of its exact text (`4945ebcc…`).
+- `/ingest` strips `kind`, `evidence_type`, `signed`, `signature`, `verified`,
+  `runtime_kem_verified`, `epistemic_tier` and `status=VERIFIED` (live in athena-node).
+- `src/athena_corrections.is_registered_correction()` is the only test a future boost may use;
+  it fails closed. Steps 4–5 (boost tests, re-benchmark) wait until a boost is proposed again.
