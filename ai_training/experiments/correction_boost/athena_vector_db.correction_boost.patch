@@ -1,0 +1,73 @@
+--- a/sentinel/intelligence/athena_vector_db.py
++++ b/sentinel/intelligence/athena_vector_db.py
+@@ -59,8 +59,53 @@
+         return 0.0
+     return dot / (norm_a * norm_b)
+ 
++# Owner-registered corrections (athena_correction_registry, migration 011). A candidate in the top
++# CORRECTION_WINDOW whose exact text hashes to a registered sha256 has its fused score multiplied by
++# CORRECTION_BOOST. Caller metadata never counts; an unreachable registry means no boost.
++CORRECTION_BOOST = 2.0
++CORRECTION_WINDOW = 50
++_REGISTRY_TTL_S = 60.0
++_REGISTRY_CACHE: Dict[str, Any] = {"at": 0.0, "hashes": frozenset()}
++_REGISTRY_LOCK = threading.Lock()
++
++
++def _registry_hashes_cached() -> frozenset:
++    import time
++    now = time.monotonic()
++    with _REGISTRY_LOCK:
++        if now - _REGISTRY_CACHE["at"] < _REGISTRY_TTL_S:
++            return _REGISTRY_CACHE["hashes"]
++    try:
++        if str(ROOT_DIR) not in sys.path:
++            sys.path.insert(0, str(ROOT_DIR))
++        from src.athena_corrections import registered_hashes
++        hashes = frozenset(registered_hashes())
++    except Exception as e:  # noqa: BLE001 - fail closed: no registry, no boost
++        print(f"[-] correction registry unavailable, no boost: {type(e).__name__}: {e}")
++        hashes = frozenset()
++    with _REGISTRY_LOCK:
++        _REGISTRY_CACHE.update(at=now, hashes=hashes)
++    return hashes
++
++
++def _apply_correction_boost(candidates: List[Dict[str, Any]], registered) -> List[Dict[str, Any]]:
++    """candidates sorted best-first by rrf_score; returns them re-sorted after the boost."""
++    try:
++        hashes = registered()
++    except Exception:  # noqa: BLE001 - fail closed
++        hashes = frozenset()
++    if not hashes:
++        return candidates
++    for c in candidates[:CORRECTION_WINDOW]:
++        if hashlib.sha256(c["content"].encode("utf-8")).hexdigest() in hashes:
++            c["rrf_score"] *= CORRECTION_BOOST
++            c["registered_correction"] = True
++    return sorted(candidates, key=lambda x: x["rrf_score"], reverse=True)
++
++
+ class AthenaVectorStore:
+-    def __init__(self, db_path: Path = DB_PATH):
++    def __init__(self, db_path: Path = DB_PATH, registered_corrections=None):
++        self.registered_corrections = registered_corrections or _registry_hashes_cached
+         self.db_path = db_path
+         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+         self._init_db()
+@@ -578,6 +623,7 @@
+                 })
+ 
+             scored_candidates.sort(key=lambda x: x["rrf_score"], reverse=True)
++            scored_candidates = _apply_correction_boost(scored_candidates, self.registered_corrections)
+             return scored_candidates[:top_k]
+ 
+         # Fallback when numpy is unavailable
+@@ -599,6 +645,7 @@
+             })
+ 
+         scored.sort(key=lambda x: x.get("rrf_score", x["score"]), reverse=True)
++        scored = _apply_correction_boost(scored, self.registered_corrections)
+         return scored[:top_k]
+ 
+     def count(self) -> int:

@@ -28,10 +28,20 @@ def content_sha256(text: str) -> str:
 
 
 def _default_connect():
+    # athena-node's environment (athena_reader.env) provides DB_USER/DB_PASSWORD; ATHENA_DB_* is
+    # accepted first for callers that set it. athena_reader has SELECT on the registry.
     import os
     import psycopg2
     return psycopg2.connect(dbname=os.environ.get("DB_NAME", "telemetry"), host="127.0.0.1", port=5432,
-                            user=os.environ["ATHENA_DB_USER"], password=os.environ["ATHENA_DB_PASSWORD"])
+                            user=os.environ.get("ATHENA_DB_USER") or os.environ["DB_USER"],
+                            password=os.environ.get("ATHENA_DB_PASSWORD") or os.environ["DB_PASSWORD"])
+
+
+def registered_hashes(connect: Callable = _default_connect) -> set:
+    """Every registered content_sha256. Raises on failure; callers must treat that as "none"."""
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("SELECT content_sha256 FROM athena_correction_registry")
+        return {row[0] for row in cur.fetchall()}
 
 
 def is_registered_correction(text: str, connect: Callable = _default_connect) -> bool:

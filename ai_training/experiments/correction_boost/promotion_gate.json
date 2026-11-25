@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-11-25T20:11:48+00:00",
+  "decision": "REJECT_AND_KEEP_BASELINE",
+  "regression_suite_passed": true,
+  "improvements": [],
+  "regressions": [],
+  "unchanged": [
+    "hit@1",
+    "hit@5",
+    "mrr@10",
+    "refusal_accuracy"
+  ],
+  "blocking_reasons": [
+    "no_measurable_improvement"
+  ]
+}
