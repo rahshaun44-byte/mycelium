@@ -80,9 +80,13 @@ def _source_previews(sources: List[str], snapshot: Optional[Path]) -> Dict[str, 
     return fetch_source_previews(sources, snapshot)
 
 
+SOCIAL_EVAL = HERE.parent / "evaluation" / "athena_social" / "social_eval_v1.jsonl"
+
+
 @dataclass
 class PocketConfig:
     eval_set: Path = EVAL_DIR / "eval_set_v3.jsonl"
+    extra_eval_sets: Optional[tuple] = None
     review_file: Path = EVAL_DIR / "eval_set_v3.owner_review.jsonl"
     feedback_file: Path = DEFAULT_FEEDBACK
     training_status: Path = Path.home() / "qf-private/athena-training/status.json"
@@ -397,7 +401,13 @@ def create_app(cfg: Optional[PocketConfig] = None) -> FastAPI:
 
     # ---- train ------------------------------------------------------------------------
     def load_items() -> List[Dict[str, Any]]:
-        return _read_jsonl(cfg.eval_set)
+        items = _read_jsonl(cfg.eval_set)
+        extras = cfg.extra_eval_sets
+        if extras is None and cfg.eval_set == EVAL_DIR / "eval_set_v3.jsonl" and SOCIAL_EVAL.is_file():
+            extras = (SOCIAL_EVAL,)
+        for extra_path in (extras or ()):
+            items.extend(_read_jsonl(Path(extra_path)))
+        return items
 
     def verdict_state():
         owner, agent = {}, {}
@@ -424,11 +434,14 @@ def create_app(cfg: Optional[PocketConfig] = None) -> FastAPI:
             return {"item": None, "progress": progress}
         it = pending[0]
         a = agent.get(it["id"])
+        previews = _source_previews(it.get("expected_sources", []), cfg.snapshot)
+        if not previews and it.get("ideal_guidance"):
+            previews = {f"guidance ({it.get('category', 'social')})": it["ideal_guidance"]}
         return {"progress": progress, "item": {
             "id": it["id"], "question": it.get("question"), "expected_sources": it.get("expected_sources", []),
-            "expected_behavior": it.get("expected_behavior", "answer"), "kind": it.get("kind"),
+            "expected_behavior": it.get("expected_behavior", "answer"), "kind": it.get("kind") or it.get("category"),
             "agent_verdict": {"verdict": a.get("verdict"), "note": a.get("note", "")} if a else None,
-            "previews": _source_previews(it.get("expected_sources", []), cfg.snapshot),
+            "previews": previews,
         }}
 
     @app.post("/api/review/{qid}")

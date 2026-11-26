@@ -287,14 +287,68 @@ def add_question(
     return entry
 
 
+DEFAULT_ATHENA_URL = os.environ.get("ATHENA_URL", "http://127.0.0.1:8001/query")
+
+
+def sync_to_athena(
+    eval_path: Path = DEFAULT_EVAL_PATH,
+    store: Any = None,
+) -> Dict[str, Any]:
+    """Scrub and index the flowers, art & social deck into Athena's local vector store (idempotent)."""
+    from ai_training.training_pipeline.privacy_scrubber import scrub_text
+    from sentinel.intelligence.athena_vector_db import AthenaVectorStore
+
+    items = load_jsonl(eval_path)
+    vec_store = store if store is not None else AthenaVectorStore()
+
+    by_cat: Dict[str, List[Dict[str, Any]]] = {}
+    for it in items:
+        by_cat.setdefault(it["category"], []).append(it)
+
+    chunks_indexed = 0
+    sources: List[str] = []
+    for cat, cat_items in sorted(by_cat.items()):
+        source_key = f"social_knowledge:{cat}"
+        vec_store.delete_by_source(source_key)
+        for it in cat_items:
+            raw = (
+                f"# Soft Knowledge ({cat}) — {it['id']}\n\n"
+                f"**Question:** {it['question']}\n"
+                f"**Guidance:** {it.get('ideal_guidance', '').strip()}\n"
+            )
+            cleaned, _ = scrub_text(raw)
+            ok = vec_store.add_document(
+                content=cleaned.strip(),
+                source=source_key,
+                metadata={
+                    "category": cat,
+                    "question_id": it["id"],
+                    "evidence_tier": "general_knowledge",
+                    "access_role": "sovereign_internal",
+                },
+            )
+            if ok:
+                chunks_indexed += 1
+        sources.append(source_key)
+
+    vec_store.invalidate_cache()
+    return {
+        "chunks_indexed": chunks_indexed,
+        "sources": sources,
+        "total_vectors": vec_store.count(),
+    }
+
+
 def run_local_eval(
     eval_path: Path = DEFAULT_EVAL_PATH,
     category_filter: Optional[str] = None,
     limit: Optional[int] = None,
     model: str = "qwen3:4b",
+    via: str = "athena",
+    athena_url: str = DEFAULT_ATHENA_URL,
     ollama_url: str = DEFAULT_OLLAMA_URL,
 ) -> Dict[str, Any]:
-    """Run local Ollama chat evaluation over the flowers, art & social deck (100% local)."""
+    """Run local evaluation against live athena-node (:8001) or direct Ollama (:11434)."""
     items = load_jsonl(eval_path)
     if category_filter:
         items = [it for it in items if it.get("category") == category_filter]
@@ -309,27 +363,42 @@ def run_local_eval(
     passed = 0
 
     for it in items:
-        payload = {
-            "model": model,
-            "stream": False,
-            "think": False,
-            "options": {"num_predict": 200},
-            "messages": [
-                {"role": "system", "content": sys_prompt},
-                {"role": "user", "content": it["question"]},
-            ],
-        }
         t0 = time.monotonic()
-        req = urllib.request.Request(
-            f"{ollama_url.rstrip('/')}/api/chat",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=90) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        if via == "athena":
+            payload = {"question": it["question"], "top_k": 3, "mode": "tactical"}
+            req = urllib.request.Request(
+                athena_url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            answer = str(body.get("answer", "")).strip()
+            retrieval_status = body.get("retrieval_status", "UNKNOWN")
+        else:
+            payload = {
+                "model": model,
+                "stream": False,
+                "think": False,
+                "options": {"num_predict": 200},
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": it["question"]},
+                ],
+            }
+            req = urllib.request.Request(
+                f"{ollama_url.rstrip('/')}/api/chat",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=90) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+            answer = (body.get("message") or {}).get("content", "").strip()
+            retrieval_status = "DIRECT_OLLAMA"
+
         elapsed_ms = round((time.monotonic() - t0) * 1000.0, 1)
-        answer = (body.get("message") or {}).get("content", "").strip()
         ok = bool(answer)
         if ok:
             passed += 1
@@ -338,6 +407,7 @@ def run_local_eval(
             "category": it["category"],
             "question": it["question"],
             "answer": answer,
+            "retrieval_status": retrieval_status,
             "passed": ok,
             "elapsed_ms": elapsed_ms,
         })
@@ -346,7 +416,8 @@ def run_local_eval(
         "total": len(results),
         "passed": passed,
         "failed": len(results) - passed,
-        "model": model,
+        "via": via,
+        "model": "athena-node" if via == "athena" else model,
         "results": results,
     }
 
@@ -370,10 +441,14 @@ def main() -> int:
     p_add.add_argument("--behavior", default="answer", choices=VALID_BEHAVIORS)
     p_add.add_argument("--guidance", default="")
     p_add.add_argument("--split", default="dev", choices=("dev", "test"))
+    p_add.add_argument("--sync-athena", action="store_true", help="Re-sync deck into Athena after adding")
 
-    p_run = sub.add_parser("run-local", help="Run questions locally against Ollama (127.0.0.1)")
+    sub.add_parser("sync-athena", help="Scrub and index the flowers, art & social deck into Athena vector memory")
+
+    p_run = sub.add_parser("run-local", help="Run questions locally through Athena (:8001) or Ollama (:11434)")
     p_run.add_argument("--category", choices=VALID_CATEGORIES)
     p_run.add_argument("--limit", type=int, default=3)
+    p_run.add_argument("--via", default="athena", choices=("athena", "ollama"))
     p_run.add_argument("--model", default="qwen3:4b")
 
     args = parser.parse_args()
@@ -402,6 +477,16 @@ def main() -> int:
             split=args.split,
         )
         print(f"Added {entry['id']}: {entry['question']}")
+        if args.sync_athena:
+            res = sync_to_athena(args.eval_file)
+            print(f"Synced {res['chunks_indexed']} chunks into Athena (total vectors: {res['total_vectors']})")
+        return 0
+
+    if args.command == "sync-athena":
+        res = sync_to_athena(args.eval_file)
+        print(f"Synced {res['chunks_indexed']} chunks across {len(res['sources'])} categories into Athena.")
+        print(f"Sources: {', '.join(res['sources'])}")
+        print(f"Total Athena Vectors: {res['total_vectors']}")
         return 0
 
     if args.command == "run-local":
@@ -410,12 +495,13 @@ def main() -> int:
             category_filter=args.category,
             limit=args.limit,
             model=args.model,
+            via=args.via,
         )
         for r in report["results"]:
             tag = "PASS" if r["passed"] else "FAIL"
-            print(f"[{tag}] {r['id']} ({r['category']}, {r['elapsed_ms']}ms): {r['question']}")
+            print(f"[{tag}] {r['id']} ({r['category']}, {r['retrieval_status']}, {r['elapsed_ms']}ms): {r['question']}")
             print(f"  -> {r['answer'][:220]}")
-        print(f"\nSummary: {report['passed']}/{report['total']} passed (model={report['model']})")
+        print(f"\nSummary: {report['passed']}/{report['total']} passed (via={report['via']}, model={report['model']})")
         return 0 if report["failed"] == 0 else 1
 
     return 1
