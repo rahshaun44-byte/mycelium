@@ -48,7 +48,7 @@ FACTS_FILE = ROOT / "docs/evidence/audits/QF_AUDIT_FACTS.json"
 PROPOSALS_FILE = ROOT / "docs/evidence/audits/QF_AUTOPILOT_PROPOSALS.md"
 GUARDED_FILES = ["scripts/qf_audit_goal_engine.py", "scripts/qf_audit_autopilot.py", "scripts/qf_audit_delta.py"]
 ENGINE_TESTS = ["tests/test_qf_audit_goal_engine.py", "tests/test_qf_audit_delta.py"]
-HUMAN_FACTS = {"us_eligible", "terms_checked_on", "last_audit_date", "audited_commit", "audit_report_ref"}
+HUMAN_FACTS = {"us_eligible", "terms_checked_on", "last_audit_date", "audited_commit", "audit_report_ref", "dropped"}
 MACHINE_FACTS = {"scope_last_changed"}
 SCOPE_PATHS = ("src", "contracts")          # in-scope paths measured for scope_last_changed
 HARNESS_TIMEOUT_S = 1800
@@ -123,9 +123,9 @@ def parse_fact(kv: str) -> tuple[str, Any]:
         if not v.strip():
             raise ValueError("audit_report_ref must name the report (or be null)")
         return k, None if v.strip().lower() == "null" else v.strip()
-    if k == "us_eligible":
+    if k in ("us_eligible", "dropped"):
         if v.lower() not in ("true", "false"):
-            raise ValueError("us_eligible must be true or false")
+            raise ValueError(f"{k} must be true or false")
         return k, v.lower() == "true"
     datetime.strptime(v, "%Y-%m-%d")  # dates only
     return k, v
@@ -146,14 +146,22 @@ def git_repo_for(goal) -> Path | None:
         if (p / ".git").exists():
             return p
         p = p.parent
+    try:
+        troot = target_root(ROOT / goal.local_workdir)
+        repo_slug = getattr(goal, "repo_url", "").rstrip("/").split("/")[-1]
+        if repo_slug and (troot / repo_slug / ".git").exists():
+            return troot / repo_slug
+    except Exception:
+        pass
     return None
 
 
-def measure_scope_last_changed(repo: Path) -> str | None:
-    """Fetch upstream read-only and return the newest commit date (YYYY-MM-DD) touching in-scope paths."""
-    subprocess.run(["git", "-C", str(repo), "fetch", "--quiet", "--depth", "200", "origin"],
-                   capture_output=True, text=True, timeout=180)
-    ref = "FETCH_HEAD" if (repo / ".git" / "FETCH_HEAD").exists() else "HEAD"
+def measure_scope_last_changed(repo: Path, offline: bool = False) -> str | None:
+    """Return the newest commit date (YYYY-MM-DD) touching in-scope paths (fetches read-only unless offline)."""
+    if not offline:
+        subprocess.run(["git", "-C", str(repo), "fetch", "--quiet", "--depth", "200", "origin"],
+                       capture_output=True, text=True, timeout=180)
+    ref = "FETCH_HEAD" if (not offline and (repo / ".git" / "FETCH_HEAD").exists()) else "HEAD"
     paths = [p for p in SCOPE_PATHS if (repo / p).exists()] or ["."]
     r = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%cs", ref, "--", *paths],
                        capture_output=True, text=True, timeout=60)
@@ -211,10 +219,14 @@ def build_proposals(goals, facts, blocked, run_result, refused, deltas: dict[str
         else:
             out.append(f"- **{audit_id}** delta: {msg}")
     for b in blocked:
+        if str(b.get("reason", "")).startswith("dropped"):
+            continue
         out.append(f"- **{b['audit_id']}** ({b['name']}): {b['reason']}. Record facts with "
                    f"`--set-fact {b['audit_id']} us_eligible=… terms_checked_on=YYYY-MM-DD last_audit_date=YYYY-MM-DD` "
                    f"after reading the program terms and audit list.")
     for g in goals:
+        if getattr(g, "dropped", False):
+            continue
         if git_repo_for(g) is None and not g.local_workdir:
             out.append(f"- **{g.audit_id}**: no local clone, so scope_last_changed cannot be measured; clone "
                        f"{g.repo_url} under audit_targets/ and set local_workdir in the registry (human commit).")
@@ -230,6 +242,7 @@ def build_proposals(goals, facts, blocked, run_result, refused, deltas: dict[str
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--offline", action="store_true", help="Measure local HEAD only without git fetch")
     ap.add_argument("--set-fact", nargs="+", metavar=("AUDIT_ID", "KEY=VALUE"))
     ap.add_argument("--show-facts", action="store_true")
     args = ap.parse_args()
@@ -272,11 +285,13 @@ def main() -> int:
 
     # measure what can be measured
     for g in eng.COMPLIANT_GOAL_REGISTRY:
+        if facts.get(g.audit_id, {}).get("dropped", {}).get("value") is True:
+            continue
         repo = git_repo_for(g)
         if not repo:
             continue
         try:
-            d = measure_scope_last_changed(repo)
+            d = measure_scope_last_changed(repo, offline=args.offline)
         except Exception as exc:  # noqa: BLE001
             print(f"[{g.audit_id}] measure failed: {exc}")
             continue
@@ -293,6 +308,8 @@ def main() -> int:
     delta = _load_module("qf_audit_delta", "scripts/qf_audit_delta.py")
     deltas: dict[str, str] = {}
     for g in goals:
+        if g.dropped:
+            continue
         repo = git_repo_for(g)
         if not repo or not g.scope_paths:
             continue

@@ -10,5 +10,41 @@
     "verdict": "CONFIRMED",
     "note": "Reran: Foundry 4/4 (256 runs) on unmocked StrategyManager/DelegationManager/AllocationManager/StrategyBase; Halmos 4/4 calls real Snapshots + Pausable. Rounding tolerance only allows user-side dust loss (assertLe guards gain). Report states Halmos could not handle SlashingLib mulDiv. Program eligibility not independently checked.",
     "reviewed_at": "2026-11-22T15:56:37+00:00"
+  },
+  "QF-AUDIT-001": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CONFIRMED",
+    "note": "Re-ran BasicConstraintsRegressionTest 8/8 locally offline against live CertManager, P384Verifier, and Asn1Decode contracts; no actionable vulnerabilities claimed.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
+  },
+  "QF-AUDIT-002": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CONFIRMED",
+    "note": "Reviewed Hyperlane dossier: local upstream suite execution and 5 informational/architectural notes accurately distinguish offline RPC skips from contract behavior; no actionable vulnerabilities claimed.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
+  },
+  "QF-AUDIT-003": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CONFIRMED",
+    "note": "Reviewed USDT0 dossier: static source review against Sourcify-matched contracts and 9 prior published audit reports; no local Foundry/Halmos execution claimed.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
+  },
+  "QF-AUDIT-004": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CORRECTED",
+    "note": "Re-ran Foundry 4/4 and Halmos 4/4 locally, but code review found IsolationDebtTest.t.sol exercises standalone model IsolationDebtAccounting.sol rather than live Aave Pool/IsolationModeLogic and HalmosIsolationProof.t.sol proves pure integer-division identities with zero Aave imports; corrections block added to dossier.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
+  },
+  "QF-AUDIT-005": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CORRECTED",
+    "note": "Re-ran Foundry 7/7 (1,000 fuzz runs) against live PoolManager/Hooks and Halmos 5/5 locally; 3 of 5 Halmos checks call real v4-core libraries (BalanceDelta, SafeCast, Currency) while Theorems 2 and 5 verify pure local arithmetic models rather than Hooks.sol/NonzeroDeltaCount.sol; corrections block added to dossier.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
+  },
+  "QF-AUDIT-006": {
+    "reviewer": "antigravity-session-2026-11-26",
+    "verdict": "CORRECTED",
+    "note": "Re-ran Foundry 4/4 (1,500 fuzz runs) against live Vat/Dog/Clipper/DssFlash and Halmos 4/4 locally; QF006_HalmosSkyProof.t.sol has zero contract imports and verifies 4 pure local uint256 identities; corrections block added to dossier.",
+    "reviewed_at": "2026-11-26T05:29:06+00:00"
   }
 }

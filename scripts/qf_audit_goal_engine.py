@@ -93,6 +93,7 @@ class AuditGoal:
     scope_paths: list[str] = field(default_factory=list)
     audited_commit: str | None = None        # human fact: commit the newest audit reviewed (null = full scope)
     audit_report_ref: str | None = None      # human fact: which report that commit was read from
+    dropped: bool = False                    # human fact: owner dropped target (do not select or re-propose)
 
     def priority_score(self) -> float:
         """Signal-to-noise research score prioritizing fresh upgrades and integration boundaries over saturated cores."""
@@ -133,6 +134,8 @@ def selection_gate(goal: "AuditGoal", today: date | None = None) -> tuple[bool, 
     """Fail-closed gate: a goal is selectable only when the facts that make it worth a researcher's time are
     recorded. Bounty size never overrides a failed gate."""
     today = today or datetime.now(timezone.utc).date()
+    if goal.dropped:
+        return False, "dropped by owner"
     if goal.us_eligible is None:
         return False, "needs triage: US eligibility not recorded"
     if goal.us_eligible is False:
@@ -188,6 +191,8 @@ COMPLIANT_GOAL_REGISTRY: list[AuditGoal] = [
         complexity_score=8,
         formal_verifiability_score=7,
         primary_invariants=["AWS root anchoring", "CA path-length propagation", "DER/CBOR strict parsing"],
+        local_workdir="audit_targets/base-nitro-validator",
+        foundry_cmd=["forge", "test", "--match-contract", "BasicConstraintsRegressionTest"],
     ),
     AuditGoal(
         audit_id="QF-AUDIT-002",
@@ -203,6 +208,7 @@ COMPLIANT_GOAL_REGISTRY: list[AuditGoal] = [
         complexity_score=8,
         formal_verifiability_score=7,
         primary_invariants=["ISM replay protection", "Validator threshold verification"],
+        local_workdir="audit_targets/hyperlane/hyperlane-monorepo",
     ),
     AuditGoal(
         audit_id="QF-AUDIT-003",
@@ -233,6 +239,9 @@ COMPLIANT_GOAL_REGISTRY: list[AuditGoal] = [
         complexity_score=9,
         formal_verifiability_score=8,
         primary_invariants=["Isolation mode debt ceiling rounding", "Interest self-healing reset"],
+        local_workdir="audit_targets/aave-v3/foundry_test",
+        foundry_cmd=["forge", "test", "--match-contract", "IsolationDebtTest"],
+        halmos_cmd=["halmos", "--contract", "HalmosIsolationProof"],
     ),
     AuditGoal(
         audit_id="QF-AUDIT-005",
@@ -403,8 +412,16 @@ def verify_policy_compliance(goal: AuditGoal, cmd: list[str] | None = None) -> N
 
 
 def run_bounded_command(cmd: list[str], cwd: Path, use_systemd: bool = True) -> dict[str, Any]:
-    """Executes a local verification command under systemd memory limits."""
+    """Executes a local verification command under systemd memory limits and FOUNDRY_OFFLINE=true."""
     full_cmd = (SYSTEMD_MEM_WRAPPER + cmd) if use_systemd else cmd
+    env = dict(os.environ)
+    env["FOUNDRY_OFFLINE"] = "true"
+    extra_bins = [str(Path.home() / ".local" / "bin"), str(Path.home() / ".foundry" / "bin")]
+    cur_path = env.get("PATH", "/usr/bin:/bin").split(os.pathsep)
+    for b in reversed(extra_bins):
+        if b not in cur_path:
+            cur_path.insert(0, b)
+    env["PATH"] = os.pathsep.join(cur_path)
     t0 = time.monotonic()
     proc = subprocess.run(
         full_cmd,
@@ -412,6 +429,7 @@ def run_bounded_command(cmd: list[str], cwd: Path, use_systemd: bool = True) -> 
         capture_output=True,
         text=True,
         check=False,
+        env=env,
     )
     elapsed = round(time.monotonic() - t0, 3)
     return {
@@ -523,6 +541,11 @@ def main() -> int:
         action="store_true",
         help="Validate compliance gates without running subprocesses",
     )
+    parser.add_argument(
+        "--ingest-athena",
+        action="store_true",
+        help="Scrub PII and ingest the active goal's verified dossier/report into Athena vector memory",
+    )
     parser.add_argument("--record-review", metavar="AUDIT_ID",
                         help="Record a human review of a goal's claims (needs --reviewer, --verdict, --note)")
     parser.add_argument("--reviewer")
@@ -568,6 +591,23 @@ def main() -> int:
         print(f"  Foundry   : {exec_report['foundry']['summary']} ({exec_report['foundry']['elapsed_sec']}s)")
     if "halmos" in exec_report:
         print(f"  Halmos    : {exec_report['halmos']['summary']} ({exec_report['halmos']['elapsed_sec']}s)")
+
+    if args.ingest_athena and is_goal_completed(active_goal):
+        if str(ROOT_DIR) not in sys.path:
+            sys.path.insert(0, str(ROOT_DIR))
+        from scripts.ingest_audit_dossiers_to_athena import ingest_audit_artifacts
+        from sentinel.intelligence.athena_vector_db import AthenaVectorStore
+
+        ingest_res = ingest_audit_artifacts(
+            AthenaVectorStore(),
+            audit_id_filter=active_goal.audit_id,
+            dry_run=args.dry_run,
+        )
+        exec_report["athena_ingest"] = {
+            "chunks_indexed": ingest_res["total_chunks"],
+            "sources_count": ingest_res["sources_count"],
+            "dry_run": args.dry_run,
+        }
 
     completed_ids = [g.audit_id for g in COMPLIANT_GOAL_REGISTRY if is_goal_completed(g)]
     next_goal, blocked = select_next_better_goal()

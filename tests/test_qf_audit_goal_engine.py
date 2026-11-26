@@ -102,4 +102,10 @@ def test_review_ledger_records_and_reports(monkeypatch, tmp_path):
 
 def test_goal_defaults_have_no_scope_and_null_baseline():
     g = _goal()
-    assert g.scope_paths == [] and g.audited_commit is None and g.audit_report_ref is None
+    assert g.scope_paths == [] and g.audited_commit is None and g.audit_report_ref is None and g.dropped is False
+
+
+def test_dropped_goal_is_blocked_even_when_facts_pass():
+    ok, why = eng.selection_gate(_goal(dropped=True), today=TODAY)
+    assert not ok and "dropped" in why
+

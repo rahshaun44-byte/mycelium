@@ -39,5 +39,11 @@
     "dss_flash_supply_conserved": true,
     "immunefi_submission_recommended": false,
     "summary": "Negative exploitability result: Sky/MakerDAO core Vat, Dog, Clipper, and DssFlash invariants strictly held under live-contract Foundry fuzzing (1,500 runs) and Halmos symbolic verification (14 paths)."
-  }
+  },
+  "corrections": [
+    {
+      "date": "2026-11-26",
+      "change": "Independent code review: Foundry suite (4/4, 1,500 fuzz runs) exercises live Vat.sol, Dog.sol, Clipper.sol, Vow.sol, Spotter.sol, and DssFlash.sol. Halmos suite QF006_HalmosSkyProof.t.sol has zero contract imports and verifies 4 pure local uint256 arithmetic identities rather than calling Vat/Dog/Clipper/DssFlash."
+    }
+  ]
 }

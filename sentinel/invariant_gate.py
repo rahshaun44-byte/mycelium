@@ -262,6 +262,89 @@ def check_tpm_pcr(pcr_index: int = 15) -> Dict[str, Any]:
     }
 
 
+def _tpm2_env() -> Dict[str, str]:
+    """Ensure ~/.local/bin is on PATH so tpm2-tools binaries resolve under systemd and non-login shells."""
+    env = dict(os.environ)
+    local_bin = str(Path.home() / ".local" / "bin")
+    path_parts = env.get("PATH", "/usr/bin:/bin").split(os.pathsep)
+    if local_bin not in path_parts:
+        env["PATH"] = os.pathsep.join([local_bin, *path_parts])
+    return env
+
+
+def verify_live_tpm_quote(pcr_index: int = 15, tpm_device: Path = Path("/dev/tpmrm0")) -> Tuple[bool, str]:
+    """Generate a nonce-bound TPM 2.0 quote on silicon and cryptographically verify its signature.
+
+    Uses an Endorsement Key (EK) + Attestation Key (AK) on ``/dev/tpmrm0`` with a fresh 256-bit
+    random nonce, signs ``sha256:<pcr_index>`` via ``tpm2_quote``, and verifies the ECDSA signature,
+    nonce binding, and PCR digest via ``tpm2_checkquote``. Always flushes transient TPM handles.
+    """
+    import secrets
+    import shutil
+    import tempfile
+
+    if not tpm_device.exists():
+        return False, f"TPM resource manager {tpm_device} not present"
+
+    env = _tpm2_env()
+    required_bins = ("tpm2_createek", "tpm2_createak", "tpm2_quote", "tpm2_checkquote", "tpm2_flushcontext")
+    for binary in required_bins:
+        if shutil.which(binary, path=env.get("PATH")) is None:
+            return False, f"Missing required verifier binary: {binary}"
+
+    nonce = secrets.token_hex(32)
+    with tempfile.TemporaryDirectory(prefix="qf_tpm_quote_") as tmpdir:
+        tmp = Path(tmpdir)
+        ek_ctx = tmp / "ek.ctx"
+        ek_pub = tmp / "ek.pub"
+        ak_ctx = tmp / "ak.ctx"
+        ak_pub = tmp / "ak.pub"
+        q_msg = tmp / "quote.msg"
+        q_sig = tmp / "quote.sig"
+        q_pcrs = tmp / "quote.pcrs"
+        steps = [
+            ("createek", ["tpm2_createek", "-c", str(ek_ctx), "-G", "ecc", "-u", str(ek_pub)]),
+            (
+                "createak",
+                [
+                    "tpm2_createak", "-C", str(ek_ctx), "-c", str(ak_ctx),
+                    "-G", "ecc", "-g", "sha256", "-s", "ecdsa", "-u", str(ak_pub), "-f", "pem",
+                ],
+            ),
+            (
+                "quote",
+                [
+                    "tpm2_quote", "-c", str(ak_ctx), "-l", f"sha256:{pcr_index}", "-q", nonce,
+                    "-m", str(q_msg), "-s", str(q_sig), "-o", str(q_pcrs), "-g", "sha256",
+                ],
+            ),
+            (
+                "checkquote",
+                [
+                    "tpm2_checkquote", "-u", str(ak_pub), "-m", str(q_msg), "-s", str(q_sig),
+                    "-f", str(q_pcrs), "-g", "sha256", "-q", nonce,
+                ],
+            ),
+        ]
+        try:
+            for step_name, argv in steps:
+                proc = subprocess.run(argv, capture_output=True, text=True, timeout=10, env=env)
+                if proc.returncode != 0:
+                    err = (proc.stderr or proc.stdout or "non-zero exit").strip().splitlines()
+                    tail = err[-1] if err else f"exit {proc.returncode}"
+                    return False, f"TPM {step_name} failed: {tail}"
+            if not q_sig.exists() or q_sig.stat().st_size == 0:
+                return False, "TPM quote signature artifact missing or empty"
+            return True, f"Verified live Pluton TPM 2.0 ECDSA quote over sha256:{pcr_index} (nonce {nonce[:12]}...)"
+        except Exception as exc:
+            return False, f"TPM quote verification error: {exc}"
+        finally:
+            try:
+                subprocess.run(["tpm2_flushcontext", "-t"], capture_output=True, timeout=5, env=env)
+            except Exception:
+                pass
+
+
 def check_tpm_attestation(verified: Optional[bool] = None) -> Dict[str, Any]:
     """Report TPM quote attestation status.
 
@@ -390,7 +473,8 @@ def main():
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # all command
-    subparsers.add_parser("all", help="Evaluate composite system integrity audit (Solvency + Anchor + PCR + Attestation)")
+    all_p = subparsers.add_parser("all", help="Evaluate composite system integrity audit (Solvency + Anchor + PCR + Attestation)")
+    all_p.add_argument("--verify-quote", action="store_true", help="Generate and verify a live Pluton TPM 2.0 ECDSA quote over PCR 15")
 
     # solvency / memory command
     subparsers.add_parser("solvency", help="Check system solvency (AVAILABLE >= OBLIGATED)")
@@ -405,12 +489,17 @@ def main():
     pcr_p.add_argument("--index", type=int, default=15, help="PCR register index (default: 15)")
 
     # attestation command
-    subparsers.add_parser("attestation", help="Inspect TPM Quote cryptographic attestation status")
+    att_p = subparsers.add_parser("attestation", help="Inspect TPM Quote cryptographic attestation status")
+    att_p.add_argument("--verify-quote", action="store_true", help="Generate and verify a live Pluton TPM 2.0 ECDSA quote over PCR 15")
 
     args = parser.parse_args()
 
     if args.command == "all":
-        res = evaluate_all_invariants(evaluator="cli_all")
+        verified_flag: Optional[bool] = None
+        quote_note: Optional[str] = None
+        if args.verify_quote:
+            verified_flag, quote_note = verify_live_tpm_quote(pcr_index=15)
+        res = evaluate_all_invariants(evaluator="cli_all", verified_attestation=verified_flag)
         color = GREEN if res["all_allowed"] else RED
         
         print(f"\n{BOLD}{CYAN}╔═══════════════════════════════════════════════════════════════════╗{RESET}")
@@ -455,10 +544,12 @@ def main():
 
         # 4. TPM_ATTESTATION
         att = res["evaluations"]["tpm_attestation"]
-        att_col = YELLOW
+        att_col = GREEN if att["allowed"] else YELLOW
         atp = att["payload"]
         print(f"{BOLD}TPM_ATTESTATION{RESET} [{att_col}{att['verdict']}{RESET}]")
         print(f"  Condition:            {atp.get('condition')}")
+        if quote_note:
+            print(f"  Quote Verifier:       {quote_note}")
         print(f"{BOLD}{CYAN}───────────────────────────────────────────────────────────────────{RESET}\n")
         sys.exit(0 if res["all_allowed"] else 2)
 
@@ -472,7 +563,8 @@ def main():
         payload = check_tpm_pcr(args.index)
         title = f"TPM 2.0 PCR {args.index} Observation"
     elif args.command == "attestation":
-        payload = check_tpm_attestation()
+        verified_flag = verify_live_tpm_quote(pcr_index=15)[0] if args.verify_quote else None
+        payload = check_tpm_attestation(verified=verified_flag)
         title = "TPM 2.0 Cryptographic Attestation"
     else:
         sys.exit(1)

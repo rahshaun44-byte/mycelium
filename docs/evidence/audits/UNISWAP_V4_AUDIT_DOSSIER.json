@@ -33,5 +33,11 @@
       "status": "Documented known caveat in PoolManager.sol:346; integrators must call sync(ADDRESS_ZERO) prior to native ETH settlement.",
       "empirical_evidence": "QF005_HookFlashAccountingAudit::test_TransientSyncDirtySlotCrossUnlockDoS"
     }
+  ],
+  "corrections": [
+    {
+      "date": "2026-11-26",
+      "change": "Independent code review: Foundry suite (7/7, 1,000 fuzz runs) exercises live PoolManager.sol, Hooks.sol, Currency.sol, and TransientStateLibrary.sol. In Halmos, 3 of 5 theorems call real v4-core libraries (BalanceDelta, SafeCast, Currency), while Theorems 2 and 5 (beforeSwapDeltaSignPreservation, nonzeroDeltaCountBijection) verify pure local arithmetic models rather than calling Hooks.sol/NonzeroDeltaCount.sol directly."
+    }
   ]
 }

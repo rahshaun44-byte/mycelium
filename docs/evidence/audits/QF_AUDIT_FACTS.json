@@ -24,6 +24,11 @@
       "set_by": "human",
       "value": "6476e9d91245b0934377ef09edd201f6bf0e46ec"
     },
+    "dropped": {
+      "set_at": "2026-11-26T05:28:29+00:00",
+      "set_by": "human",
+      "value": true
+    },
     "last_audit_date": {
       "set_at": "2026-11-23T20:20:58+00:00",
       "set_by": "human",

@@ -166,3 +166,36 @@ def test_wasm_evaluator_failure_is_reported_not_silent(monkeypatch, caplog):
     assert allow is False
     assert any("Wasm evaluator failed" in r.getMessage() and "RuntimeError" in r.getMessage()
                for r in caplog.records)
+
+
+def test_verify_live_tpm_quote_fails_closed_when_device_missing(tmp_path):
+    from sentinel.invariant_gate import verify_live_tpm_quote
+
+    ok, detail = verify_live_tpm_quote(pcr_index=15, tpm_device=tmp_path / "missing_tpmrm0")
+    assert ok is False
+    assert "not present" in detail
+
+
+def test_verify_live_tpm_quote_fails_closed_on_checkquote_rejection_and_flushes(monkeypatch, tmp_path):
+    import shutil
+    import subprocess
+    import sentinel.invariant_gate as gate_mod
+
+    fake_tpm = tmp_path / "tpmrm0"
+    fake_tpm.write_bytes(b"")
+    monkeypatch.setattr(shutil, "which", lambda binary, path=None: f"/usr/bin/{binary}")
+
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv[0])
+        if argv[0] == "tpm2_checkquote":
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="ERROR: signature mismatch")
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(gate_mod.subprocess, "run", fake_run)
+    ok, detail = gate_mod.verify_live_tpm_quote(pcr_index=15, tpm_device=fake_tpm)
+    assert ok is False
+    assert "checkquote failed" in detail
+    assert "tpm2_flushcontext" in calls
+

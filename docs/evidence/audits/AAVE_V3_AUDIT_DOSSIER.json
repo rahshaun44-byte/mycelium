@@ -57,5 +57,11 @@
       "impact": "To reduce gas, Aave uses a 3-term binomial expansion for compound interest. The truncation undercharges borrowers and underpays suppliers by a negligible fraction of a basis point over typical block intervals.",
       "status": "Engineered trade-off acknowledged in protocol design"
     }
+  ],
+  "corrections": [
+    {
+      "date": "2026-11-26",
+      "change": "Independent code review: IsolationDebtTest.t.sol exercises standalone model IsolationDebtAccounting.sol rather than deploying live Aave Pool/IsolationModeLogic contracts, and HalmosIsolationProof.t.sol proves pure integer-division identities with zero Aave imports."
+    }
   ]
 }

@@ -55,6 +55,24 @@ def compute_file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def resolve_audit_id(path: Path, explicit_id: Optional[str] = None) -> str:
+    """Resolve canonical QF-AUDIT-XXX ID from COMPLIANT_GOAL_REGISTRY or explicit field."""
+    if explicit_id:
+        return explicit_id
+    stem_prefix = path.stem.split("_AUDIT")[0].split("_DELTA")[0]
+    if stem_prefix.startswith("QF-"):
+        return stem_prefix
+    try:
+        from scripts.qf_audit_goal_engine import COMPLIANT_GOAL_REGISTRY
+        for goal in COMPLIANT_GOAL_REGISTRY:
+            goal_prefix = Path(goal.dossier_filename).stem.split("_AUDIT")[0]
+            if goal_prefix == stem_prefix:
+                return goal.audit_id
+    except Exception:
+        pass
+    return stem_prefix
+
+
 def chunk_dossier(dossier_path: Path) -> List[Dict[str, Any]]:
     """
     Parses an audit dossier JSON and generates structured semantic chunks
@@ -64,7 +82,7 @@ def chunk_dossier(dossier_path: Path) -> List[Dict[str, Any]]:
     dossier = json.loads(raw_text)
     file_sha256 = compute_file_sha256(dossier_path)
 
-    audit_id = dossier.get("audit_id") or dossier_path.stem.split("_AUDIT")[0]
+    audit_id = resolve_audit_id(dossier_path, dossier.get("audit_id"))
     target = dossier.get("target") or dossier.get("audit_target") or dossier_path.stem
     repo = dossier.get("repository") or dossier.get("repository_url") or "local_repository"
     pinned = dossier.get("pinned_commit") or dossier.get("pinned_tag") or "HEAD"
@@ -242,6 +260,33 @@ def chunk_dossier(dossier_path: Path) -> List[Dict[str, Any]]:
             },
         })
 
+    # 6. Review Corrections & Epistemic Boundaries (never overstate verification)
+    corrections = dossier.get("corrections") or []
+    if corrections:
+        corr_lines = [
+            f"- ({c.get('date', 'undated')}) {c.get('change', '')}" if isinstance(c, dict) else f"- {c}"
+            for c in corrections
+        ]
+        corr_content = (
+            f"# Independent Review Corrections & Epistemic Limits: {audit_id} ({target})\n\n"
+            + "\n".join(corr_lines) + "\n"
+        )
+        scrubbed_corr, _ = scrub_text(corr_content)
+        chunks.append({
+            "chunk_type": "review_corrections",
+            "title": f"{audit_id} Review Corrections",
+            "content": scrubbed_corr.strip(),
+            "metadata": {
+                "audit_id": audit_id,
+                "target": target,
+                "category": "security_audit",
+                "evidence_tier": "verified",
+                "access_role": "sovereign_internal",
+                "doc_sha256": file_sha256,
+                "chunk_type": "review_corrections",
+            },
+        })
+
     return chunks
 
 
@@ -251,7 +296,7 @@ def chunk_report(report_path: Path) -> List[Dict[str, Any]]:
     """
     raw_text = report_path.read_text(encoding="utf-8")
     file_sha256 = compute_file_sha256(report_path)
-    audit_id = report_path.stem.split("_AUDIT")[0]
+    audit_id = resolve_audit_id(report_path)
 
     # Split by level 2 headings
     sections = raw_text.split("\n## ")

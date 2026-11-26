@@ -237,8 +237,14 @@ class QuantumFlexAuditor:
         # 5b. Direct composite invariant evaluation (Solvency + TPM Anchor + PCR15 + Attestation via live OPA)
         t0 = time.time()
         try:
-            from sentinel.invariant_gate import evaluate_all_invariants
-            res = evaluate_all_invariants(evaluator="quantumflex_audit")
+            import inspect
+            from sentinel.invariant_gate import evaluate_all_invariants, verify_live_tpm_quote
+            params = inspect.signature(evaluate_all_invariants).parameters
+            if "verified_attestation" in params:
+                quote_ok, _quote_detail = verify_live_tpm_quote(pcr_index=15)
+                res = evaluate_all_invariants(evaluator="quantumflex_audit", verified_attestation=quote_ok)
+            else:
+                res = evaluate_all_invariants(evaluator="quantumflex_audit")
             ms = (time.time() - t0) * 1000.0
             all_allowed = bool(res.get("all_allowed"))
             overall = res.get("overall_verdict", "UNKNOWN")

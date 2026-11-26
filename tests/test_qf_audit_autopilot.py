@@ -122,3 +122,29 @@ def test_qf010_scope_is_the_contest_folder():
     eng = ap._load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
     g = {x.audit_id: x for x in eng.COMPLIANT_GOAL_REGISTRY}["QF-AUDIT-010"]
     assert g.scope_paths == ["src/adapters/midnight"]
+
+
+def test_dropped_fact_suppresses_proposals():
+    assert ap.parse_fact("dropped=true") == ("dropped", True)
+    assert ap.parse_fact("dropped=false") == ("dropped", False)
+    eng = ap._load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
+    dropped_goal = ap.merge_facts(eng.COMPLIANT_GOAL_REGISTRY[-1], {"QF-AUDIT-010": {"dropped": {"value": True}}})
+    blocked = [{"audit_id": "QF-AUDIT-010", "name": "Midnight", "reason": "dropped by owner"}]
+    out = ap.build_proposals([dropped_goal], {}, blocked, None, [], deltas={})
+    assert not any("QF-AUDIT-010" in line for line in out)
+
+
+def test_git_repo_for_resolves_sibling_clone_under_target_root():
+    eng = ap._load_module("qf_audit_goal_engine", "scripts/qf_audit_goal_engine.py")
+    by_id = {x.audit_id: x for x in eng.COMPLIANT_GOAL_REGISTRY}
+    for aid, expected_dir in [
+        ("QF-AUDIT-001", "base-nitro-validator"),
+        ("QF-AUDIT-002", "hyperlane-monorepo"),
+        ("QF-AUDIT-004", "aave-v3-core"),
+        ("QF-AUDIT-006", "dss"),
+        ("QF-AUDIT-008", "eigenlayer-contracts"),
+    ]:
+        repo = ap.git_repo_for(by_id[aid])
+        if (ROOT / "audit_targets").exists() and repo is not None:
+            assert repo.name == expected_dir
+
