@@ -29,12 +29,15 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 DEFAULT_EVAL_PATH = ROOT_DIR / "ai_training" / "evaluation" / "athena_social" / "social_eval_v1.jsonl"
+DEFAULT_STATE_PATH = ROOT_DIR / "ai_training" / "evaluation" / "athena_social" / "daily_curriculum_state.json"
 DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
 
 VALID_CATEGORIES = (
     "flowers_and_nature",
     "art_and_creativity",
     "social_and_everyday",
+    "creating_things",
+    "nurturing_things",
 )
 
 VALID_BEHAVIORS = ("answer", "refuse")
@@ -422,9 +425,263 @@ def run_local_eval(
     }
 
 
+def daily_curriculum_queue() -> List[Dict[str, Any]]:
+    """Ordered daily expansion curriculum: first 'creating_things', then 'nurturing_things'."""
+    return [
+        # --- Stage 1: Creating Things (12 questions — 2 daily drops of 6) ---
+        {
+            "category": "creating_things",
+            "question": "How do you turn a rough idea in your head into a simple first prototype you can hold or test?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Sketch the simplest working version, pick inexpensive everyday materials or tools, build a tiny proof-of-concept quickly, and learn from touching the real thing.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "Why does starting small often lead to better creations than waiting until everything feels perfect?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Small starts build momentum, reveal real-world feedback early, and let you refine through iteration instead of stalling in planning.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "How can creative constraints—like using only three colors or simple tools—actually spark stronger work?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Limits remove decision paralysis, force inventive problem-solving, and give the finished piece visual or structural coherence.",
+            "split": "test",
+        },
+        {
+            "category": "creating_things",
+            "question": "What makes handmade crafts like woodworking, pottery, or baking feel deeply satisfying?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Engaging the hands and senses, seeing raw materials transform step by step, and ending with a tangible, useful object made with care.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "How can you break a large creative project into calm, finishable milestones?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Define the finished goal, split it into small visible stages (sketch, rough build, refine, finish), and focus only on the next concrete piece.",
+            "split": "test",
+        },
+        {
+            "category": "creating_things",
+            "question": "How do you learn from an imperfect first draft or failed experiment without losing creative momentum?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Treat the first draft as discovery data: name one thing that worked and one thing to adjust, then try a lighter, better second pass.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "How do designers balance usefulness and beauty when creating everyday objects?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Start with how the object feels and works in real hands, then refine proportion, texture, and simplicity so form naturally supports function.",
+            "split": "test",
+        },
+        {
+            "category": "creating_things",
+            "question": "What is worth checking when choosing raw materials before starting a handmade build?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Durability, how the material ages or handles wear, whether your tools match it, and whether it is safe and pleasant to work with.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "Why do many builders and artists keep a simple notebook or sketchbook nearby?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Capturing fleeting sketches, measurements, and ideas on paper clears the mind and lets small sparks connect into richer projects later.",
+            "split": "test",
+        },
+        {
+            "category": "creating_things",
+            "question": "How do you know when a painting, song, or handmade project is truly finished?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Step back for a day and look with fresh eyes; when further tweaks no longer add clarity or life and start risking overworking it, it is done.",
+            "split": "dev",
+        },
+        {
+            "category": "creating_things",
+            "question": "What helps two people collaborate creatively without stepping on each other's vision?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Agree on the shared purpose first, divide clear areas of ownership, listen curiously to each other's ideas, and test differences on small drafts.",
+            "split": "test",
+        },
+        {
+            "category": "creating_things",
+            "question": "How can a calm, uncluttered workspace make it easier to create every day?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Good natural light, frequently used tools within reach, and a clear table lower friction so starting takes seconds instead of willpower.",
+            "split": "dev",
+        },
+        # --- Stage 2: Nurturing Things (12 questions — 2 daily drops of 6) ---
+        {
+            "category": "nurturing_things",
+            "question": "What do healthy soil, steady sunlight, and gentle watering teach about nurturing any living thing?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Growth thrives on consistent foundational care—strong roots, the right environment, and steady attention—rather than forcing rapid results.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "Why do small, consistent daily habits nurture growth better than occasional intense bursts?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Steady small care compounds quietly without causing burnout or shock, giving living things and skills time to adapt and strengthen.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How can you tell when a houseplant or garden bed needs a gentler touch rather than more water or fertilizer?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Check soil moisture below the surface, look for yellowing leaves or soggy roots, and adjust light or drainage before adding more inputs.",
+            "split": "test",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "Why does careful pruning help a rose bush or fruit tree grow stronger and healthier?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Removing dead, crowded, or weak branches opens airflow and sunlight and redirects the plant's energy into vibrant new shoots and blooms.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How can you warmly encourage someone who is just starting to learn a new craft or skill?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Notice specific effort and progress, celebrate small wins, normalize early mistakes, and offer one helpful tip only when asked.",
+            "split": "test",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "Why are rest, winter dormancy, and quiet seasons essential to long-term growth?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Dormancy lets roots store energy, repair tissue, and prepare for stronger spring blooms; people and creative projects need recovery cycles too.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How do you care for good tools, musical instruments, or handmade items so they last for decades?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Clean them after use, keep wood oiled and metal dry, store them away from extreme humidity, and repair minor wear early.",
+            "split": "test",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "What small, reliable gestures nurture a friendship over many years?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Remembering meaningful dates, checking in without needing a favor, listening fully without interrupting, and showing up consistently.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How do you create a peaceful home environment where both plants and people feel grounded?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Fresh air, natural light, living greenery, tidy shared spaces, and unhurried rhythms that welcome rest and warmth.",
+            "split": "test",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How can you nurture a fragile new idea before exposing it to harsh criticism?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Give it protected time to take shape in private sketches or small tests, share it first with thoughtful listeners, and strengthen its core before broad critique.",
+            "split": "dev",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "How do patience and curiosity keep long-term stewardship joyful instead of feeling like a chore?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Noticing subtle seasonal changes and enjoying the daily rhythm of tending turns maintenance into a grounding ritual.",
+            "split": "test",
+        },
+        {
+            "category": "nurturing_things",
+            "question": "What does it mean to tend a garden or craft so well that it keeps flourishing for the next generation?",
+            "expected_behavior": "answer",
+            "ideal_guidance": "Enriching the soil, saving seeds, documenting techniques clearly, and sharing knowledge generously so what you built outlives a single season.",
+            "split": "dev",
+        },
+    ]
+
+
+def daily_drop(
+    eval_path: Path = DEFAULT_EVAL_PATH,
+    state_path: Path = DEFAULT_STATE_PATH,
+    count: int = 6,
+    sync_athena: bool = False,
+    force: bool = False,
+    today: Optional[str] = None,
+    store: Any = None,
+) -> Dict[str, Any]:
+    """Append the next daily batch of soft questions (creating_things -> nurturing_things).
+
+    Idempotent per calendar day unless force=True. Immediately visible in Athena Pocket on Pixel.
+    """
+    from datetime import date as _date
+
+    today_str = today or _date.today().isoformat()
+    state: Dict[str, Any] = {}
+    if state_path.is_file():
+        try:
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+        except Exception:
+            state = {}
+
+    if not force and state.get("last_drop_date") == today_str:
+        return {
+            "dropped_count": 0,
+            "dropped_ids": [],
+            "categories": [],
+            "reason": "already_dropped_today",
+            "date": today_str,
+        }
+
+    existing = load_jsonl(eval_path)
+    existing_questions = {it.get("question", "").strip().lower() for it in existing}
+    remaining = [
+        q for q in daily_curriculum_queue()
+        if q["question"].strip().lower() not in existing_questions
+    ]
+    batch = remaining[: max(0, count)]
+
+    dropped_ids: List[str] = []
+    categories: List[str] = []
+    for q in batch:
+        entry = add_question(
+            eval_path=eval_path,
+            category=q["category"],
+            question=q["question"],
+            expected_behavior=q.get("expected_behavior", "answer"),
+            ideal_guidance=q.get("ideal_guidance", ""),
+            split=q.get("split", "dev"),
+        )
+        dropped_ids.append(entry["id"])
+        if entry["category"] not in categories:
+            categories.append(entry["category"])
+
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    new_state = {
+        "last_drop_date": today_str,
+        "last_dropped_ids": dropped_ids,
+        "last_categories": categories,
+        "remaining_in_curriculum": max(0, len(remaining) - len(batch)),
+    }
+    state_path.write_text(json.dumps(new_state, indent=2) + "\n", encoding="utf-8")
+
+    sync_res = None
+    if sync_athena and dropped_ids:
+        sync_res = sync_to_athena(eval_path, store=store)
+
+    return {
+        "dropped_count": len(dropped_ids),
+        "dropped_ids": dropped_ids,
+        "categories": categories,
+        "remaining_in_curriculum": new_state["remaining_in_curriculum"],
+        "date": today_str,
+        "athena_sync": sync_res,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="QuantumFlex Soft Social, Flowers & Art Question Bank Builder (100% Local)"
+        description="QuantumFlex Soft Social, Flowers, Art, Creating & Nurturing Question Bank Builder (100% Local)"
     )
     parser.add_argument("--eval-file", type=Path, default=DEFAULT_EVAL_PATH)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -432,10 +689,10 @@ def main() -> int:
     p_init = sub.add_parser("init", help="Initialize the 18-question starter deck (flowers, art, social)")
     p_init.add_argument("--overwrite", action="store_true")
 
-    p_list = sub.add_parser("list", help="List questions in the social/art/flowers bank")
+    p_list = sub.add_parser("list", help="List questions in the soft curriculum bank")
     p_list.add_argument("--category", choices=VALID_CATEGORIES)
 
-    p_add = sub.add_parser("add", help="Add a new soft social, flowers, or art question")
+    p_add = sub.add_parser("add", help="Add a new soft question")
     p_add.add_argument("--category", required=True, choices=VALID_CATEGORIES)
     p_add.add_argument("--question", required=True)
     p_add.add_argument("--behavior", default="answer", choices=VALID_BEHAVIORS)
@@ -443,7 +700,12 @@ def main() -> int:
     p_add.add_argument("--split", default="dev", choices=("dev", "test"))
     p_add.add_argument("--sync-athena", action="store_true", help="Re-sync deck into Athena after adding")
 
-    sub.add_parser("sync-athena", help="Scrub and index the flowers, art & social deck into Athena vector memory")
+    p_daily = sub.add_parser("daily-drop", help="Drop today's batch of new questions (creating_things -> nurturing_things)")
+    p_daily.add_argument("--count", type=int, default=6)
+    p_daily.add_argument("--sync-athena", action="store_true")
+    p_daily.add_argument("--force", action="store_true", help="Allow dropping even if already dropped today")
+
+    sub.add_parser("sync-athena", help="Scrub and index the deck into Athena vector memory")
 
     p_run = sub.add_parser("run-local", help="Run questions locally through Athena (:8001) or Ollama (:11434)")
     p_run.add_argument("--category", choices=VALID_CATEGORIES)
@@ -480,6 +742,20 @@ def main() -> int:
         if args.sync_athena:
             res = sync_to_athena(args.eval_file)
             print(f"Synced {res['chunks_indexed']} chunks into Athena (total vectors: {res['total_vectors']})")
+        return 0
+
+    if args.command == "daily-drop":
+        res = daily_drop(
+            eval_path=args.eval_file,
+            count=args.count,
+            sync_athena=args.sync_athena,
+            force=args.force,
+        )
+        if res["dropped_count"] == 0:
+            print(f"No new questions dropped ({res.get('reason', 'curriculum complete')}).")
+        else:
+            print(f"Dropped {res['dropped_count']} new questions ({', '.join(res['categories'])}): {', '.join(res['dropped_ids'])}")
+            print(f"Remaining queued in curriculum: {res['remaining_in_curriculum']}")
         return 0
 
     if args.command == "sync-athena":

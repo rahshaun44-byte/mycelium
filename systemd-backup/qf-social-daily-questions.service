@@ -1,0 +1,11 @@
+[Unit]
+Description=QuantumFlex daily soft question drop for Athena Pocket (creating_things -> nurturing_things)
+After=athena-node.service athena-pocket.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mycelium
+ExecStart=%h/mycelium/venv/bin/python3 %h/mycelium/scripts/qf_social_eval_builder.py daily-drop --count 6 --sync-athena
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true

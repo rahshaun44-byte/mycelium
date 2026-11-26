@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily QuantumFlex soft question drop for Athena Pocket (08:00 local)
+
+[Timer]
+OnCalendar=*-*-* 08:00:00
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
