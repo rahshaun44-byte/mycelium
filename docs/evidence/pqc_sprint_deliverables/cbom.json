@@ -1,0 +1,230 @@
+{
+  "bomFormat": "CycloneDX-CBOM",
+  "specVersion": "1.6",
+  "metadata": {
+    "timestamp": "2026-11-26T15:06:18Z",
+    "component": {
+      "type": "application",
+      "name": "QuantumFlex Sovereign Stack"
+    },
+    "properties": {
+      "pqc_readiness_score": 83.7,
+      "total_crypto_instances": 56816,
+      "vulnerable_instances": 6447,
+      "compliant_instances": 48349,
+      "degraded_instances": 43
+    }
+  },
+  "cryptoProperties": [
+    {
+      "algorithm": "SHA-256",
+      "category": "hash_function",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 4373,
+      "sampleLocations": [
+        "skills-lock.json:9",
+        "skills-lock.json:16",
+        "skills-lock.json:23",
+        "skills-lock.json:36",
+        "skills-lock.json:43"
+      ],
+      "riskAssessment": "NIST approved hash function (128-bit quantum collision resistance)"
+    },
+    {
+      "algorithm": "Ed25519",
+      "category": "digital_signature",
+      "quantumStatus": "VULNERABLE",
+      "occurrences": 2029,
+      "sampleLocations": [
+        "quantum_flex_architecture.md:72",
+        "quantum_flex_master_audit.py:13",
+        "quantum_flex_master_audit.py:27",
+        "quantum_flex_master_audit.py:35",
+        "quantum_flex_master_audit.py:36"
+      ],
+      "riskAssessment": "Shor's Algorithm breaks Curve25519"
+    },
+    {
+      "algorithm": "ML-KEM",
+      "category": "key_exchange",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 1081,
+      "sampleLocations": [
+        "AUDIT_BUNDLE_REPORT.txt:48",
+        "AUDIT_BUNDLE_REPORT.txt:126",
+        "AUDIT_BUNDLE_REPORT.txt:127",
+        "AUDIT_BUNDLE_REPORT.txt:128",
+        "CONTRIBUTING.md:32"
+      ],
+      "riskAssessment": "NIST FIPS 203 standardized post-quantum lattice KEM"
+    },
+    {
+      "algorithm": "Diffie-Hellman",
+      "category": "key_exchange",
+      "quantumStatus": "VULNERABLE",
+      "occurrences": 365,
+      "sampleLocations": [
+        "AUDIT_BUNDLE_REPORT.txt:49",
+        "AUDIT_BUNDLE_REPORT.txt:56",
+        "AUDIT_BUNDLE_REPORT.txt:57",
+        "AUDIT_BUNDLE_REPORT.txt:120",
+        "AUDIT_BUNDLE_REPORT.txt:124"
+      ],
+      "riskAssessment": "Shor's Algorithm breaks DH key exchange"
+    },
+    {
+      "algorithm": "ECDSA",
+      "category": "digital_signature",
+      "quantumStatus": "VULNERABLE",
+      "occurrences": 4001,
+      "sampleLocations": [
+        "README.md:127",
+        "TRUTH_LOG.md:69",
+        "TRUTH_LOG.md:1115",
+        "quantumflex/governance/AUTHORIZED_OPERATIONS_POLICY.md:43",
+        "scripts/verify_directive_evidence.py:558"
+      ],
+      "riskAssessment": "Shor's Algorithm breaks elliptic curve discrete log"
+    },
+    {
+      "algorithm": "ML-DSA",
+      "category": "digital_signature",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 830,
+      "sampleLocations": [
+        "commit_truth_log.py:23",
+        "TRUTH_LOG.md:623",
+        "SECURITY.md:36",
+        "SECURITY.md:54",
+        "QUANTUM_ENTANGLEMENT_MASTER.md:31"
+      ],
+      "riskAssessment": "NIST FIPS 204 standardized post-quantum lattice signature"
+    },
+    {
+      "algorithm": "SLH-DSA",
+      "category": "digital_signature",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 71,
+      "sampleLocations": [
+        "TRUTH_LOG.md:29",
+        "SECURITY.md:37",
+        "QUANTUM_ENTANGLEMENT_MASTER.md:27",
+        "QUANTUM_ENTANGLEMENT_MASTER.md:31",
+        "scripts/generate_cbom.py:165"
+      ],
+      "riskAssessment": "NIST FIPS 205 standardized stateless hash-based signature"
+    },
+    {
+      "algorithm": "AES-256",
+      "category": "symmetric_encryption",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 54,
+      "sampleLocations": [
+        "TRUTH_LOG.md:179",
+        "TRUTH_LOG.md:187",
+        "TRUTH_LOG.md:197",
+        "TRUTH_LOG.md:198",
+        "TRUTH_LOG.md:262"
+      ],
+      "riskAssessment": "Grover's Algorithm reduces 256 bits to 128 bits (CNSA 2.0 approved)"
+    },
+    {
+      "algorithm": "SHA-512",
+      "category": "hash_function",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 41469,
+      "sampleLocations": [
+        "TRUTH_LOG.md:262",
+        "scripts/qf_pqc_readiness_sprint.py:53",
+        "scripts/kafka/verify_phase1_authz.sh:27",
+        "scripts/kafka/set_scram_user.sh:2",
+        "scripts/kafka/set_scram_user.sh:18"
+      ],
+      "riskAssessment": "NIST approved high-security hash function"
+    },
+    {
+      "algorithm": "SHA-1",
+      "category": "hash_function",
+      "quantumStatus": "DEPRECATED",
+      "occurrences": 1722,
+      "sampleLocations": [
+        "TRUTH_LOG.md:734",
+        "TRUTH_LOG.md:735",
+        "scripts/qf_verify_receipt.py:188",
+        "scripts/verify_dossier_independent.py:217",
+        "scripts/verify_dossier_independent.py:222"
+      ],
+      "riskAssessment": "Cryptanalytically broken classical collision attacks"
+    },
+    {
+      "algorithm": "MD5",
+      "category": "hash_function",
+      "quantumStatus": "DEPRECATED",
+      "occurrences": 255,
+      "sampleLocations": [
+        "TRUTH_LOG.md:734",
+        "TRUTH_LOG.md:1160",
+        ".vscode/playwright-locator-profile/Default/Cache/Cache_Data/9308d97327896d12_0:5119",
+        ".vscode/playwright-locator-profile/Default/Cache/Cache_Data/b22a227831a6f4c0_0:3154",
+        ".vscode/playwright-locator-profile/Default/Cache/Cache_Data/082f69a3596aaacf_0:415"
+      ],
+      "riskAssessment": "Cryptanalytically broken classical collision attacks"
+    },
+    {
+      "algorithm": "RSA",
+      "category": "asymmetric_encryption",
+      "quantumStatus": "VULNERABLE",
+      "occurrences": 52,
+      "sampleLocations": [
+        ".vscode/playwright-locator-profile/PKIMetadata/1810/crs.pb:3402",
+        ".vscode/playwright-locator-profile/PKIMetadata/1810/crs.pb:3408",
+        ".vscode/playwright-locator-profile/PKIMetadata/1810/crs.pb:6875",
+        ".vscode/playwright-locator-profile/component_crx_cache/bc92f671b7baae2a927e2b37a3d4262a1671fb12b484c11fc7b3b260e76cf0cd:3736",
+        ".vscode/playwright-locator-profile/component_crx_cache/bc92f671b7baae2a927e2b37a3d4262a1671fb12b484c11fc7b3b260e76cf0cd:3742"
+      ],
+      "riskAssessment": "Shor's Algorithm breaks RSA discrete log/factorization"
+    },
+    {
+      "algorithm": "SHA-384",
+      "category": "hash_function",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 440,
+      "sampleLocations": [
+        "scripts/verify_directive_evidence.py:306",
+        "scripts/qf_pqc_readiness_sprint.py:52",
+        "scripts/assurance/qf_d28_hardware_attestation_verifier.py:214",
+        "scripts/audit/audit_hardware_trust.py:78",
+        "qf-audit-output/remediation_report.md:41"
+      ],
+      "riskAssessment": "CNSA 2.0 mandatory hash function for top-secret compliance"
+    },
+    {
+      "algorithm": "AES-128",
+      "category": "symmetric_encryption",
+      "quantumStatus": "DEGRADED",
+      "occurrences": 43,
+      "sampleLocations": [
+        "scripts/qf_pqc_readiness_sprint.py:11",
+        "scripts/qf_pqc_readiness_sprint.py:44",
+        "scripts/qf_pqc_readiness_sprint.py:242",
+        "scripts/qf_pqc_readiness_sprint.py:253",
+        "docs/handoff/IMPLEMENTATION_GAPS.md:31"
+      ],
+      "riskAssessment": "Grover's Algorithm reduces effective security to 64 bits (below CNSA 2.0 128-bit security ceiling)"
+    },
+    {
+      "algorithm": "ChaCha20-Poly1305",
+      "category": "symmetric_encryption",
+      "quantumStatus": "COMPLIANT",
+      "occurrences": 31,
+      "sampleLocations": [
+        "scripts/qf_pqc_readiness_sprint.py:46",
+        "docs/legal/LEGAL_AUDIT.md:88",
+        "sentinel/knowledge_base/scientific_domains/08_communications_engineering.md:8",
+        "knowledge_vault/athena_domain_08_communications_engineering.md:8",
+        ".agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:35"
+      ],
+      "riskAssessment": "256-bit symmetric stream cipher resistant to Grover acceleration"
+    }
+  ]
+}
