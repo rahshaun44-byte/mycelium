@@ -126,7 +126,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_athena_starter",
         channel=RevenueChannel.ATHENA_AI_SUBSCRIPTIONS_AND_API,
-        name="ATHENA AI Starter Subscription",
+        name="Athena Private AI & Memory (Starter)",
         base_price_cents=2_900,
         billing_model="monthly",
         unit_price_cents=50,
@@ -134,7 +134,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_athena_pro",
         channel=RevenueChannel.ATHENA_AI_SUBSCRIPTIONS_AND_API,
-        name="ATHENA AI Professional Subscription & API",
+        name="Athena Private AI & Team Knowledge Base (Pro)",
         base_price_cents=9_900,
         billing_model="monthly",
         unit_price_cents=40,
@@ -142,7 +142,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_enterprise_rag",
         channel=RevenueChannel.ENTERPRISE_COGNITIVE_RAG_SERVICES,
-        name="Enterprise 26-Domain Cognitive RAG Vault",
+        name="Enterprise Offline Search & Knowledge Vault",
         base_price_cents=29_900,
         billing_model="monthly",
         unit_price_cents=100,
@@ -150,7 +150,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_infra_monitoring",
         channel=RevenueChannel.INFRASTRUCTURE_MONITORING,
-        name="Multi-Node Sentinel & Dirty Housemaid Telemetry Monitoring",
+        name="24/7 Server Watchdog & Security Alarm",
         base_price_cents=14_900,
         billing_model="monthly",
         unit_price_cents=0,
@@ -158,7 +158,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_formal_verification",
         channel=RevenueChannel.INDEPENDENT_VERIFICATION_SERVICES,
-        name="Halmos + F* + Z3 Formal Verification & Smart Contract Audit",
+        name="Code Math Proof & Smart Contract Security Audit",
         base_price_cents=250_000,
         billing_model="per_engagement",
         unit_price_cents=0,
@@ -166,7 +166,7 @@ DEFAULT_SERVICE_CATALOG: List[ServiceOffering] = [
     ServiceOffering(
         service_id="svc_enterprise_compute",
         channel=RevenueChannel.COMPUTATIONAL_SERVICES_AND_ENTERPRISE_CONTRACTS,
-        name="Sovereign Cryptographic Compute & Enterprise Security Contract",
+        name="Custom Security & Post-Quantum Encryption Setup",
         base_price_cents=500_000,
         billing_model="contract",
         unit_price_cents=0,

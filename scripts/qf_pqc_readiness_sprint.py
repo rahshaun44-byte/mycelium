@@ -203,57 +203,63 @@ def build_cbom_and_report(
 
 ## 1. Executive Summary
 
-This independent post-quantum readiness audit assessed cryptographic implementations across `{project_name}` against current federal migration standards and quantum threat models (Shor's and Grover's algorithms).
+### 💡 Plain-English Overview (The 30-Second Summary)
+Think of encryption like the padlocks on your company's front door.
+- **The Problem:** Older digital locks (like RSA, ECDSA, and Diffie-Hellman) have protected websites and customer data for over 20 years. But powerful next-generation computers (quantum computers) will soon be able to pick these locks in seconds.
+- **The Government Mandate:** The US Government (White House OMB and NSA) has set mandatory deadlines requiring software and servers to switch to new, unpickable locks (called NIST FIPS 203 ML-KEM and FIPS 204 ML-DSA) starting now through 2027.
+- **The Goal of this Audit:** This report inspects your software, counts every security lock you have, and gives you a simple 3-step checklist to upgrade before federal deadlines hit.
 
 ### Key Metrics
-- **Total Cryptographic Elements Identified:** {total_findings}
-- **Post-Quantum Compliant Instances:** {len(compliant_findings)}
-- **Quantum-Vulnerable Instances (Shor Risk):** {len(vulnerable_findings)}
-- **Grover-Degraded Instances:** {len(degraded_findings)}
-- **Cryptanalytically Broken / Deprecated Instances:** {len(deprecated_findings)}
+- **Total Cryptographic Locks Found:** {total_findings}
+- **✅ Future-Proof (Post-Quantum Compliant):** {len(compliant_findings)}
+- **🚨 Old Locks (Quantum-Vulnerable to Shor's Algorithm):** {len(vulnerable_findings)}
+- **⚠️ Weakened Locks (Grover-Degraded):** {len(degraded_findings)}
+- **❌ Obsolete / Insecure (Broken Classical Hashes):** {len(deprecated_findings)}
 
 ---
 
 ## 2. Cryptographic Inventory & Vulnerability Breakdown
 
-| Algorithm | Category | Quantum Status | Occurrences | Risk & Migration Mandate |
+| Security Feature | Category | Safety Rating | Found | What This Means in Plain English |
 |---|---|---|---|---|
 """
     for a in sorted(algorithms_summary.values(), key=lambda x: (x["quantum_status"] != "VULNERABLE", x["algorithm"])):
         badge = {
-            "COMPLIANT": "✅ COMPLIANT",
-            "VULNERABLE": "🚨 VULNERABLE",
-            "DEGRADED": "⚠️ DEGRADED",
-            "DEPRECATED": "❌ DEPRECATED",
+            "COMPLIANT": "✅ FUTURE-PROOF",
+            "VULNERABLE": "🚨 OLD LOCK (REPLACE)",
+            "DEGRADED": "⚠️ WEAKENED",
+            "DEPRECATED": "❌ INSECURE",
         }.get(a["quantum_status"], a["quantum_status"])
         report_md += f"| **{a['algorithm']}** | `{a['category']}` | {badge} | {a['count']} | {a['risk']} |\n"
 
     report_md += """
 ---
 
-## 3. Compliance Gaps Against Federal Deadlines
+## 3. Compliance Gaps & Government Deadlines Made Simple
 
-1. **NIST FIPS 203 (ML-KEM) & FIPS 204 (ML-DSA) Standards:**
-   - Any asymmetric key exchange relying on RSA or Diffie-Hellman/ECDH must adopt hybrid or direct **ML-KEM-768/1024**.
-   - Any digital signatures relying on ECDSA or Ed25519 must transition to **ML-DSA-65/87** or stateful/stateless hash alternatives.
-2. **NSA Commercial National Security Algorithm Suite 2.0 (CNSA 2.0):**
-   - Software and firmware signing: Begins transition in 2025; mandatory by 2030.
-   - Web browsers, servers, and cloud services: Mandatory post-quantum support required by **January 1, 2027**.
-   - Traditional 128-bit symmetric keys (AES-128) fail CNSA 2.0 requirements and must be upgraded to **AES-256**.
+1. **How Secret Keys Are Shared (Key Exchange):**
+   - *Current State:* If you share passwords using RSA or Diffie-Hellman, attackers can record encrypted traffic today and decrypt it tomorrow ("Harvest Now, Decrypt Later").
+   - *Fix:* Switch to hybrid **ML-KEM-768** (NIST FIPS 203).
+2. **How Digital Identities Are Verified (Digital Signatures):**
+   - *Current State:* Older signatures like standard ECDSA or Ed25519 can be forged once quantum decryption arrives.
+   - *Fix:* Upgrade code-signing and token verification to **ML-DSA-65** (NIST FIPS 204).
+3. **Federal Government Deadlines (CNSA 2.0 & OMB M-26-15):**
+   - Software and cloud services handling federal or sensitive data must support post-quantum cryptography by **January 1, 2027**.
+   - Traditional 128-bit encryption (AES-128) must be upgraded to **AES-256** to prevent quantum speedup attacks.
 
 ---
 
-## 4. Remediation Action Plan
+## 4. Simple 3-Step Remediation Plan
 
-1. **Phase 1: Immediate Deprecation (Weeks 1-2)**
-   - Eliminate all usage of MD5, SHA-1, and 3DES.
-   - Enforce minimum TLS 1.3 with insecure cipher suites disabled.
-2. **Phase 2: Hybrid Post-Quantum Key Exchange (Month 1)**
-   - Enable hybrid X25519 + ML-KEM-768 for all TLS connections and API gateways.
-   - Upgrade all symmetric ciphers from AES-128 to AES-256-GCM.
-3. **Phase 3: Native Post-Quantum Authentication (Months 2-3)**
-   - Transition internal code signing and service authentication certificates to ML-DSA-65.
-   - Re-evaluate third-party dependencies using the CBOM JSON artifact (`cbom.json`).
+1. **Step 1: Clean Up Old Junk (Weeks 1–2)**
+   - Remove obsolete hashing functions like MD5 and SHA-1.
+   - Make sure all web traffic strictly requires TLS 1.3 with strong ciphers.
+2. **Step 2: Upgrade Your Encryption to 256-Bit (Month 1)**
+   - Upgrade database and file encryption to AES-256-GCM.
+   - Turn on hybrid post-quantum key exchange (X25519 + ML-KEM-768) on your web servers.
+3. **Step 3: Future-Proof Code Signing (Months 2–3)**
+   - Sign your app releases, Docker images, and API tokens with ML-DSA-65.
+   - Run this CBOM scan (`cbom.json`) quarterly to make sure no new vulnerabilities creep in.
 
 ---
 *Generated by QuantumFlex Sovereign Cryptographic Engine (QF-PQC-SPRINT-01).*
