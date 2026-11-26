@@ -138,3 +138,23 @@ def test_local_snapshot_separates_stripe_live_from_test_events(tmp_path):
     assert snap["stripe_ingress"]["test_events_usd"] == 2500.0
     assert snap["stripe_ingress"]["live_succeeded_count"] == 1
     assert snap["realized_live_revenue_usd"] == 500.0
+
+
+@pytest.mark.parametrize(
+    "kwargs,expected_allow,expected_decision",
+    [
+        (dict(reserves_usd=20000, monthly_obligations_usd=2000, allocation_amount_usd=100, funding_bucket="IRON_RESERVE"), False, "IRON_RESERVE_SACRED_LOCK"),
+        (dict(reserves_usd=20000, monthly_obligations_usd=2000, allocation_amount_usd=100, financial_shock=True), False, "FREEZE_DISCRETIONARY_SPENDING"),
+        (dict(reserves_usd=8000, monthly_obligations_usd=2000, allocation_amount_usd=0), False, "PROTECT_AND_REBUILD_RESERVES"),
+        (dict(reserves_usd=13000, monthly_obligations_usd=2000, allocation_amount_usd=1500), False, "POST_ALLOCATION_RESERVE_BREACH"),
+        (dict(reserves_usd=15000, monthly_obligations_usd=2000, allocation_amount_usd=2000), True, "EVALUATE_FUNDED_OPPORTUNITY"),
+    ],
+)
+def test_spend_gate_evaluates_against_sealed_operating_constitution_wasm(kwargs, expected_allow, expected_decision):
+    verdict = evaluate_spend_request(**kwargs, use_live_opa=True)
+    assert verdict.policy_source == "operating_constitution.wasm"
+    assert verdict.allow is expected_allow
+    assert verdict.decision == expected_decision
+    assert verdict.owner_signoff_required is True
+    assert verdict.autonomous_dispatch_allowed is False
+

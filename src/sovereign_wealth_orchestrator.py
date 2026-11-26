@@ -161,7 +161,7 @@ def evaluate_spend_request(
     use_live_opa: bool = True,
     opa_url: str = DEFAULT_OPA_URL,
 ) -> CapitalGateVerdict:
-    """Evaluate a capital spend/allocation request against QF-CAPITAL-01 (live OPA when available)."""
+    """Evaluate a capital spend/allocation request against the sealed operating_constitution.wasm engine."""
     local_verdict = _evaluate_capital_01_local(
         reserves_usd=reserves_usd,
         monthly_obligations_usd=monthly_obligations_usd,
@@ -173,43 +173,37 @@ def evaluate_spend_request(
     if not use_live_opa:
         return local_verdict
 
-    payload = {
-        "input": {
-            "capital": {
-                "reserves": reserves_usd,
-                "monthly_obligations": monthly_obligations_usd,
-                "allocation_amount": allocation_amount_usd,
-                "funding_bucket": funding_bucket,
-                "financial_shock": financial_shock,
-                "discretionary_expansion": discretionary_expansion,
-            }
+    capital_input = {
+        "capital": {
+            "reserves": reserves_usd,
+            "monthly_obligations": monthly_obligations_usd,
+            "allocation_amount": allocation_amount_usd,
+            "funding_bucket": funding_bucket,
+            "financial_shock": financial_shock,
+            "discretionary_expansion": discretionary_expansion,
         }
     }
     try:
-        req = urllib.request.Request(
-            f"{opa_url.rstrip('/')}/v1/data/quantumflex/constitution",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-        result = body.get("result")
-        if isinstance(result, dict) and "qf_capital_01_allow" in result and "capital_decision" in result:
-            opa_allow = bool(result["qf_capital_01_allow"])
-            opa_decision = str(result["capital_decision"])
-            # Fail-closed intersection: require both live OPA and deterministic check to agree on allow.
-            final_allow = opa_allow and local_verdict.allow
-            return CapitalGateVerdict(
-                allow=final_allow,
-                decision=opa_decision,
-                policy_source="opa_live",
-                six_month_floor_usd=local_verdict.six_month_floor_usd,
-                post_allocation_reserves_usd=local_verdict.post_allocation_reserves_usd,
-                owner_signoff_required=True,
-                autonomous_dispatch_allowed=False,
-                reason=local_verdict.reason,
-            )
+        from sentinel.policies.wasm_gatekeeper import get_constitution_wasm_gatekeeper
+        gatekeeper = get_constitution_wasm_gatekeeper()
+        if gatekeeper is not None:
+            wasm_res = gatekeeper.evaluate_constitution(capital_input)
+            w_cap = (wasm_res.get("controls") or {}).get("QF-CAPITAL-01", {})
+            if "allow" in w_cap and "decision" in w_cap:
+                wasm_allow = bool(w_cap["allow"])
+                wasm_decision = str(w_cap["decision"])
+                parity_ok = (wasm_allow == local_verdict.allow) and (wasm_decision == local_verdict.decision)
+                final_allow = bool(wasm_allow and local_verdict.allow and parity_ok)
+                return CapitalGateVerdict(
+                    allow=final_allow,
+                    decision=wasm_decision if parity_ok else "PARITY_MISMATCH_DENY",
+                    policy_source="operating_constitution.wasm",
+                    six_month_floor_usd=local_verdict.six_month_floor_usd,
+                    post_allocation_reserves_usd=local_verdict.post_allocation_reserves_usd,
+                    owner_signoff_required=True,
+                    autonomous_dispatch_allowed=False,
+                    reason=local_verdict.reason if parity_ok else "Wasm/Python parity mismatch (fail-closed).",
+                )
     except Exception:
         pass
     return local_verdict
