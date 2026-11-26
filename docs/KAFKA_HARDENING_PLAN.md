@@ -118,6 +118,20 @@ Depends on: the IPC honesty fix being signed and live, so `STATUS`/`ACK` replies
   stalls > 5 min (independent of Kafka, per the single-broker reality).
 - Auth/authorization failure counts from the broker log into the same alert path.
 
+**Done 2026-11-25** in `scripts/qf_alert_watch.py` (unit `qf-alert-watch`), not `qf-monitor`:
+- Stall: the existing `pipeline:fresh` check (no `telemetry_log` row for 5 min, read from
+  Postgres, so it does not depend on Kafka).
+- `kafka:lag`: committed-vs-end offsets for `qf-amara-athena-group`, read with the consumer's own
+  SCRAM identity (it never joins the group). A fault when lag > 30 (~10 min at ~3 pulses/min) and
+  not shrinking since the last reading, so a spool replay that is draining does not alert.
+- Broker auth: every new `Failed authentication` (container log) and `is Denied`
+  (`/opt/kafka/logs/kafka-authorizer.log`) line on g6pro, read over SSH once a minute, with a
+  timestamp cursor kept in the watcher's state. On first run it sets a baseline and does not replay old lines.
+- `kafka:observed`: alerts if lag or the auth log has been unreadable for 10 min, so a broken
+  probe cannot hide the other two signals.
+- Verified live: a deliberate bad-password login from the Yoga reached Telegram as
+  `[CRITICAL] 5 Kafka broker auth failure(s)/ACL denial(s) on g6pro` within one cycle.
+
 ## Out of scope (deliberately)
 
 - A second broker or replication. One 7.4 GiB laptop; the spool is the HA story.
