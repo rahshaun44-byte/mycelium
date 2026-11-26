@@ -1,0 +1,9 @@
+[Unit]
+Description=QuantumFlex: hourly trace wipe
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

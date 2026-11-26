@@ -1,0 +1,6 @@
+[Unit]
+Description=QuantumFlex: wipe shell history, terminal scrollback and clipboard
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/qf-clean-traces
