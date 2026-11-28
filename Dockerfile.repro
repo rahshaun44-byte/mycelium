@@ -1,0 +1,52 @@
+# ==============================================================================
+# QuantumFlex Clean-Room Reproduction Container (x86_64 Linux)
+# Supports both Docker and Podman:
+#   docker build -f Dockerfile.repro -t quantumflex-repro .
+#   docker run --rm quantumflex-repro
+# (or replace `docker` with `podman`)
+# ==============================================================================
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Base C11 toolchain, Python, and utilities
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    bash \
+    ca-certificates \
+    cmake \
+    curl \
+    gcc \
+    git \
+    libc6-dev \
+    libgmp-dev \
+    python3 \
+    python3-pip \
+    python3-venv \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install OPA 0.68.0 (pinned to match reference verification baseline)
+ARG OPA_VERSION=0.68.0
+RUN curl -fsSL -o /usr/local/bin/opa \
+    "https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static" \
+    && chmod 0755 /usr/local/bin/opa
+
+# Install F* + KaRaMeL release bundle (pinned version; override via --build-arg if mirrored)
+ARG FSTAR_URL="https://github.com/FStarLang/FStar/releases/download/v2026.09.27/fstar-v2026.09.27-Linux-x86_64.tar.gz"
+RUN mkdir -p /opt/fstar \
+    && curl -fsSL "${FSTAR_URL}" | tar -xz -C /opt/fstar --strip-components=1 \
+    && ln -sf /opt/fstar/bin/fstar.exe /usr/local/bin/fstar.exe \
+    && ln -sf /opt/fstar/bin/krml /usr/local/bin/krml
+
+WORKDIR /workspace
+
+# Create isolated Python virtual environment for verification scripts
+RUN python3 -m venv /workspace/.venv \
+    && /workspace/.venv/bin/pip install --no-cache-dir --upgrade pip \
+    && /workspace/.venv/bin/pip install --no-cache-dir pytest cryptography requests
+
+# Copy repository snapshot
+COPY . /workspace
+
+# Default entrypoint executes all 9 verification gates under a stripped environment
+CMD ["env", "-i", "HOME=/root", "PATH=/usr/local/bin:/usr/bin:/bin", "./scripts/verify_all.sh"]

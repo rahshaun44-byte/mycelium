@@ -10,7 +10,7 @@ set -euo pipefail
 
 WORKSPACE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TARGET_FILE="${WORKSPACE}/formal/QuantumFlex_Core.fst"
-FSTAR_BIN="${FSTAR_BIN:-$(which fstar.exe 2>/dev/null || echo "/home/quant/.local/bin/fstar.exe")}"
+FSTAR_BIN="${FSTAR_BIN:-$(which fstar.exe 2>/dev/null || echo "${HOME}/.local/bin/fstar.exe")}"
 
 echo "================================================================================"
 echo "QUANTUMFLEX FORMAL VERIFICATION: F* PROOF HARNESS (QF-A3 / QF-A4)"

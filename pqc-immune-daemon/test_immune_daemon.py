@@ -478,3 +478,108 @@ def test_wasm_map_failure_is_logged_once_not_swallowed(monkeypatch, caplog):
     msgs = [r.getMessage() for r in caplog.records if "Wasm evaluator failed" in r.getMessage()]
     assert len(msgs) == 2, msgs  # one per map kind, not one per call
     assert all("RuntimeError" in m for m in msgs)
+
+
+def test_verified_core_integrity_tamper_fails_closed():
+    """M5: Tampered or invalid SHA-256 pin raises VerifiedCoreIntegrityError and fails closed."""
+    import pytest
+    from verified_core_bridge import VerifiedCoreIntegrityError, VerifiedCoreV2Bridge
+
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_sha_path = Path(tmp) / "fake.sha256"
+        fake_sha_path.write_text("0" * 64 + "\n")
+        
+        with pytest.raises(VerifiedCoreIntegrityError) as exc_info:
+            VerifiedCoreV2Bridge(sha256_path=fake_sha_path)
+        assert "FAIL_CLOSED_HASH_MISMATCH" in str(exc_info.value)
+
+    # Missing hash pin file
+    with pytest.raises(VerifiedCoreIntegrityError) as exc_info:
+        VerifiedCoreV2Bridge(sha256_path=Path("/tmp/nonexistent_hash_pin_12345.sha256"))
+    assert "FAIL_CLOSED_MISSING_HASH_PIN" in str(exc_info.value)
+
+
+def test_circuit_breaker_formal_transitions():
+    """M5: CircuitBreaker delegates state transitions to verified C11 core (Theorems 5, 5g, 13, 14)."""
+    from verified_core_bridge import (
+        STATE_UNINITIALIZED,
+        STATE_ACTIVE,
+        STATE_QUARANTINE,
+        STATE_RECOVERY,
+        STATE_COLLAPSED,
+        VERDICT_COMPLIANT,
+        VERDICT_DEGRADED,
+        VERDICT_TOXIC,
+        CRED_NONE,
+        CRED_OPERATOR_ATTESTATION,
+        CRED_TWO_MAN_ATTESTATION,
+        AuthAttestationInput,
+    )
+
+    breaker = immune_daemon.CircuitBreaker(max_retries=3)
+    assert breaker.core_bridge.verified_sha256 is not None
+
+    # Theorem 5: Toxic unconditionally collapses from Uninitialized
+    r_toxic = breaker.step_fsm(STATE_UNINITIALIZED, VERDICT_TOXIC, CRED_TWO_MAN_ATTESTATION, 0)
+    assert r_toxic.next_state == STATE_COLLAPSED
+    assert not r_toxic.permitted
+
+    # Theorem 5g: Out-of-bounds retries clamped to <= 3
+    r_retry = breaker.step_fsm(STATE_QUARANTINE, VERDICT_DEGRADED, CRED_NONE, 65535)
+    assert r_retry.next_state == STATE_COLLAPSED
+    assert r_retry.retries_out == 3
+    assert not r_retry.permitted
+
+    # Theorem 14: Same-signer collision under two-man evaluates to CredNone
+    same_signer = AuthAttestationInput(
+        require_two_man=True,
+        current_epoch=5,
+        attestation_epoch=5,
+        sig1_valid=True,
+        signer1_id=42,
+        sig2_valid=True,
+        signer2_id=42,
+    )
+    assert breaker.core_bridge.eval_auth_attestation(same_signer) == CRED_NONE
+
+    # Theorem 13 & 18: Distinct valid signers and fresh epoch evaluates to CredTwoManAttestation
+    valid_two_man = AuthAttestationInput(
+        require_two_man=True,
+        current_epoch=5,
+        attestation_epoch=5,
+        sig1_valid=True,
+        signer1_id=42,
+        sig2_valid=True,
+        signer2_id=43,
+    )
+    assert breaker.core_bridge.eval_auth_attestation(valid_two_man) == CRED_TWO_MAN_ATTESTATION
+
+    # Recovery with valid two-man attestation reaches StateActive
+    r_rec = breaker.step_fsm_attested(STATE_RECOVERY, VERDICT_COMPLIANT, valid_two_man, 0)
+    assert r_rec.next_state == STATE_ACTIVE
+    assert r_rec.permitted
+
+
+def test_circuit_breaker_attested_recovery_security():
+    """M5: CircuitBreaker.reset() refuses unauthenticated or collision attestation."""
+    import pytest
+    from verified_core_bridge import AuthAttestationInput, VerifiedCoreIntegrityError
+
+    breaker = immune_daemon.CircuitBreaker(max_retries=3)
+    breaker.record_failure()
+    assert breaker.state == "QUARANTINE"
+
+    # Forged/colliding two-man attestation must be rejected and raise VerifiedCoreIntegrityError
+    invalid_attestation = AuthAttestationInput(
+        require_two_man=True,
+        current_epoch=1,
+        attestation_epoch=1,
+        sig1_valid=True,
+        signer1_id=99,
+        sig2_valid=True,
+        signer2_id=99,  # Collision
+    )
+    with pytest.raises(VerifiedCoreIntegrityError) as exc_info:
+        breaker.reset(auth_attestation=invalid_attestation)
+    assert "FAIL_CLOSED_RECOVERY_PHASE2" in str(exc_info.value)
+

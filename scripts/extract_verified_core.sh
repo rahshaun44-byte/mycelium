@@ -13,8 +13,8 @@ FORMAL_DIR="${WORKSPACE}/formal"
 TARGET_FST="${FORMAL_DIR}/QuantumFlex_Core.fst"
 OUT_DIR="${WORKSPACE}/src/core/generated"
 
-FSTAR_BIN="${FSTAR_BIN:-$(which fstar.exe 2>/dev/null || echo "/home/quant/.local/bin/fstar.exe")}"
-KRML_BIN="${KRML_BIN:-$(which krml 2>/dev/null || echo "/home/quant/.local/bin/krml")}"
+FSTAR_BIN="${FSTAR_BIN:-$(which fstar.exe 2>/dev/null || echo "${HOME}/.local/bin/fstar.exe")}"
+KRML_BIN="${KRML_BIN:-$(which krml 2>/dev/null || echo "${HOME}/.local/bin/krml")}"
 
 echo "================================================================================"
 echo "QUANTUMFLEX VERIFIED CORE: MACHINE EXTRACTION (F* -> KaRaMeL -> C)"
@@ -42,8 +42,8 @@ echo "    F* Version:"
 "${FSTAR_BIN}" --version | sed 's/^/        /'
 echo "    KaRaMeL Location: ${KRML_BIN}"
 
-KRML_INCLUDEDIR="$("${KRML_BIN}" -locate-include 2>/dev/null || echo "/home/quant/.local/fstar/fstar/include/krml")"
-KRML_LIBDIR="$("${KRML_BIN}" -locate-krmllib 2>/dev/null || echo "/home/quant/.local/fstar/fstar/lib/krml")"
+KRML_INCLUDEDIR="$("${KRML_BIN}" -locate-include 2>/dev/null || echo "${HOME}/.local/fstar/fstar/include/krml")"
+KRML_LIBDIR="$("${KRML_BIN}" -locate-krmllib 2>/dev/null || echo "${HOME}/.local/fstar/fstar/lib/krml")"
 echo "    KaRaMeL Include: ${KRML_INCLUDEDIR}"
 echo "    KaRaMeL Lib:     ${KRML_LIBDIR}"
 
