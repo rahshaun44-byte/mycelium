@@ -32,7 +32,7 @@ INTERVAL_S, REMIND_S, SEAL_EVERY_S = 60, 6 * 3600, 3600
 
 UNITS = ["qf-kafka-telemetry.service", "qf-kafka-consumer.service", "qf-tripwire.service",
          "qf-network-sentinel.service", "quantumflex-monitor.service", "qf-telegram-alert-router.service",
-         "athena-pocket.service"]
+         "athena-pocket.service", "alchemy-webhook-receiver.service"]
 JOBS = ["qf-mcp-layer-backup.service", "qf-integrity-guard.service", "sentinel-drive.service",
         "athena-training-cycle.service"]
 JOURNAL_UNITS = ["qf-kafka-consumer.service"]

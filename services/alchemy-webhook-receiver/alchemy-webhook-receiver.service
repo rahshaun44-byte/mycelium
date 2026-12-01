@@ -1,0 +1,31 @@
+[Unit]
+Description=QuantumFlex Hardened Alchemy Webhook Receiver (Loopback :3000)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/quant/mycelium/services/alchemy-webhook-receiver
+EnvironmentFile=/home/quant/mycelium/services/alchemy-webhook-receiver/.env
+ExecStart=/usr/bin/env node --no-warnings server.js
+Restart=on-failure
+RestartSec=3
+
+# Hardening: this is the only internet-facing (Funnel) service, so it gets the tightest box.
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/quant/mycelium/services/alchemy-webhook-receiver/data
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=default.target

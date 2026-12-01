@@ -1,0 +1,58 @@
+# Alchemy Custom (GraphQL) webhook — QuantumFlex contract events + block header
+# Supported QuantumFlex Alchemy Networks: ARC_TESTNET | BASE_SEPOLIA | ETH_SEPOLIA | BASE_MAINNET | ARC_MAINNET
+#
+# $eventTopics is a Custom Webhook VARIABLE (type Bytes32, max 10,000 items).
+# Create/update it BEFORE creating the webhook:
+#   POST https://dashboard.alchemy.com/api/graphql/variables/eventTopics
+#
+# Verified keccak256 topic0 hashes (computed via `cast sig-event`):
+#   QuantumFlexUSDCSettler.sol:
+#     SettlementExecuted(bytes32,bytes32,address,uint256,string,uint256)
+#       0x86f4badbcad766ae02b1cc30981dd6f3a13d598c521288a1486802dd330b56c6
+#     EscrowDeposited(address,uint256)
+#       0x85e097789c3ac56c0d1376d977138b099d5ccbdf055680a82bb03e6fb52bcbe8
+#     EscrowRefunded(address,uint256)
+#       0x894ce7cc354d2a39de53f8dab6b0ad8c5ac65641e68aa2154fdb88bcc387e3dd
+#     EmergencyWithdrawn(address,address,uint256)
+#       0x457e4fe0c9f161a0c6f3bfb8d7809a4ac19f6291bd81b03b86b0d00f9af3717b
+#   ERC-20 / ERC-721 / ERC-1155:
+#     Transfer(address,address,uint256)
+#       0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef
+#     TransferSingle(address,address,address,uint256,uint256)
+#       0xc3d58168c5ae7397731d063d5bbf3d657854427343f4c083240f7aacaa2d0f62
+#     TransferBatch(address,address,address,uint256[],uint256[])
+#       0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb
+#     Approval(address,address,uint256)
+#       0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925
+#
+# Pre-configured below with QuantumFlex's deployed Arc Testnet & Base/Sepolia USDC contracts.
+# NOTE: ./provision-webhooks.sh automatically injects the network-specific contract list
+# when targeting ARC_TESTNET, BASE_SEPOLIA, or ETH_SEPOLIA.
+
+query ($eventTopics: [Bytes32!]!) {
+  block {
+    hash
+    number
+    timestamp
+    logs(filter: {
+      addresses: [
+        "0x885cb5df9c45f74aef596f3b160a788dae35e561",
+        "0xe09369f4dbde7bbe7d4de9555bc2102a71445847",
+        "0x651ddaf94a96a794db2cec70bce482f175e7d6ba"
+      ],
+      topics: [$eventTopics]
+    }) {
+      index
+      account { address }
+      topics
+      data
+      transaction {
+        hash
+        from { address }
+        to { address }
+        value
+        status
+      }
+    }
+  }
+}
