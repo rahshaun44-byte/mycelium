@@ -15,7 +15,7 @@ jobs:
           name: Install toolchain and Python
           command: |
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates git openssh-client gcc libc6-dev python3 python3-venv
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git openssh-client gcc libc6-dev python3 python3-venv
       - checkout
       - run:
           name: Rebuild verified core and check pin
