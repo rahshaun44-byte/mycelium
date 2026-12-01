@@ -28,8 +28,19 @@ if [[ "${have_pkg}" != "${PINNED_GCC_PKG}" ]]; then
 fi
 
 if [[ "$(cd "${SRC_DIR}" && pwd -P)" != "${CANONICAL_DIR}" ]]; then
-    mkdir -p "${CANONICAL_DIR}"
-    cp "${SRC_DIR}/QuantumFlex_Core_v2.c" "${SRC_DIR}/QuantumFlex_Core_v2.h" "${CANONICAL_DIR}/"
+    if [[ -d "${CANONICAL_DIR}" ]]; then
+        # Another checkout already lives at the canonical path (e.g. the Yoga's main repo).
+        # Never overwrite it: use it only if its sources are byte-identical to ours.
+        for f in QuantumFlex_Core_v2.c QuantumFlex_Core_v2.h; do
+            if ! cmp -s "${SRC_DIR}/${f}" "${CANONICAL_DIR}/${f}"; then
+                echo "[!] CANONICAL_PATH_CONFLICT: ${CANONICAL_DIR}/${f} differs from ${SRC_DIR}/${f}; refusing to overwrite." >&2
+                exit 5
+            fi
+        done
+    else
+        mkdir -p "${CANONICAL_DIR}"
+        cp "${SRC_DIR}/QuantumFlex_Core_v2.c" "${SRC_DIR}/QuantumFlex_Core_v2.h" "${CANONICAL_DIR}/"
+    fi
 fi
 
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP}"' EXIT
