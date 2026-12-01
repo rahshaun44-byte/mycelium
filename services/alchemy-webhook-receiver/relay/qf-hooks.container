@@ -29,6 +29,13 @@ NoNewPrivileges=true
 ReadOnly=true
 Tmpfs=/tmp
 Tmpfs=/run
+# pasta binds to the uplink that existed at start; if that uplink disappears (e.g. the USB tether is
+# unplugged) the relay silently loses Tailscale. Probe the control plane and let systemd restart it.
+HealthCmd=wget -q -T 5 -O /dev/null https://controlplane.tailscale.com/key?v=71
+HealthInterval=60s
+HealthStartPeriod=60s
+HealthRetries=3
+HealthOnFailure=kill
 
 [Service]
 Restart=always
