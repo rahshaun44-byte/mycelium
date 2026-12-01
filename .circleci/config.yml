@@ -5,21 +5,32 @@ orbs:
 
 jobs:
   test-pqc-daemon:
+    # Same reason as GitHub CI test-immune-daemon: the verified C11 core must reproduce its pinned
+    # SHA-256, which needs the Yoga toolchain (Ubuntu 26.04, gcc-15 15.2.0-16ubuntu1).
     docker:
-      - image: cimg/python:3.12
-    working_directory: ~/repo/pqc-immune-daemon
+      - image: ubuntu:26.04
+    working_directory: ~/repo
     steps:
-      - checkout:
-          path: ~/repo
+      - run:
+          name: Install toolchain and Python
+          command: |
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git openssh-client gcc libc6-dev python3 python3-venv
+      - checkout
+      - run:
+          name: Rebuild verified core and check pin
+          command: ./scripts/build_core_v2_pinned.sh
       - run:
           name: Install Dependencies
+          working_directory: ~/repo/pqc-immune-daemon
           command: |
-            python -m pip install --upgrade pip
-            pip install -r requirements.txt pytest
+            python3 -m venv /opt/venv
+            /opt/venv/bin/pip install --upgrade pip
+            /opt/venv/bin/pip install -r requirements.txt pytest
       - run:
           name: Run Immune Daemon Tests
-          command: |
-            pytest -v test_immune_daemon.py
+          working_directory: ~/repo/pqc-immune-daemon
+          command: /opt/venv/bin/pytest -v test_immune_daemon.py
 
   audit-credential-hygiene:
     docker:
@@ -189,8 +200,15 @@ jobs:
             curl -L https://foundry.paradigm.xyz | bash
             echo 'export PATH="$HOME/.foundry/bin:$PATH"' >> $BASH_ENV
             source $BASH_ENV
-            # -i/--install pins the toolchain; --version only prints foundryup's own version
-            foundryup --install 1.8.5
+            # -i/--install pins the toolchain; --version only prints foundryup's own version.
+            # Retried: GitHub release downloads occasionally fail transiently (seen: HTTP 618 on
+            # the v1.8.5 attestation file, 2026-12-01). Integrity is still checked by foundryup.
+            for attempt in 1 2 3 4; do
+              foundryup --install 1.8.5 && break
+              [ "$attempt" = 4 ] && { echo "foundryup failed 4 times" >&2; exit 1; }
+              echo "foundryup attempt $attempt failed; retrying in $((attempt * 15))s" >&2
+              sleep $((attempt * 15))
+            done
             forge --version
             forge --version | grep -q "Version: 1.8.5"
       - run:

@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - name: Setup OPA
@@ -23,7 +23,7 @@ jobs:
       - name: Generate Policy Evidence
         run: python3 scripts/generate_policy_evidence.py
       - name: Upload Evidence A
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: evidence-a
           path: policy_evidence.json
@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - name: Setup OPA
@@ -46,7 +46,7 @@ jobs:
       - name: Generate Policy Evidence
         run: python3 scripts/generate_policy_evidence.py
       - name: Upload Evidence B
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: evidence-b
           path: policy_evidence.json
@@ -59,10 +59,10 @@ jobs:
       contents: read
     steps:
       - name: Checkout Source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       
       - name: Download Evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         
       - name: Verify Determinism (E_A == E_B)
         run: |

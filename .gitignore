@@ -207,3 +207,6 @@ docs/evidence/audits/USDT0_AUDIT_*
 
 # Test-run logs are evidence for the 2026-11-24 seal drift review (scanned: no secrets)
 !docs/evidence/QF-PRODUCTION-01_DRIFT_2026-11-24/*.log
+
+# Vendored KaRaMeL runtime headers (scripts/build_core_v2_pinned.sh needs them in CI)
+!third_party/krml/dist/

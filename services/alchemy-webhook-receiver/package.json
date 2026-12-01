@@ -1,0 +1,17 @@
+{
+  "name": "alchemy-webhook-receiver",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node --no-warnings --env-file=.env server.js",
+    "test": "node --no-warnings test-signature.js",
+    "test:sig": "node --no-warnings test-signature.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

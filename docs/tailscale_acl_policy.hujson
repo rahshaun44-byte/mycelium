@@ -5,6 +5,7 @@
 //
 // Paste this entire file into Tailscale Admin Console:
 // https://login.tailscale.com/admin/acls -> Edit as JSON
+// This file is the complete live policy (synced 2026-12-01). Change it here first, then paste.
 // =========================================================================
 {
 	// 1. Tag ownership definitions (for device tagging & exit nodes)
@@ -14,7 +15,19 @@
 		"tag:pavilion":  ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:g6pro":     ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:exit-node": ["rahshaun44-byte@github", "autogroup:admin"],
+		// Alchemy webhook relay (qf-hooks, rootless podman on the Yoga). Admin-only; the node gets
+		// NO acl grants below, so it can neither reach nor be reached over the tailnet.
+		"tag:webhook-relay": ["autogroup:admin"],
 	},
+
+	// 1b. Node attributes: who may use Funnel (public internet ingress).
+	"nodeAttrs": [
+		// The webhook relay (qf-hooks): the intended sole public ingress.
+		{"target": ["tag:webhook-relay"], "attr": ["funnel"]},
+		// TEMPORARY: keeps the Yoga's own Funnel (:10000 -> Alchemy receiver) working until the
+		// relay is verified. Remove this entry once `tailscale funnel --https=10000 off` is done.
+		{"target": ["rahshaun44-byte@github"], "attr": ["funnel"]},
+	],
 
 	// 2. Sovereign Node Hardware Identity Mappings
 	"hosts": {
@@ -173,6 +186,19 @@
 				"pixel:22",
 				"pixel:80",
 				"pixel:443",
+			],
+		},
+		{
+			// The webhook relay must have zero tailnet reach.
+			"src": "tag:webhook-relay",
+			"deny": [
+				"yoga:443",
+				"yoga:8000",
+				"yoga:9001",
+				"yoga:9444",
+				"pixel:5555",
+				"g6pro:22",
+				"g6pro:9094",
 			],
 		},
 		{
