@@ -124,6 +124,69 @@ try {
   placeholderRejected = true;
 }
 
+// --- Source-IP policy + persist-before-ack -------------------------------------------
+const { parseIpPolicy, ALCHEMY_WEBHOOK_IPS } = await import("./server.js");
+const testKeys = { "address-activity": "test_key_addr", graphql: "test_key_gql" };
+const signGql = (body) => crypto.createHmac("sha256", "test_key_gql").update(body).digest("hex");
+
+async function withApp(opts, fn) {
+  const a = createApp({ keys: testKeys, store: openWebhookStore(":memory:"), ...opts });
+  const s = a.listen(0, "127.0.0.1");
+  await new Promise((r) => s.once("listening", r));
+  try {
+    return await fn(`http://127.0.0.1:${s.address().port}`);
+  } finally {
+    s.close();
+  }
+}
+const postGql = (url, body, extra = {}) =>
+  fetch(`${url}/webhooks/graphql`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-alchemy-signature": signGql(body), ...extra },
+    body,
+  }).then((r) => r.status);
+
+const enforce = { mode: "enforce", allowed: new Set(ALCHEMY_WEBHOOK_IPS) };
+const ipBody = (id) => JSON.stringify({ id, type: "GRAPHQL", event: { data: { block: { number: 1, logs: [] } } } });
+
+cases.push([
+  "enforce: Alchemy IP via proxy header accepted",
+  await withApp({ ipPolicy: enforce }, (u) => postGql(u, ipBody("ip1"), { "x-forwarded-for": "54.236.136.17" })),
+  200,
+]);
+cases.push([
+  "enforce: other IP refused 403 even with valid signature",
+  await withApp({ ipPolicy: enforce }, (u) => postGql(u, ipBody("ip2"), { "x-forwarded-for": "203.0.113.9" })),
+  403,
+]);
+cases.push([
+  "enforce: direct loopback caller (no proxy header) refused",
+  await withApp({ ipPolicy: enforce }, (u) => postGql(u, ipBody("ip3"))),
+  403,
+]);
+cases.push([
+  "observe: non-allowlisted IP still accepted",
+  await withApp({ ipPolicy: { mode: "observe", allowed: new Set(ALCHEMY_WEBHOOK_IPS) } }, (u) =>
+    postGql(u, ipBody("ip4"), { "x-forwarded-for": "203.0.113.9" })
+  ),
+  200,
+]);
+cases.push(["policy default is observe with Alchemy IPs", (() => {
+  const p = parseIpPolicy({});
+  return p.mode === "observe" && p.allowed.has("54.236.136.17") && p.allowed.has("34.237.24.169") ? 1 : 0;
+})(), 1]);
+cases.push(["policy rejects unknown mode", (() => { try { parseIpPolicy({ ALCHEMY_IP_MODE: "yolo" }); return 0; } catch { return 1; } })(), 1]);
+cases.push(["policy rejects enforce with empty list", (() => { try { parseIpPolicy({ ALCHEMY_IP_MODE: "enforce", ALCHEMY_ALLOWED_IPS: " , " }); return 0; } catch { return 1; } })(), 1]);
+
+const failingStore = { recordIfFirstTime() { throw new Error("disk full"); }, totalCount: () => 0, close() {} };
+{
+  const a = createApp({ keys: testKeys, store: failingStore, ipPolicy: { mode: "off", allowed: new Set() } });
+  const s = a.listen(0, "127.0.0.1");
+  await new Promise((r) => s.once("listening", r));
+  cases.push(["store failure returns 500 so Alchemy retries", await postGql(`http://127.0.0.1:${s.address().port}`, ipBody("ip5")), 500]);
+  s.close();
+}
+
 cases.push(["sqlite persisted exact unique count (2)", persistedCount, 2]);
 cases.push(["sqlite dedup survives restart", survivedRestart ? 1 : 0, 1]);
 cases.push(["fail-closed on placeholder whsec_replace_me", placeholderRejected ? 1 : 0, 1]);

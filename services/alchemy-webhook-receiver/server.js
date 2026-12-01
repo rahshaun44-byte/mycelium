@@ -7,7 +7,8 @@
 // 1. Fail-closed boot if signing keys are missing or left as placeholder values.
 // 2. Raw-byte HMAC-SHA256 verification via express.raw + crypto.timingSafeEqual.
 // 3. Bound strictly to 127.0.0.1 (public ingress only via isolated Tailscale Funnel port).
-// 4. Reply-first (HTTP 200), process-second (setImmediate) to prevent exponential retry storms.
+// 4. Persist-then-200 (500 on store failure so Alchemy retries); handlers run after via setImmediate.
+// 6. Source-IP allowlist of Alchemy's published IPs (ALCHEMY_IP_MODE observe|enforce|off).
 // 5. Durable SQLite WAL deduplication & raw payload archive (node:sqlite) for restart survival & replay.
 
 import express from "express";
@@ -48,6 +49,30 @@ export function isValidSignature(rawBody, signatureHeader, signingKey) {
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(signatureHeader.trim().toLowerCase(), "utf8");
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// Alchemy's published webhook source IPs (docs "Webhooks IP addresses", Notify quickstart).
+export const ALCHEMY_WEBHOOK_IPS = Object.freeze(["54.236.136.17", "34.237.24.169"]);
+
+// Source-IP policy, layered on top of the signature check (which stays mandatory):
+//   off     - no IP check
+//   observe - accept, but log every delivery's source and whether it is allowlisted (default)
+//   enforce - refuse (403) any request whose source is not allowlisted, before any parsing
+export function parseIpPolicy(env = process.env) {
+  const mode = String(env.ALCHEMY_IP_MODE ?? "observe").trim().toLowerCase();
+  if (!["off", "observe", "enforce"].includes(mode)) {
+    throw new Error(`[fatal] ALCHEMY_IP_MODE must be off|observe|enforce, got "${mode}"`);
+  }
+  const raw = env.ALCHEMY_ALLOWED_IPS ?? ALCHEMY_WEBHOOK_IPS.join(",");
+  const allowed = new Set(raw.split(",").map((s) => s.trim()).filter(Boolean));
+  if (mode === "enforce" && allowed.size === 0) {
+    throw new Error("[fatal] ALCHEMY_IP_MODE=enforce with an empty ALCHEMY_ALLOWED_IPS");
+  }
+  return { mode, allowed };
+}
+
+function clientIp(req) {
+  return String(req.ip ?? "").replace(/^::ffff:/, "");
 }
 
 export function openWebhookStore(dbPath = DB_PATH) {
@@ -196,6 +221,7 @@ export function createApp({
     graphql: process.env.ALCHEMY_SIGNING_KEY_GRAPHQL,
   },
   store = null,
+  ipPolicy = parseIpPolicy(process.env),
 } = {}) {
   validateBootKeys(keys);
   const activeStore = store ?? openWebhookStore(DB_PATH);
@@ -216,9 +242,20 @@ export function createApp({
     const key = keys[kind];
     if (!key || !HANDLERS[kind]) return res.sendStatus(404);
 
+    const ip = clientIp(req);
+    const allowlisted = ipPolicy.allowed.has(ip);
+    if (ipPolicy.mode === "enforce" && !allowlisted) {
+      console.warn(`[reject] source ${ip} not allowlisted on /webhooks/${kind}`);
+      return res.sendStatus(403);
+    }
+
     if (!Buffer.isBuffer(req.body) || !isValidSignature(req.body, req.get("x-alchemy-signature"), key)) {
-      console.warn(`[reject] bad signature on /webhooks/${kind} from ${req.ip}`);
+      console.warn(`[reject] bad signature on /webhooks/${kind} from ${ip}`);
       return res.sendStatus(401);
+    }
+
+    if (ipPolicy.mode === "observe") {
+      console.log(`[ip-observe] signed delivery on /webhooks/${kind} from ${ip} allowlisted=${allowlisted}`);
     }
 
     const rawString = req.body.toString("utf8");
@@ -233,16 +270,17 @@ export function createApp({
       return res.sendStatus(400);
     }
 
-    // Ack first, work second: prevents Alchemy retry storms under load.
-    res.sendStatus(200);
-
+    // Persist first, ack second: Alchemy only retries on non-200, so a 200 sent before the
+    // durable insert would lose the event if the insert failed. The insert is one synchronous
+    // SQLite statement (sub-millisecond), so this does not slow the ack. Handlers stay async.
     let isFirst = false;
     try {
       isFirst = activeStore.recordIfFirstTime(kind, payload, rawString);
     } catch (err) {
       console.error(`[store-error] ${kind} ${payload.id}:`, err);
-      return;
+      return res.sendStatus(500); // Alchemy retries with backoff
     }
+    res.sendStatus(200);
 
     if (!isFirst) {
       console.log(`[dup] ${payload.id} ignored`);
