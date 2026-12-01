@@ -5,6 +5,7 @@
 //
 // Paste this entire file into Tailscale Admin Console:
 // https://login.tailscale.com/admin/acls -> Edit as JSON
+// This file is the complete live policy (synced 2026-12-01). Change it here first, then paste.
 // =========================================================================
 {
 	// 1. Tag ownership definitions (for device tagging & exit nodes)
@@ -19,10 +20,13 @@
 		"tag:webhook-relay": ["autogroup:admin"],
 	},
 
-	// 1b. Node attributes. Funnel (public ingress) only for the webhook relay node.
-	// NOTE: the live policy also grants funnel elsewhere; merge, do not paste this file wholesale.
+	// 1b. Node attributes: who may use Funnel (public internet ingress).
 	"nodeAttrs": [
+		// The webhook relay (qf-hooks): the intended sole public ingress.
 		{"target": ["tag:webhook-relay"], "attr": ["funnel"]},
+		// TEMPORARY: keeps the Yoga's own Funnel (:10000 -> Alchemy receiver) working until the
+		// relay is verified. Remove this entry once `tailscale funnel --https=10000 off` is done.
+		{"target": ["rahshaun44-byte@github"], "attr": ["funnel"]},
 	],
 
 	// 2. Sovereign Node Hardware Identity Mappings

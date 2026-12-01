@@ -18,7 +18,8 @@ Environment=TS_SERVE_CONFIG=/config/serve.json
 Environment=TS_ACCEPT_DNS=false
 Environment=TS_AUTH_ONCE=true
 Environment=TS_EXTRA_ARGS=--advertise-tags=tag:webhook-relay
-Secret=qf_hooks_ts_authkey,type=env,target=TS_AUTHKEY
+# Auth: no stored key. First start prints a one-time login URL in the journal; the owner approves it in a browser.
+# (Optional alternative: podman secret qf_hooks_ts_authkey + Secret=qf_hooks_ts_authkey,type=env,target=TS_AUTHKEY)
 Volume=%h/.local/share/qf-hooks/state:/var/lib/tailscale
 Volume=%h/.config/qf-hooks/serve.json:/config/serve.json:ro
 # pasta: the container's 127.0.0.1:3000 maps to the host's 127.0.0.1:3000; no other host port is reachable.
