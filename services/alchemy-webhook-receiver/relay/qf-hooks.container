@@ -1,0 +1,37 @@
+# Quadlet: QuantumFlex webhook relay.
+# A separate, tag-isolated Tailscale node (qf-hooks.tailad5805.ts.net) whose Funnel on the
+# standard port 443 forwards ONLY /webhooks/* to the loopback receiver on :3000. It exists because
+# Alchemy does not deliver to Funnel's :10000, and the Yoga's own :443 serves the tailnet-only cockpit.
+# Install: copy to ~/.config/containers/systemd/ (not symlinked; the repo copy is the reviewed source).
+[Unit]
+Description=QuantumFlex webhook relay (Tailscale node qf-hooks, Funnel :443 -> receiver :3000 only)
+After=alchemy-webhook-receiver.service
+Wants=alchemy-webhook-receiver.service
+
+[Container]
+Image=docker.io/tailscale/tailscale@sha256:91b7c58cbce2f1273f1d76046892fcd45b8cdd5efe70a45c8ede53d041e89688
+ContainerName=qf-hooks
+Environment=TS_HOSTNAME=qf-hooks
+Environment=TS_USERSPACE=true
+Environment=TS_STATE_DIR=/var/lib/tailscale
+Environment=TS_SERVE_CONFIG=/config/serve.json
+Environment=TS_ACCEPT_DNS=false
+Environment=TS_AUTH_ONCE=true
+Environment=TS_EXTRA_ARGS=--advertise-tags=tag:webhook-relay
+Secret=qf_hooks_ts_authkey,type=env,target=TS_AUTHKEY
+Volume=%h/.local/share/qf-hooks/state:/var/lib/tailscale
+Volume=%h/.config/qf-hooks/serve.json:/config/serve.json:ro
+# pasta: the container's 127.0.0.1:3000 maps to the host's 127.0.0.1:3000; no other host port is reachable.
+Network=pasta:-T,3000
+DropCapability=all
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

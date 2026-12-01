@@ -14,7 +14,16 @@
 		"tag:pavilion":  ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:g6pro":     ["rahshaun44-byte@github", "autogroup:admin"],
 		"tag:exit-node": ["rahshaun44-byte@github", "autogroup:admin"],
+		// Alchemy webhook relay (qf-hooks, rootless podman on the Yoga). Admin-only; the node gets
+		// NO acl grants below, so it can neither reach nor be reached over the tailnet.
+		"tag:webhook-relay": ["autogroup:admin"],
 	},
+
+	// 1b. Node attributes. Funnel (public ingress) only for the webhook relay node.
+	// NOTE: the live policy also grants funnel elsewhere; merge, do not paste this file wholesale.
+	"nodeAttrs": [
+		{"target": ["tag:webhook-relay"], "attr": ["funnel"]},
+	],
 
 	// 2. Sovereign Node Hardware Identity Mappings
 	"hosts": {
@@ -173,6 +182,19 @@
 				"pixel:22",
 				"pixel:80",
 				"pixel:443",
+			],
+		},
+		{
+			// The webhook relay must have zero tailnet reach.
+			"src": "tag:webhook-relay",
+			"deny": [
+				"yoga:443",
+				"yoga:8000",
+				"yoga:9001",
+				"yoga:9444",
+				"pixel:5555",
+				"g6pro:22",
+				"g6pro:9094",
 			],
 		},
 		{
