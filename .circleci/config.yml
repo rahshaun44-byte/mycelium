@@ -5,21 +5,32 @@ orbs:
 
 jobs:
   test-pqc-daemon:
+    # Same reason as GitHub CI test-immune-daemon: the verified C11 core must reproduce its pinned
+    # SHA-256, which needs the Yoga toolchain (Ubuntu 26.04, gcc-15 15.2.0-16ubuntu1).
     docker:
-      - image: cimg/python:3.12
-    working_directory: ~/repo/pqc-immune-daemon
+      - image: ubuntu:26.04
+    working_directory: ~/repo
     steps:
-      - checkout:
-          path: ~/repo
+      - run:
+          name: Install toolchain and Python
+          command: |
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates git openssh-client gcc libc6-dev python3 python3-venv
+      - checkout
+      - run:
+          name: Rebuild verified core and check pin
+          command: ./scripts/build_core_v2_pinned.sh
       - run:
           name: Install Dependencies
+          working_directory: ~/repo/pqc-immune-daemon
           command: |
-            python -m pip install --upgrade pip
-            pip install -r requirements.txt pytest
+            python3 -m venv /opt/venv
+            /opt/venv/bin/pip install --upgrade pip
+            /opt/venv/bin/pip install -r requirements.txt pytest
       - run:
           name: Run Immune Daemon Tests
-          command: |
-            pytest -v test_immune_daemon.py
+          working_directory: ~/repo/pqc-immune-daemon
+          command: /opt/venv/bin/pytest -v test_immune_daemon.py
 
   audit-credential-hygiene:
     docker:

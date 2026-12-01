@@ -11,38 +11,43 @@ permissions:
 
 jobs:
   test-immune-daemon:
+    # The daemon's circuit breaker loads the verified C11 core (build_check/libquantumflex_core_v2.so)
+    # and fails closed unless it matches the pinned SHA-256. That pin only reproduces with the Yoga's
+    # toolchain (Ubuntu 26.04, gcc-15 15.2.0-16ubuntu1), so the job runs in that image and rebuilds
+    # the library via scripts/build_core_v2_pinned.sh, which refuses on toolchain drift.
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./pqc-immune-daemon
+    container: ubuntu:26.04
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - name: Install toolchain and Python
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git gcc libc6-dev python3 python3-venv
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: "pqc-immune-daemon/requirements.txt"
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Rebuild verified core and check pin
+        run: ./scripts/build_core_v2_pinned.sh
 
       - name: Install dependencies
+        working-directory: ./pqc-immune-daemon
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          python3 -m venv /opt/venv
+          /opt/venv/bin/pip install --upgrade pip
+          /opt/venv/bin/pip install -r requirements.txt pytest
 
       - name: Run immune daemon tests
-        run: |
-          pytest -v test_immune_daemon.py
+        working-directory: ./pqc-immune-daemon
+        run: /opt/venv/bin/pytest -v test_immune_daemon.py
 
   verify-mermin-bell-and-settlement:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -62,10 +67,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
