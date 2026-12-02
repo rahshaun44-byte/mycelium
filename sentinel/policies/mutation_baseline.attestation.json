@@ -2,11 +2,11 @@
   "$schema": "https://quantumflex.org/schemas/mutation-baseline-attestation-v2.json",
   "attestation_version": "2.0.0",
   "baseline_file": "mutation_baseline.json",
-  "baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
+  "baseline_sha256": "efc262a2ae019a97369f82fcaf622a7e5c5790fca12ffd5b348deb1acdb06c20",
   "engine_file": "scripts/ast_mutation_engine.py",
   "engine_sha256": "b6ee1d71bc11e818cfcc521dae366208b858dc04b860edbbe4543cb37564f6cf",
   "opa_pinned_sha256": "dfd5081fc6f930dfeaf2a225e31e616fc227dc0c7b43019b73d6f8fb8a1de1aa",
-  "total_policies": 9,
+  "total_policies": 10,
   "policies": {
     "antigravity_gate.rego": 7,
     "bootgate.rego": 0,
@@ -16,18 +16,19 @@
     "membrane_health.rego": 6,
     "operating_constitution.rego": 0,
     "qf_ghost_admission.rego": 0,
+    "qpu_provenance.rego": 0,
     "reserve_invariant.rego": 39
   },
   "change_record": {
     "previous_baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
-    "new_baseline_sha256": "5f69440ccf8da2f856c0c08193f6612dc71b91dab956bea707eb97a80a9d9d2c",
-    "reason": "Add antigravity_gate.rego baseline (7 surviving mutants)",
+    "new_baseline_sha256": "efc262a2ae019a97369f82fcaf622a7e5c5790fca12ffd5b348deb1acdb06c20",
+    "reason": "Add W2 qpu_provenance.rego (max_survived=0); 33/33 mutants killed on pinned OPA dfd5081f, reproduced 2026-12-01",
     "authorized_by": "Rahshaun Chambers (Rocky)",
-    "authorization_timestamp": "2026-11-19T16:01:23.903798+00:00"
+    "authorization_timestamp": "2026-12-02T03:03:13.312624+00:00"
   },
   "signature": {
     "algorithm": "Ed25519",
     "public_key_hex": "3214719279f7d6e4e5ea5f4575a893f72e25bdc03b7efa50217fa3bf5fcecbdf",
-    "signature_hex": "bd3cebaa65ef0aca4d6295bfc0fa600144ae0e276e68ea9a1c621332678fe26570c8ec2e5f2eb2943f7a4917664a94b760d76ca816c282a2531a2268c597db07"
+    "signature_hex": "0e648733d13e79adc6700773e6d68f3f124b3765cc05205b50342ca7c1ed0670e217c9ef14bfdf4c9d4bf6e373a3c8d30e123415a40b6a284f3f9c7a2b3d2304"
   }
 }

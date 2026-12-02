@@ -23,6 +23,9 @@
   "qf_ghost_admission.rego": {
     "max_survived": 0
   },
+  "qpu_provenance.rego": {
+    "max_survived": 0
+  },
   "reserve_invariant.rego": {
     "max_survived": 39
   }
