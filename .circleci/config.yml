@@ -226,7 +226,7 @@ jobs:
 
   deploy-production:
     docker:
-      - image: cimg/base:current
+      - image: cimg/python:3.12
     working_directory: ~/repo
     steps:
       - checkout
@@ -240,8 +240,10 @@ jobs:
       - run:
           name: Perform deployment
           command: |
-            echo "Deploying mycelium version 1.0.${CIRCLE_BUILD_NUM}-${CIRCLE_SHA1:0:7} to production..."
-            # TODO: Add deployment command for mycelium
+            bash scripts/qf_deploy.sh deploy "1.0.${CIRCLE_BUILD_NUM}-${CIRCLE_SHA1:0:7}" \
+              --component mycelium \
+              --env production \
+              --ci
       - run:
           name: Update deployment status to running
           command: circleci run release update mycelium-release --status=RUNNING

@@ -27,7 +27,7 @@ commands:
 jobs:
   deploy-production-rollback:
     docker:
-      - image: cimg/base:current
+      - image: cimg/python:3.12
     working_directory: ~/repo
     environment:
       COMPONENT_NAME: "<< pipeline.deploy.component_name >>"
@@ -48,8 +48,12 @@ jobs:
       - run:
           name: Perform rollback
           command: |
-            echo "Rolling back ${COMPONENT_NAME} in ${ENVIRONMENT_NAME} from ${CURRENT_VERSION} to ${TARGET_VERSION} (reason: ${ROLLBACK_REASON})"
-            # TODO: add rollback logic using ${TARGET_VERSION}
+            bash scripts/qf_deploy.sh rollback "${TARGET_VERSION}" \
+              --from "${CURRENT_VERSION}" \
+              --reason "${ROLLBACK_REASON}" \
+              --component "${COMPONENT_NAME}" \
+              --env "${ENVIRONMENT_NAME}" \
+              --ci
       - run:
           name: Update deployment status to running
           command: circleci run release update deploy-production-rollback --status=RUNNING
