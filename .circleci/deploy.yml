@@ -1,0 +1,62 @@
+version: 2.1
+
+jobs:
+  deploy-production:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    environment:
+      COMPONENT_NAME: "<< pipeline.deploy.component_name >>"
+      ENVIRONMENT_NAME: "<< pipeline.deploy.environment_name >>"
+      TARGET_VERSION: "<< pipeline.deploy.target_version >>"
+    steps:
+      - checkout
+      - run:
+          name: Plan deployment
+          command: |
+            circleci run release plan mycelium-release \
+              --environment-name="${ENVIRONMENT_NAME}" \
+              --component-name="${COMPONENT_NAME}" \
+              --target-version="${TARGET_VERSION}"
+      - run:
+          name: Perform deployment
+          command: |
+            echo "Deploying ${COMPONENT_NAME} version ${TARGET_VERSION} to ${ENVIRONMENT_NAME}..."
+            # TODO: Add deployment command using ${TARGET_VERSION}
+      - run:
+          name: Update deployment status to running
+          command: circleci run release update mycelium-release --status=RUNNING
+      - run:
+          name: Update deployment status to failed
+          command: circleci run release update mycelium-release --status=FAILED
+          when: on_fail
+
+  cancel-deploy-production:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - run:
+          name: Update planned release to CANCELED
+          command: circleci run release update mycelium-release --status=CANCELED
+
+  release-mycelium:
+    type: release
+    plan_name: mycelium-release
+    validation:
+      enabled: true
+      auto_rollback_on_failure: true
+      webhooks:
+        - name: catch-all
+          provider: custom
+
+workflows:
+  deploy:
+    jobs:
+      - deploy-production
+      - cancel-deploy-production:
+          requires:
+            - deploy-production:
+                - canceled
+      - release-mycelium:
+          requires:
+            - deploy-production

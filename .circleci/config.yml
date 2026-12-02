@@ -224,6 +224,50 @@ jobs:
             forge build --sizes
             forge test -v
 
+  deploy-production:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    steps:
+      - checkout
+      - run:
+          name: Plan deployment
+          command: |
+            circleci run release plan mycelium-release \
+              --environment-name="production" \
+              --component-name="mycelium" \
+              --target-version="1.0.${CIRCLE_BUILD_NUM}-${CIRCLE_SHA1:0:7}"
+      - run:
+          name: Perform deployment
+          command: |
+            echo "Deploying mycelium version 1.0.${CIRCLE_BUILD_NUM}-${CIRCLE_SHA1:0:7} to production..."
+            # TODO: Add deployment command for mycelium
+      - run:
+          name: Update deployment status to running
+          command: circleci run release update mycelium-release --status=RUNNING
+      - run:
+          name: Update deployment status to failed
+          command: circleci run release update mycelium-release --status=FAILED
+          when: on_fail
+
+  cancel-deploy-production:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - run:
+          name: Update planned release to CANCELED
+          command: circleci run release update mycelium-release --status=CANCELED
+
+  release-mycelium:
+    type: release
+    plan_name: mycelium-release
+    validation:
+      enabled: true
+      auto_rollback_on_failure: true
+      webhooks:
+        - name: catch-all
+          provider: custom
+
 workflows:
   quantumflex-ci-governance:
     jobs:
@@ -243,3 +287,24 @@ workflows:
             - test-mobile-mesh
             - verify-production-ive
             - test-foundry-contracts
+      - deploy-production:
+          requires:
+            - test-pqc-daemon
+            - audit-credential-hygiene
+            - test-usdc-settlement-mock
+          filters:
+            branches:
+              only: main
+      - cancel-deploy-production:
+          requires:
+            - deploy-production:
+                - canceled
+          filters:
+            branches:
+              only: main
+      - release-mycelium:
+          requires:
+            - deploy-production
+          filters:
+            branches:
+              only: main

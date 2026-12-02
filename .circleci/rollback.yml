@@ -1,0 +1,56 @@
+version: 2.1
+
+jobs:
+  deploy-production-rollback:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    environment:
+      COMPONENT_NAME: "<< pipeline.deploy.component_name >>"
+      ENVIRONMENT_NAME: "<< pipeline.deploy.environment_name >>"
+      TARGET_VERSION: "<< pipeline.deploy.target_version >>"
+      CURRENT_VERSION: "<< pipeline.deploy.current_version >>"
+      ROLLBACK_REASON: "<< pipeline.deploy.reason >>"
+    steps:
+      - checkout
+      - run:
+          name: Plan rollback
+          command: |
+            circleci run release plan deploy-production-rollback \
+              --environment-name="${ENVIRONMENT_NAME}" \
+              --component-name="${COMPONENT_NAME}" \
+              --target-version="${TARGET_VERSION}" \
+              --rollback
+      - run:
+          name: Perform rollback
+          command: |
+            echo "Rolling back ${COMPONENT_NAME} in ${ENVIRONMENT_NAME} from ${CURRENT_VERSION} to ${TARGET_VERSION} (reason: ${ROLLBACK_REASON})"
+            # TODO: add rollback logic using ${TARGET_VERSION}
+      - run:
+          name: Update deployment status to running
+          command: circleci run release update deploy-production-rollback --status=RUNNING
+      - run:
+          name: Update deployment status to success
+          command: circleci run release update deploy-production-rollback --status=SUCCESS
+          when: on_success
+      - run:
+          name: Update deployment status to failed
+          command: circleci run release update deploy-production-rollback --status=FAILED
+          when: on_fail
+
+  cancel-deploy-production-rollback:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - run:
+          name: Update planned release to CANCELED
+          command: circleci run release update deploy-production-rollback --status=CANCELED
+
+workflows:
+  rollback:
+    jobs:
+      - deploy-production-rollback
+      - cancel-deploy-production-rollback:
+          requires:
+            - deploy-production-rollback:
+                - canceled
