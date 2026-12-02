@@ -1,0 +1,88 @@
+version: 2.1
+
+commands:
+  notify-telegram:
+    parameters:
+      message:
+        type: string
+      when:
+        type: enum
+        enum: ["on_success", "on_fail", "always"]
+        default: "on_success"
+    steps:
+      - run:
+          name: Send Telegram rollback alert
+          when: << parameters.when >>
+          command: |
+            if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+              echo "Skipping Telegram alert: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in CircleCI project environment variables."
+              exit 0
+            fi
+            curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=<< parameters.message >>" \
+              --data-urlencode "disable_web_page_preview=true" \
+              >/dev/null || echo "Warning: Telegram alert delivery failed (non-fatal)."
+
+jobs:
+  deploy-production-rollback:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    environment:
+      COMPONENT_NAME: "<< pipeline.deploy.component_name >>"
+      ENVIRONMENT_NAME: "<< pipeline.deploy.environment_name >>"
+      TARGET_VERSION: "<< pipeline.deploy.target_version >>"
+      CURRENT_VERSION: "<< pipeline.deploy.current_version >>"
+      ROLLBACK_REASON: "<< pipeline.deploy.reason >>"
+    steps:
+      - checkout
+      - run:
+          name: Plan rollback
+          command: |
+            circleci run release plan deploy-production-rollback \
+              --environment-name="${ENVIRONMENT_NAME}" \
+              --component-name="${COMPONENT_NAME}" \
+              --target-version="${TARGET_VERSION}" \
+              --rollback
+      - run:
+          name: Perform rollback
+          command: |
+            echo "Rolling back ${COMPONENT_NAME} in ${ENVIRONMENT_NAME} from ${CURRENT_VERSION} to ${TARGET_VERSION} (reason: ${ROLLBACK_REASON})"
+            # TODO: add rollback logic using ${TARGET_VERSION}
+      - run:
+          name: Update deployment status to running
+          command: circleci run release update deploy-production-rollback --status=RUNNING
+      - run:
+          name: Update deployment status to success
+          command: circleci run release update deploy-production-rollback --status=SUCCESS
+          when: on_success
+      - notify-telegram:
+          when: on_success
+          message: "⏪ CircleCI Rollback SUCCESS: ${COMPONENT_NAME} in ${ENVIRONMENT_NAME} reverted ${CURRENT_VERSION} -> ${TARGET_VERSION} (reason: ${ROLLBACK_REASON}) | ${CIRCLE_BUILD_URL}"
+      - run:
+          name: Update deployment status to failed
+          command: circleci run release update deploy-production-rollback --status=FAILED
+          when: on_fail
+      - notify-telegram:
+          when: on_fail
+          message: "🚨 CircleCI Rollback FAILED: ${COMPONENT_NAME} in ${ENVIRONMENT_NAME} (${CURRENT_VERSION} -> ${TARGET_VERSION}, reason: ${ROLLBACK_REASON}) | ${CIRCLE_BUILD_URL}"
+
+  cancel-deploy-production-rollback:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - run:
+          name: Update planned release to CANCELED
+          command: circleci run release update deploy-production-rollback --status=CANCELED
+      - notify-telegram:
+          message: "⚠️ CircleCI Rollback CANCELED: ${CIRCLE_BUILD_URL}"
+
+workflows:
+  rollback:
+    jobs:
+      - deploy-production-rollback
+      - cancel-deploy-production-rollback:
+          requires:
+            - deploy-production-rollback:
+                - canceled

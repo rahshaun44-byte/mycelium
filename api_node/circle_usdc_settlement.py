@@ -498,6 +498,10 @@ class DurableIdempotencyStore:
                 try:
                     conn = self._get_connection()
                     try:
+                        # Take the write lock before reading the schema: separate processes
+                        # initialising the same DB must not both see a column missing and
+                        # both ALTER (sqlite3 does not open a transaction for PRAGMA/DDL).
+                        conn.execute("BEGIN IMMEDIATE")
                         conn.execute("""
                             CREATE TABLE IF NOT EXISTS settlement_idempotency_keys (
                                 intent_key TEXT PRIMARY KEY,
@@ -509,7 +513,8 @@ class DurableIdempotencyStore:
                                 updated_at REAL NOT NULL,
                                 status TEXT NOT NULL DEFAULT 'INTENT_PERSISTED',
                                 tx_hash TEXT,
-                                failure_reason TEXT
+                                failure_reason TEXT,
+                                gateway_tx_id TEXT
                             )
                         """)
                         # Auto-migrate existing schema if needed

@@ -1,0 +1,93 @@
+version: 2.1
+
+commands:
+  notify-telegram:
+    parameters:
+      message:
+        type: string
+      when:
+        type: enum
+        enum: ["on_success", "on_fail", "always"]
+        default: "on_success"
+    steps:
+      - run:
+          name: Send Telegram deployment alert
+          when: << parameters.when >>
+          command: |
+            if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+              echo "Skipping Telegram alert: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in CircleCI project environment variables."
+              exit 0
+            fi
+            curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=<< parameters.message >>" \
+              --data-urlencode "disable_web_page_preview=true" \
+              >/dev/null || echo "Warning: Telegram alert delivery failed (non-fatal)."
+
+jobs:
+  deploy-production:
+    docker:
+      - image: cimg/base:current
+    working_directory: ~/repo
+    environment:
+      COMPONENT_NAME: "<< pipeline.deploy.component_name >>"
+      ENVIRONMENT_NAME: "<< pipeline.deploy.environment_name >>"
+      TARGET_VERSION: "<< pipeline.deploy.target_version >>"
+    steps:
+      - checkout
+      - run:
+          name: Plan deployment
+          command: |
+            circleci run release plan mycelium-release \
+              --environment-name="${ENVIRONMENT_NAME}" \
+              --component-name="${COMPONENT_NAME}" \
+              --target-version="${TARGET_VERSION}"
+      - run:
+          name: Perform deployment
+          command: |
+            echo "Deploying ${COMPONENT_NAME} version ${TARGET_VERSION} to ${ENVIRONMENT_NAME}..."
+            # TODO: Add deployment command using ${TARGET_VERSION}
+      - run:
+          name: Update deployment status to running
+          command: circleci run release update mycelium-release --status=RUNNING
+      - notify-telegram:
+          message: "🚀 CircleCI Deploy RUNNING: ${COMPONENT_NAME} ${TARGET_VERSION} -> ${ENVIRONMENT_NAME} (entering release validation) | ${CIRCLE_BUILD_URL}"
+      - run:
+          name: Update deployment status to failed
+          command: circleci run release update mycelium-release --status=FAILED
+          when: on_fail
+      - notify-telegram:
+          when: on_fail
+          message: "🚨 CircleCI Deploy FAILED: ${COMPONENT_NAME} ${TARGET_VERSION} -> ${ENVIRONMENT_NAME} | ${CIRCLE_BUILD_URL}"
+
+  cancel-deploy-production:
+    docker:
+      - image: cimg/base:current
+    steps:
+      - run:
+          name: Update planned release to CANCELED
+          command: circleci run release update mycelium-release --status=CANCELED
+      - notify-telegram:
+          message: "⚠️ CircleCI Deploy CANCELED: ${CIRCLE_BUILD_URL}"
+
+  release-mycelium:
+    type: release
+    plan_name: mycelium-release
+    validation:
+      enabled: true
+      auto_rollback_on_failure: true
+      webhooks:
+        - name: catch-all
+          provider: custom
+
+workflows:
+  deploy:
+    jobs:
+      - deploy-production
+      - cancel-deploy-production:
+          requires:
+            - deploy-production:
+                - canceled
+      - release-mycelium:
+          requires:
+            - deploy-production
